@@ -30,7 +30,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         String uri = req.getRequestURI();
         boolean open = uri.startsWith("/api/auth/") || uri.startsWith("/api/ai/") || uri.startsWith("/api/news");
         boolean needLogin = !open && (!"GET".equalsIgnoreCase(req.getMethod())
-                || uri.contains("/me") || uri.startsWith("/api/plans"));
+                || uri.contains("/me") || uri.startsWith("/api/plans") || uri.startsWith("/api/admin"));
         if (needLogin && user == null) {
             throw ApiException.unauthorized("로그인이 필요합니다.");
         }

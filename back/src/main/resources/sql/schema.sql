@@ -3,7 +3,7 @@ CREATE DATABASE IF NOT EXISTS mapmates DEFAULT CHARACTER SET utf8mb4 COLLATE utf
 USE mapmates;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS comments, boards, news, hotplaces, mate_applications, mate_posts,
+DROP TABLE IF EXISTS attraction_enrich_log, comments, boards, news, hotplaces, mate_applications, mate_posts,
     plan_members, plan_items, plans, attractions, guguns, sidos, contenttypes, members;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -183,3 +183,13 @@ CREATE TABLE news (
     UNIQUE KEY uk_news_link (link(255)),
     INDEX idx_news_keyword (keyword, id)
 ) COMMENT='여행 뉴스';
+
+-- 관광지 보강 배치 확인 기록 (사진·소개 글을 찾지 못한 장소를 한동안 다시 묻지 않기 위함)
+-- Spring Batch 메타데이터 테이블(BATCH_*)은 서버 시작 시 BatchSchemaInitializer 가 없을 때만 만든다.
+CREATE TABLE attraction_enrich_log (
+    attraction_no  INT PRIMARY KEY,
+    image_found    TINYINT(1) NOT NULL DEFAULT 0,
+    overview_found TINYINT(1) NOT NULL DEFAULT 0,
+    checked_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_enrich_attr FOREIGN KEY (attraction_no) REFERENCES attractions (no) ON DELETE CASCADE
+) COMMENT='관광지 보강 배치 확인 기록';
