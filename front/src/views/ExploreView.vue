@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import http from '@/api/http'
 import KakaoMap from '@/components/KakaoMap.vue'
 import AttractionDetail from '@/components/AttractionDetail.vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDraftStore } from '@/stores/draft'
 import { useAuthStore } from '@/stores/auth'
 import { useAiMapStore } from '@/stores/aiMap'
@@ -14,6 +14,7 @@ import { usePanelPad } from '@/utils/panelPad'
 const draft = useDraftStore()
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const ai = useAiMapStore() // AI 길잡이가 넘긴 코스. 있으면 검색 목록 대신 코스를 지도와 패널에 보여 준다
 const aiDay = ref(0) // 코스에서 보고 있는 일차 (0 = 전체)
 const making = ref(false)
@@ -132,7 +133,10 @@ onMounted(async () => {
   } catch (e) {
     error.value = e.message
   }
-  filter.sidoCode = 1
+  // 홈에서 검색어를 들고 오면 전국에서 그 검색어로 찾는다
+  const kw = typeof route.query.keyword === 'string' ? route.query.keyword.trim() : ''
+  if (kw) filter.keyword = kw
+  else filter.sidoCode = 1
   search(1, 'region')
 })
 
