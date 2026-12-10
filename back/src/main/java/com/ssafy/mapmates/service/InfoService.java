@@ -146,6 +146,70 @@ public class InfoService {
         return result;
     }
 
+    /**
+     * 해외 날씨: Open-Meteo (키 없음, 무료). 응답 모양은 weather() 와 같다. (time 은 현지 시각, TMP·POP·summary)
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> weatherGlobal(double lat, double lng) {
+        String cacheKey = String.format("wg:%.2f:%.2f", lat, lng);
+        Object cached = fromCache(cacheKey);
+        if (cached != null) return (Map<String, Object>) cached;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("available", false);
+        try {
+            String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lng
+                    + "&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=2&timezone=auto";
+            Map<String, Object> body = quickClient.get().uri(URI.create(url)).retrieve().body(Map.class);
+            List<Map<String, Object>> forecasts = openMeteoForecasts(body, LocalDateTime.now(java.time.ZoneOffset.ofTotalSeconds(
+                    ((Number) body.getOrDefault("utc_offset_seconds", 0)).intValue())));
+            result.put("available", !forecasts.isEmpty());
+            result.put("forecasts", forecasts);
+            if (forecasts.isEmpty()) result.put("message", "예보 데이터를 받지 못했습니다.");
+            else toCache(cacheKey, result, 30);
+        } catch (Exception e) {
+            log.warn("해외 날씨 조회 실패: {}", e.getClass().getSimpleName());
+            result.put("message", "날씨 정보를 불러오지 못했습니다.");
+        }
+        return result;
+    }
+
+    /** Open-Meteo 시간별 예보에서 지금부터 3시간 간격으로 8개를 고른다 */
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> openMeteoForecasts(Map<String, Object> body, LocalDateTime now) {
+        Map<String, Object> hourly = (Map<String, Object>) body.get("hourly");
+        List<String> times = (List<String>) hourly.get("time");
+        List<Object> temps = (List<Object>) hourly.get("temperature_2m");
+        List<Object> pops = (List<Object>) hourly.get("precipitation_probability");
+        List<Object> codes = (List<Object>) hourly.get("weather_code");
+        LocalDateTime from = now.withMinute(0).withSecond(0).withNano(0);
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int i = 0, picked = 0; i < times.size() && list.size() < 8; i++) {
+            LocalDateTime t = LocalDateTime.parse(times.get(i)); // 2026-12-10T09:00
+            if (t.isBefore(from)) continue;
+            if (picked++ % 3 != 0) continue;
+            Map<String, Object> f = new LinkedHashMap<>();
+            f.put("time", t.format(DateTimeFormatter.ofPattern("yyyyMMdd HHmm")));
+            f.put("TMP", temps.get(i) == null ? "-" : Math.round(((Number) temps.get(i)).doubleValue()));
+            f.put("POP", pops == null || pops.get(i) == null ? 0 : ((Number) pops.get(i)).intValue());
+            f.put("summary", codes.get(i) == null ? "-" : wmoSummary(((Number) codes.get(i)).intValue()));
+            list.add(f);
+        }
+        return list;
+    }
+
+    /** WMO 날씨 코드 -> 한글 요약 */
+    static String wmoSummary(int code) {
+        if (code == 0) return "맑음";
+        if (code <= 2) return "구름조금";
+        if (code == 3) return "흐림";
+        if (code == 45 || code == 48) return "안개";
+        if (code >= 51 && code <= 67) return "비";
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "눈";
+        if (code >= 80 && code <= 82) return "소나기";
+        if (code >= 95) return "뇌우";
+        return "-";
+    }
+
     /** 기준 좌표 반경 내 전기차 충전소 */
     @SuppressWarnings("unchecked")
     public Map<String, Object> chargers(double lat, double lng, Integer areaCode, double radiusKm) {

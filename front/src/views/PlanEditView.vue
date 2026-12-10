@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import draggable from 'vuedraggable'
 import http from '@/api/http'
-import KakaoMap from '@/components/KakaoMap.vue'
+import GeoMap from '@/components/GeoMap.vue'
 import { useDraftStore } from '@/stores/draft'
 import { usePanelPad } from '@/utils/panelPad'
 
@@ -311,7 +311,7 @@ async function findMeeting() {
         </div>
       </template>
     </aside>
-    <div class="mm-map"><KakaoMap :markers="markers" path :route-path="routeInfo?.path" :dashed="mode === 'transit'" :pad-left="padLeft" /></div>
+    <div class="mm-map"><GeoMap :markers="markers" path :route-path="routeInfo?.path" :dashed="mode === 'transit'" :pad-left="padLeft" /></div>
   </div>
 </template>
 

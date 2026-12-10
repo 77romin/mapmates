@@ -160,6 +160,7 @@ npm run dev
 - 관광지 데이터는 SSAFY 제공 `ssafy_trip` DB에서 복사합니다. (`data.sql`)
 - 시연용 글과 모집글을 넣으려면 서버를 한 번 실행한 뒤 `dummy_community.sql`, `dummy_mates.sql`을 차례로 실행합니다.
 - 필요한 키: SSAFY GMS, 공공데이터포털(기상청·한국환경공단), KOPIS, 서울 열린데이터 광장, 카카오 지도 JavaScript 키(Web 플랫폼에 `http://localhost:5173` 등록). 키는 저장소에 포함되어 있지 않습니다.
+- 해외 여행지: [OpenTripMap](https://dev.opentripmap.org) 무료 키를 `opentripmap.api-key`에 넣고, 관리자 화면에서 **해외 관광지 수집** → **관광지 정보 보강** 순으로 실행합니다. 국가·도시 테이블과 컬럼은 서버가 시작할 때 자동으로 만듭니다. 해외 장소는 Leaflet + OpenStreetMap 표준 타일 지도로(`VITE_MAP_TILE_URL`로 다른 타일로 바꿀 수 있음), 날씨는 Open-Meteo로 보여 줍니다. 해외 데이터는 OpenStreetMap·Wikidata 기반(ODbL)이라 화면 오른쪽 아래에 출처를 표시합니다.
 - 사용 방법: 지도에서 장소를 찾아 **담기** → 상단 **담은 장소**에서 플랜 만들기 → **동선 최적화** → 플랜을 공개하고 **메이트 모집하기**. 화면 오른쪽 아래 버튼으로 **AI 길잡이**를 열 수 있습니다.
 
 자세한 설명은 [back/README.md](back/README.md), [front/README.md](front/README.md), [allfiles/README.md](allfiles/README.md)에 있습니다.

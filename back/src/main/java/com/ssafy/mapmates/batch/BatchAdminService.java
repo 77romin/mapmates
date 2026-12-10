@@ -26,7 +26,8 @@ public class BatchAdminService {
     /** 화면에 보여 줄 작업 이름과 설명 */
     private static final Map<String, String[]> DESCRIPTIONS = Map.of(
             NewsCollectJobConfig.JOB_NAME, new String[] { "여행 뉴스 수집", "뉴스 탭 키워드를 미리 모으고 30일 지난 뉴스를 지웁니다." },
-            AttractionEnrichJobConfig.JOB_NAME, new String[] { "관광지 정보 보강", "사진이나 소개 글이 빈 관광지를 관광공사 API 로 채웁니다." },
+            AttractionEnrichJobConfig.JOB_NAME, new String[] { "관광지 정보 보강", "사진이나 소개 글이 빈 관광지를 채웁니다. 국내는 관광공사 API, 해외는 OpenTripMap과 한국어 위키백과를 씁니다." },
+            OverseasImportJobConfig.JOB_NAME, new String[] { "해외 관광지 수집", "해외 도시별 관광지를 OpenTripMap 에서 받아 저장합니다." },
             MateAutoCloseJobConfig.JOB_NAME, new String[] { "모집 자동 마감", "여행 시작일이 지난 메이트 모집글을 마감합니다." });
 
     private final JobRepository jobRepository;

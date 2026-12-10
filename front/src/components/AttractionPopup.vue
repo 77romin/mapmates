@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import http from '@/api/http'
 import { useDraftStore } from '@/stores/draft'
-import { typeIcon } from '@/utils/place'
+import PlaceCover from '@/components/PlaceCover.vue'
+import { isOverseas, mapLink } from '@/utils/place'
 
 /** 장소 한 곳의 정보를 보여주고 플랜에 담는 팝업. 다른 모달 위에 겹쳐 뜬다. */
 const props = defineProps({
@@ -42,7 +43,6 @@ const homepageUrl = (html) => {
   const m = /https?:\/\/[^\s"'<>]+/.exec(html || '')
   return m ? m[0] : null
 }
-const kakaoMapUrl = (x) => `https://map.kakao.com/link/map/${encodeURIComponent(x.title.replace(/[,/]/g, ' '))},${x.latitude},${x.longitude}`
 </script>
 
 <template>
@@ -56,16 +56,17 @@ const kakaoMapUrl = (x) => `https://map.kakao.com/link/map/${encodeURIComponent(
       <template v-else>
         <div class="hero" :class="{ empty: !a.firstImage1 }">
           <img v-if="a.firstImage1" :src="a.firstImage1" :alt="a.title" @error="a.firstImage1 = ''" />
-          <div v-else class="no-img"><i :class="['bi', typeIcon(a.contentTypeId)]" aria-hidden="true"></i><span>등록된 사진이 없습니다</span></div>
+          <PlaceCover v-else :content-type-id="a.contentTypeId" compact />
+          <span v-if="a.firstImage1 && a.imageCredit" class="credit">{{ a.imageCredit }}</span>
           <button ref="closeBtn" class="btn btn-light btn-sm close" aria-label="닫기" @click="emit('close')"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="p-3 body">
           <div class="mb-1">
             <span class="badge badge-soft">{{ a.contentTypeName }}</span>
-            <span class="badge badge-ink ms-1">{{ a.sidoName }} {{ a.gugunName }}</span>
+            <span class="badge badge-ink ms-1">{{ isOverseas(a) ? [a.cityName, a.countryName].filter(Boolean).join(', ') : `${a.sidoName || ''} ${a.gugunName || ''}` }}</span>
             <span v-if="distance != null" class="badge badge-ink ms-1"><i class="bi bi-geo" aria-hidden="true"></i> 공연장에서 {{ distance }}km</span>
           </div>
-          <h3 class="h5 mm-title mb-2">{{ a.title }}</h3>
+          <h3 class="h5 mm-title mb-2">{{ a.title }}<span v-if="a.titleEn && a.titleEn !== a.title" class="title-en">{{ a.titleEn }}</span></h3>
           <ul class="list-unstyled small mb-2">
             <li><i class="bi bi-geo-alt text-coral me-1" aria-hidden="true"></i>{{ a.addr1 || '주소 정보 없음' }} {{ a.addr2 }}</li>
             <li v-if="a.tel"><i class="bi bi-telephone text-coral me-1" aria-hidden="true"></i>{{ a.tel }}</li>
@@ -76,7 +77,7 @@ const kakaoMapUrl = (x) => `https://map.kakao.com/link/map/${encodeURIComponent(
           <p v-if="a.overview" class="small pre-line overview mb-2">{{ plain(a.overview) }}</p>
           <p v-else class="small text-secondary mb-2">등록된 소개 글이 없습니다.</p>
           <div class="d-flex gap-3 small">
-            <a :href="kakaoMapUrl(a)" target="_blank" rel="noopener noreferrer">{{ a.firstImage1 ? '카카오맵에서 보기' : '카카오맵에서 사진·정보 보기' }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            <a :href="mapLink(a)" target="_blank" rel="noopener noreferrer">{{ isOverseas(a) ? '구글 지도에서 보기' : a.firstImage1 ? '카카오맵에서 보기' : '카카오맵에서 사진·정보 보기' }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
             <a v-if="homepageUrl(a.homepage)" :href="homepageUrl(a.homepage)" target="_blank" rel="noopener noreferrer">홈페이지 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
           </div>
         </div>
@@ -93,9 +94,11 @@ const kakaoMapUrl = (x) => `https://map.kakao.com/link/map/${encodeURIComponent(
 
 <style scoped>
 .place-popup { z-index: 1060; }
+.title-en { display: block; font-size: var(--mm-fs-sm); font-weight: 400; color: var(--mm-muted); margin-top: 2px; }
 .place-popup .mm-modal-body { max-width: 440px; }
 .hero { position: relative; height: 200px; background: var(--mm-surface); flex-shrink: 0; }
-.hero.empty { height: 96px; }
+.hero.empty { height: 120px; }
+.credit { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 2px 8px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); border-top-left-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero img { width: 100%; height: 100%; object-fit: cover; }
 .no-img { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--mm-muted); gap: 4px; font-size: var(--mm-fs-sm); }
 .no-img i { font-size: 1.5rem; }

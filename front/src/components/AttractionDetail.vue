@@ -2,7 +2,8 @@
 import { ref, watch } from 'vue'
 import http from '@/api/http'
 import { useDraftStore } from '@/stores/draft'
-import { typeIcon } from '@/utils/place'
+import PlaceCover from '@/components/PlaceCover.vue'
+import { isOverseas, mapLink } from '@/utils/place'
 
 const props = defineProps({ no: { type: Number, required: true } })
 const emit = defineEmits(['close', 'extra', 'loaded'])
@@ -73,19 +74,22 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
         <!-- 사진이 맨 위를 가득 채우고, 뒤로 가기 버튼이 그 위에 뜬다 -->
         <div class="hero" :class="{ empty: !a.firstImage1 }">
           <img v-if="a.firstImage1" :src="a.firstImage1" :alt="a.title" @error="a.firstImage1 = ''" />
-          <div v-else class="hero-empty"><i :class="['bi', typeIcon(a.contentTypeId)]" aria-hidden="true"></i><span>등록된 사진이 없습니다</span></div>
+          <PlaceCover v-else :content-type-id="a.contentTypeId" compact />
+          <span v-if="a.firstImage1 && a.imageCredit" class="credit">{{ a.imageCredit }}</span>
           <button class="mm-add hero-back" aria-label="목록으로" @click="emit('close')"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
         </div>
         <div class="p-3">
-          <div class="mm-item-meta">{{ a.contentTypeName }}, {{ a.sidoName }} {{ a.gugunName }}</div>
+          <div class="mm-item-meta">{{ a.contentTypeName }}, <template v-if="isOverseas(a)">{{ a.cityName }}, {{ a.countryName }}</template><template v-else>{{ a.sidoName }} {{ a.gugunName }}</template></div>
           <h2 class="detail-title">{{ a.title }}</h2>
+          <p v-if="a.titleEn && a.titleEn !== a.title" class="title-en">{{ a.titleEn }}</p>
           <p class="detail-addr"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ a.addr1 }} {{ a.addr2 }}</p>
           <p v-if="a.tel" class="detail-addr"><i class="bi bi-telephone me-1" aria-hidden="true"></i>{{ a.tel }}</p>
+          <p v-if="isOverseas(a)" class="detail-addr"><a :href="mapLink(a)" target="_blank" rel="noopener noreferrer">구글 지도에서 보기 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
 
           <!-- 날씨 / 일출·일몰 -->
           <section class="detail-sec" aria-label="날씨와 일출·일몰">
             <div class="d-flex justify-content-between align-items-baseline mb-2">
-              <h3 class="detail-h">날씨</h3>
+              <h3 class="detail-h">날씨<small v-if="isOverseas(a)" class="local-time">현지 시각</small></h3>
               <span v-if="sun" class="mm-item-meta"><i class="bi bi-sunrise me-1" aria-hidden="true"></i>{{ sun.sunrise }}<i class="bi bi-sunset ms-2 me-1" aria-hidden="true"></i>{{ sun.sunset }}</span>
             </div>
             <div v-if="!weather" class="weather-row" aria-hidden="true"><div v-for="n in 4" :key="n" class="weather-cell mm-skel"></div></div>
@@ -102,9 +106,15 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
 
           <div class="mm-seg mb-3" role="tablist">
             <button role="tab" :aria-selected="tab === 'info'" :class="{ on: tab === 'info' }" @click="tab = 'info'; emit('extra', [])">소개</button>
-            <button role="tab" :aria-selected="tab === 'festival'" :class="{ on: tab === 'festival' }" @click="showNearby('festival')">축제</button>
-            <button role="tab" :aria-selected="tab === 'store'" :class="{ on: tab === 'store' }" @click="showNearby('store')">상권</button>
-            <button role="tab" :aria-selected="tab === 'charger'" :class="{ on: tab === 'charger' }" @click="showNearby('charger')">충전소</button>
+            <template v-if="isOverseas(a)">
+              <button role="tab" :aria-selected="tab === 'sight'" :class="{ on: tab === 'sight' }" @click="showNearby('sight')">주변 명소</button>
+              <button role="tab" :aria-selected="tab === 'store'" :class="{ on: tab === 'store' }" @click="showNearby('store')">맛집·쇼핑</button>
+            </template>
+            <template v-else>
+              <button role="tab" :aria-selected="tab === 'festival'" :class="{ on: tab === 'festival' }" @click="showNearby('festival')">축제</button>
+              <button role="tab" :aria-selected="tab === 'store'" :class="{ on: tab === 'store' }" @click="showNearby('store')">상권</button>
+              <button role="tab" :aria-selected="tab === 'charger'" :class="{ on: tab === 'charger' }" @click="showNearby('charger')">충전소</button>
+            </template>
           </div>
 
           <div v-if="tab === 'info'">
@@ -129,7 +139,7 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
             </ul>
           </div>
           <div v-else>
-            <p v-if="!nearby.list?.length" class="mm-item-meta">{{ tab === 'festival' ? '반경 20km 안에 등록된 축제·행사가 없습니다.' : '반경 3km 안에 등록된 쇼핑·음식점이 없습니다.' }}</p>
+            <p v-if="!nearby.list?.length" class="mm-item-meta">{{ { festival: '반경 20km 안에 등록된 축제·행사가 없습니다.', sight: '반경 3km 안에 등록된 명소가 없습니다.' }[tab] || '반경 3km 안에 등록된 쇼핑·음식점이 없습니다.' }}</p>
             <ul v-else class="list-unstyled mb-0">
               <li v-for="n in nearby.list" :key="n.no" class="near">
                 <div class="min-w-0 flex-grow-1">
@@ -157,7 +167,8 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
 <style scoped>
 .min-h-0 { min-height: 0; }
 .hero { position: relative; aspect-ratio: 4 / 3; background: var(--mm-surface); }
-.hero.empty { aspect-ratio: 3 / 1; }
+.hero.empty { aspect-ratio: 5 / 2; }
+.credit { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 2px 8px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); border-top-left-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hero-empty { height: 100%; display: flex; align-items: center; justify-content: center; gap: var(--mm-sp-2); color: var(--mm-muted); font-size: var(--mm-fs-sm); }
 .hero-empty i { font-size: 1.6rem; color: var(--mm-placeholder); }
@@ -167,6 +178,8 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
 .detail-addr { font-size: var(--mm-fs-sm); color: var(--mm-text); margin: 0 0 2px; }
 .detail-sec { margin: var(--mm-sp-5) 0; padding-top: var(--mm-sp-4); border-top: 1px solid var(--mm-line); }
 .detail-h { font-size: var(--mm-fs-md); font-weight: 700; color: var(--mm-ink); margin: 0; }
+.title-en { margin: -2px 0 var(--mm-sp-2); font-size: var(--mm-fs-sm); color: var(--mm-muted); }
+.local-time { margin-left: 6px; font-size: var(--mm-fs-xs); font-weight: 400; color: var(--mm-muted); }
 .weather-row { display: flex; gap: var(--mm-sp-2); overflow-x: auto; padding-bottom: var(--mm-sp-1); }
 .weather-cell { flex: 0 0 auto; min-width: 72px; min-height: 92px; text-align: center; background: var(--mm-surface); border-radius: var(--mm-r-md); padding: var(--mm-sp-2) var(--mm-sp-3); }
 .w-time, .w-pop { font-size: var(--mm-fs-xs); color: var(--mm-muted); }

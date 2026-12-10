@@ -26,6 +26,11 @@ public class BatchScheduler {
         batchRunner.run(AttractionEnrichJobConfig.JOB_NAME, BatchRunner.TRIGGER_SCHEDULE);
     }
 
+    @Scheduled(cron = "${mapmates.batch.overseas.cron}", zone = "Asia/Seoul")
+    public void overseasImport() {
+        batchRunner.run(OverseasImportJobConfig.JOB_NAME, BatchRunner.TRIGGER_SCHEDULE);
+    }
+
     @Scheduled(cron = "${mapmates.batch.mate-close.cron}", zone = "Asia/Seoul")
     public void mateClose() {
         batchRunner.run(MateAutoCloseJobConfig.JOB_NAME, BatchRunner.TRIGGER_SCHEDULE);

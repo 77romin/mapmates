@@ -78,8 +78,12 @@ const REGIONS = [
 const openChat = () => window.dispatchEvent(new CustomEvent('mm:open-chat'))
 const when = (p) => (p.startDate ? p.startDate.slice(5).replace('-', '.') + (p.endDate && p.endDate !== p.startDate ? ' ~ ' + p.endDate.slice(5).replace('-', '.') : '') : '날짜 미정')
 
+// 해외 도시 바로가기 (cities 테이블 순서대로 6곳)
+const abroad = ref([])
+
 onMounted(() => {
   loadMates()
+  http.get('/attractions/cities').then((r) => (abroad.value = (r || []).slice(0, 6))).catch(() => {})
   http.get('/boards', { params: { type: 'FREE', page: 1, size: 4 } }).then((r) => (posts.value = r.items || [])).catch(() => {})
   if (auth.isLogin) {
     http.get('/members/me').then((r) => (me.value = r)).catch(() => {})
@@ -214,6 +218,15 @@ onMounted(() => {
         </ol>
       </section>
 
+      <section v-if="abroad.length" class="rail-card">
+        <div class="rail-row mt-0"><strong>해외로 떠나 볼까요</strong><RouterLink :to="{ name: 'explore', query: { country: abroad[0].countryCode } }">해외 탐색</RouterLink></div>
+        <div class="abroad">
+          <RouterLink v-for="c in abroad" :key="c.id" :to="{ name: 'explore', query: { country: c.countryCode, city: c.id } }" class="abroad-chip">
+            <span class="fw-bold">{{ c.name }}</span><span class="rail-sub">{{ c.nameEn }}</span>
+          </RouterLink>
+        </div>
+      </section>
+
       <section class="rail-card">
         <div class="rail-row mt-0"><strong>커뮤니티 새 글</strong><RouterLink :to="{ name: 'board', query: { type: 'FREE' } }">더보기</RouterLink></div>
         <div v-if="!posts.length" class="rail-sub">아직 올라온 글이 없어요.</div>
@@ -311,6 +324,9 @@ onMounted(() => {
 .ai-kicker { font-size: var(--mm-fs-xs); font-weight: 700; color: #7fd1d3; margin-bottom: 4px; }
 .ai-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
 .ai-text { font-size: 13px; color: #c9cfdc; line-height: 1.55; margin-bottom: 14px; }
+.abroad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.abroad-chip { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: var(--mm-surface); color: var(--mm-text); font-size: var(--mm-fs-sm); line-height: 1.3; }
+.abroad-chip:hover { background: var(--mm-line); }
 .regions { list-style: none; margin: 0; padding: 0; }
 .regions a { display: flex; align-items: center; gap: 12px; padding: 7px 4px; border-radius: 10px; font-size: var(--mm-fs-sm); color: var(--mm-text); }
 .regions a:hover { background: var(--mm-surface); }
