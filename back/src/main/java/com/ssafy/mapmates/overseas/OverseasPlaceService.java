@@ -28,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class OverseasPlaceService {
     public static final String SOURCE = "OPENTRIPMAP";
-    private static final String OTM = "https://api.opentripmap.com/0.1/en/places/";
     /** 위키미디어는 클라이언트를 알 수 있는 User-Agent 를 요구한다 */
     private static final String USER_AGENT = "mapmates/1.0 (travel planner student project)";
 
@@ -36,6 +35,10 @@ public class OverseasPlaceService {
 
     @Value("${opentripmap.api-key:}")
     private String apiKey;
+
+    /** OpenTripMap 장소 API 주소 (테스트에서 바꿀 수 있게 설정으로 둔다) */
+    @Value("${opentripmap.base-url:https://api.opentripmap.com/0.1/en/places/}")
+    private String OTM;
 
     public OverseasPlaceService() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();

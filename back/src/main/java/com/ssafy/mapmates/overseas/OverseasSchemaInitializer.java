@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
  * 해외 여행지에 필요한 테이블과 컬럼을 서버 시작 시 한 번 준비한다.
  * 이미 예전 schema.sql 로 만든 DB 에서도 SQL 을 따로 돌리지 않고 해외 기능을 쓸 수 있게 하기 위함이다.
  * - countries, cities 테이블을 만들고 기본 국가·도시를 넣는다. (이미 있으면 건너뛴다)
+ * - contenttypes 가 비어 있으면 관광공사 콘텐츠 타입 8개를 넣는다. (해외 관광지가 외래키로 참조한다)
  * - attractions 에 country_code, city_id, source, external_id, title_en 컬럼이 없으면 추가한다.
  */
 @Component
@@ -55,9 +56,19 @@ public class OverseasSchemaInitializer implements InitializingBean {
             new Object[] { "ES", "바르셀로나", "Barcelona", 41.3874, 2.1686, 7, "Europe/Madrid" },
             new Object[] { "US", "뉴욕", "New York", 40.7580, -73.9855, 10, "America/New_York" });
 
+    /** 해외 관광지가 쓰는 콘텐츠 타입 (관광공사 코드와 같다). attractions 의 외래키 대상이라 비어 있으면 넣는다 */
+    static final List<Object[]> CONTENT_TYPES = List.of(
+            new Object[] { 12, "관광지" }, new Object[] { 14, "문화시설" }, new Object[] { 15, "축제공연행사" },
+            new Object[] { 25, "여행코스" }, new Object[] { 28, "레포츠" }, new Object[] { 32, "숙박" },
+            new Object[] { 38, "쇼핑" }, new Object[] { 39, "음식점" });
+
     @Override
     public void afterPropertiesSet() {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        // schema.sql 로 막 만든 빈 DB 에서도 해외 수집이 외래키에 막히지 않도록 한다 (이미 있으면 그대로 둔다)
+        for (Object[] t : CONTENT_TYPES) {
+            jdbc.update("INSERT IGNORE INTO contenttypes (content_type_id, content_type_name) VALUES (?, ?)", t[0], t[1]);
+        }
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS countries (
                     country_code CHAR(2) PRIMARY KEY COMMENT 'ISO 3166-1 alpha-2',
