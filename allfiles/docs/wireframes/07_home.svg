@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Pretendard, Malgun Gothic, sans-serif" font-size="13">
+<rect width="960" height="560" fill="#ffffff" stroke="#9aa3b2"/>
+<rect width="960" height="44" fill="#f1f3f7" stroke="#9aa3b2"/>
+<text x="16" y="28" font-weight="700" font-size="15">너랑 갈.지도</text>
+<text x="130" y="28" fill="#555">지도 탐색 | 내 플랜 | 메이트 | 공연·행사 | 핫플 | 커뮤니티 | 뉴스</text>
+<text x="770" y="28" fill="#555">[담은 장소] [로그인]</text>
+<rect x="12" y="56" width="150" height="470" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="28" y="84" fill="#333">홈</text>
+<text x="28" y="114" fill="#333">지도 탐색</text>
+<text x="28" y="144" fill="#333">내 플랜</text>
+<text x="28" y="174" fill="#333">메이트 찾기</text>
+<text x="28" y="204" fill="#333">AI 길잡이</text>
+<text x="28" y="234" fill="#333">담은 장소</text>
+<text x="28" y="284" fill="#888">나의 여행</text>
+<text x="28" y="310" fill="#333">플랜 1</text>
+<text x="28" y="334" fill="#333">플랜 2</text>
+<rect x="176" y="56" width="530" height="150" fill="#25335a" stroke="#9aa3b2" rx="6"/>
+<text x="200" y="90" fill="#fff" font-size="17" font-weight="700">취향 맞는 여행 메이트와</text>
+<text x="200" y="114" fill="#fff" font-size="17" font-weight="700">지도 위에서 코스를 그려요</text>
+<rect x="200" y="132" width="400" height="34" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="212" y="154" fill="#888">어디로 가고 싶나요?</text>
+<rect x="606" y="132" width="84" height="34" fill="#ff8a6e" stroke="#9aa3b2" rx="6"/>
+<text x="612" y="154" fill="#fff" font-size="12">지도에서 찾기</text>
+<text x="200" y="190" fill="#dde">#제주  #부산  #경주  #강릉  #전주  #여수</text>
+<text x="180" y="234" fill="#333">(전체) (바다) (등산) ...   여행 스타일</text>
+<text x="180" y="266" fill="#333" font-weight="700">지금 모집 중 | 곧 출발 | 새로 올라온</text>
+<text x="600" y="266" fill="#C93D22">메이트 모집하기 +</text>
+<rect x="176" y="280" width="168" height="240" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="176" y="280" width="168" height="104" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="186" y="302" fill="#555">[모집 중]   2/4</text>
+<text x="186" y="370" fill="#C93D22">취향 일치 87%</text>
+<text x="186" y="408" fill="#333" font-weight="700">모집글 제목</text>
+<text x="186" y="430" fill="#555">기간 · 플랜 이름</text>
+<text x="186" y="452" fill="#555">#바다 #맛집</text>
+<text x="186" y="500" fill="#333">작성자        코스 5곳</text>
+<rect x="356" y="280" width="168" height="240" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="356" y="280" width="168" height="104" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="366" y="302" fill="#555">[모집 중]   2/4</text>
+<text x="366" y="370" fill="#C93D22">취향 일치 87%</text>
+<text x="366" y="408" fill="#333" font-weight="700">모집글 제목</text>
+<text x="366" y="430" fill="#555">기간 · 플랜 이름</text>
+<text x="366" y="452" fill="#555">#바다 #맛집</text>
+<text x="366" y="500" fill="#333">작성자        코스 5곳</text>
+<rect x="536" y="280" width="168" height="240" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="536" y="280" width="168" height="104" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="546" y="302" fill="#555">[모집 중]   2/4</text>
+<text x="546" y="370" fill="#C93D22">취향 일치 87%</text>
+<text x="546" y="408" fill="#333" font-weight="700">모집글 제목</text>
+<text x="546" y="430" fill="#555">기간 · 플랜 이름</text>
+<text x="546" y="452" fill="#555">#바다 #맛집</text>
+<text x="546" y="500" fill="#333">작성자        코스 5곳</text>
+<rect x="720" y="56" width="228" height="92" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="734" y="82" fill="#333" font-weight="700">내 정보 / 로그인 안내</text>
+<text x="734" y="106" fill="#555">플랜 수 · 담은 장소 수</text>
+<text x="734" y="128" fill="#555">내 여행 취향 태그</text>
+<rect x="720" y="158" width="228" height="84" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="734" y="184" fill="#fff" font-weight="700">말로 하면 코스가 지도에</text>
+<text x="734" y="218" fill="#fff">[코스 짜 달라고 하기]</text>
+<rect x="720" y="252" width="228" height="92" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="734" y="278" fill="#333" font-weight="700">어디로 떠나 볼까요</text>
+<text x="734" y="302" fill="#555">제주 · 부산 · 강릉</text>
+<rect x="720" y="354" width="228" height="84" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="734" y="380" fill="#333" font-weight="700">해외로 떠나 볼까요</text>
+<text x="734" y="404" fill="#555">[도쿄] [오사카] [파리]</text>
+<rect x="720" y="448" width="228" height="72" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="734" y="474" fill="#333" font-weight="700">커뮤니티 새 글</text>
+<text x="734" y="498" fill="#555">게시글 제목 (댓글 수)</text>
+<text x="16" y="552" fill="#888" font-size="12">S-12 홈</text></svg>
