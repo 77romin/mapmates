@@ -2,6 +2,7 @@ package com.ssafy.mapmates.dao;
 
 import java.util.List;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -19,4 +20,7 @@ public interface NewsDao {
 
     @Select("SELECT COUNT(*) FROM news WHERE keyword = #{keyword} AND created_at > NOW() - INTERVAL 1 HOUR")
     int countRecent(String keyword);
+
+    @Delete("DELETE FROM news WHERE created_at < NOW() - INTERVAL #{days} DAY")
+    int deleteOlderThan(int days);
 }

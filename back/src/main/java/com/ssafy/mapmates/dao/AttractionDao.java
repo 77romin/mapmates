@@ -3,6 +3,7 @@ package com.ssafy.mapmates.dao;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -115,6 +116,18 @@ public interface AttractionDao {
 
     @Update("UPDATE attractions SET first_image1 = #{url} WHERE no = #{no}")
     int updateImage(@Param("no") int no, @Param("url") String url);
+
+    /** 보강 배치 대상: 사진이나 소개 글이 비어 있고, 최근 recheckDays 일 안에 확인한 적 없는 장소 */
+    @Select("SELECT a.* FROM attractions a LEFT JOIN attraction_enrich_log l ON l.attraction_no = a.no "
+            + "WHERE a.content_id IS NOT NULL "
+            + "AND (a.first_image1 IS NULL OR a.first_image1 = '' OR a.overview IS NULL OR a.overview = '') "
+            + "AND (l.checked_at IS NULL OR l.checked_at < NOW() - INTERVAL #{recheckDays} DAY) "
+            + "ORDER BY a.no LIMIT #{limit}")
+    List<Attraction> findEnrichTargets(@Param("recheckDays") int recheckDays, @Param("limit") int limit);
+
+    @Insert("INSERT INTO attraction_enrich_log (attraction_no, image_found, overview_found) VALUES (#{no}, #{image}, #{overview}) "
+            + "ON DUPLICATE KEY UPDATE image_found = #{image}, overview_found = #{overview}, checked_at = NOW()")
+    int saveEnrichLog(@Param("no") int no, @Param("image") boolean image, @Param("overview") boolean overview);
 
     @Select("SELECT sido_code FROM sidos WHERE sido_name LIKE CONCAT('%', #{name}, '%') LIMIT 1")
     Integer findSidoCode(String name);

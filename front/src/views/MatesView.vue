@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import http from '@/api/http'
 import KakaoMap from '@/components/KakaoMap.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const posts = ref([])
 const loading = ref(true)
 const error = ref('')
@@ -32,7 +33,11 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+// 홈 카드에서 ?id= 로 들어오면 그 모집글을 바로 연다
+onMounted(async () => {
+  await load()
+  if (route.query.id) open(Number(route.query.id))
+})
 
 async function open(id) {
   try {

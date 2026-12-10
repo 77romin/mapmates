@@ -51,6 +51,11 @@ public class InfoService {
      * 한국관광공사 국문 관광정보 서비스에서 콘텐츠의 대표 이미지 주소를 찾는다. 없거나 실패하면 null.
      * (제공 덤프에 사진이 빠진 장소를 원본 API 로 보충하기 위한 용도)
      */
+    /** 관광공사 API 를 부를 수 있는지 (공공데이터포털 키가 설정됐는지) */
+    public boolean tourApiAvailable() {
+        return serviceKey != null && !serviceKey.isBlank();
+    }
+
     @SuppressWarnings("unchecked")
     public String tourImage(int contentId) {
         if (serviceKey == null || serviceKey.isBlank()) return null;

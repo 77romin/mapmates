@@ -1,0 +1,98 @@
+package com.ssafy.mapmates.batch;
+
+import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.Step;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.ItemProcessor;
+import org.springframework.batch.infrastructure.item.ItemWriter;
+import org.springframework.batch.infrastructure.item.support.ListItemReader;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import com.ssafy.mapmates.dao.AttractionDao;
+import com.ssafy.mapmates.dto.Attraction;
+import com.ssafy.mapmates.service.InfoService;
+
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 관광지 정보 보강 배치 (청크 처리).
+ * 대표 사진이나 소개 글이 빈 관광지를 골라 한국관광공사 API 로 채운다.
+ * - reader: 비어 있고, 최근 recheck-days 안에 확인한 적 없는 장소를 limit 개까지 읽는다.
+ * - processor: 빠진 항목만 API 로 찾는다.
+ * - writer: 찾은 값을 저장하고, 찾지 못했더라도 확인 기록을 남겨 다음 실행에서 다시 묻지 않는다.
+ * 상세 화면에서 하나씩 채우던 방식은 그대로 두고, 이 배치가 미리 채워 둔다.
+ */
+@Configuration
+@Slf4j
+public class AttractionEnrichJobConfig {
+    public static final String JOB_NAME = "attractionEnrichJob";
+    private static final int CHUNK_SIZE = 20;
+
+    @Bean
+    public Job attractionEnrichJob(JobRepository jobRepository, Step attractionEnrichStep) {
+        return new JobBuilder(JOB_NAME, jobRepository).start(attractionEnrichStep).build();
+    }
+
+    @Bean
+    public Step attractionEnrichStep(JobRepository jobRepository, PlatformTransactionManager tx,
+            ListItemReader<Attraction> attractionEnrichReader, ItemProcessor<Attraction, EnrichResult> attractionEnrichProcessor,
+            ItemWriter<EnrichResult> attractionEnrichWriter) {
+        return new StepBuilder("attractionEnrichStep", jobRepository)
+                .<Attraction, EnrichResult>chunk(CHUNK_SIZE)
+                .transactionManager(tx)
+                .reader(attractionEnrichReader)
+                .processor(attractionEnrichProcessor)
+                .writer(attractionEnrichWriter)
+                .build();
+    }
+
+    /** 실행할 때마다 새로 대상 목록을 읽도록 StepScope 로 둔다. API 키가 없으면 아무것도 읽지 않는다. */
+    @Bean
+    @StepScope
+    public ListItemReader<Attraction> attractionEnrichReader(AttractionDao attractionDao, InfoService infoService,
+            @Value("${mapmates.batch.enrich.limit}") int limit, @Value("${mapmates.batch.enrich.recheck-days}") int recheckDays) {
+        if (!infoService.tourApiAvailable()) {
+            log.warn("[{}] 공공데이터포털 키(datago.service-key)가 없어 건너뜁니다.", JOB_NAME);
+            return new ListItemReader<>(java.util.List.of());
+        }
+        return new ListItemReader<>(attractionDao.findEnrichTargets(recheckDays, limit));
+    }
+
+    @Bean
+    public ItemProcessor<Attraction, EnrichResult> attractionEnrichProcessor(InfoService infoService) {
+        return a -> {
+            String image = isBlank(a.getFirstImage1()) ? infoService.tourImage(a.getContentId()) : null;
+            String overview = isBlank(a.getOverview()) ? infoService.tourOverview(a.getContentId()) : null;
+            return new EnrichResult(a.getNo(), image, overview);
+        };
+    }
+
+    @Bean
+    public ItemWriter<EnrichResult> attractionEnrichWriter(AttractionDao attractionDao) {
+        return chunk -> {
+            int images = 0, overviews = 0;
+            for (EnrichResult r : chunk) {
+                if (r.imageFound()) {
+                    attractionDao.updateImage(r.attractionNo(), r.imageUrl());
+                    images++;
+                }
+                if (r.overviewFound()) {
+                    attractionDao.updateOverview(r.attractionNo(), r.overview());
+                    overviews++;
+                }
+                attractionDao.saveEnrichLog(r.attractionNo(), r.imageFound(), r.overviewFound());
+            }
+            log.debug("[{}] {}곳 확인 (사진 {}, 소개 글 {})", JOB_NAME, chunk.size(), images, overviews);
+        };
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}
