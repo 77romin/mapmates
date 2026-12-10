@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import http from '@/api/http'
 import GeoMap from '@/components/GeoMap.vue'
 import AttractionDetail from '@/components/AttractionDetail.vue'
+import PlaceCover from '@/components/PlaceCover.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDraftStore } from '@/stores/draft'
 import { useAuthStore } from '@/stores/auth'
@@ -322,7 +323,7 @@ function onLoaded(detail) {
               <div v-for="a in items" :key="a.no" class="place-card" role="button" tabindex="0" @click="open(a.no)" @keyup.enter="open(a.no)" @mouseenter="hovered = a.no" @mouseleave="hovered = null" @focus="hovered = a.no" @blur="hovered = null">
                 <div class="place-photo">
                   <img v-if="a.firstImage1" :src="a.firstImage1" alt="" loading="lazy" @error="a.firstImage1 = ''" />
-                  <i v-else :class="['bi', typeIcon(a.contentTypeId)]" aria-hidden="true"></i>
+                  <PlaceCover v-else :content-type-id="a.contentTypeId" />
                   <button class="mm-add place-add" :class="{ on: draft.has(a.no) }" :aria-label="draft.has(a.no) ? '담기 취소' : '플랜에 담기'" @click.stop="draft.has(a.no) ? draft.remove(a.no) : draft.add(a)">
                     <i :class="['bi', draft.has(a.no) ? 'bi-check-lg' : 'bi-plus-lg']" aria-hidden="true"></i>
                   </button>

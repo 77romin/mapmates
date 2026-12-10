@@ -36,6 +36,8 @@ import lombok.extern.slf4j.Slf4j;
 public class AttractionEnrichJobConfig {
     public static final String JOB_NAME = "attractionEnrichJob";
     private static final int CHUNK_SIZE = 20;
+    /** 위키미디어 공용 사진을 찾는 반경(m). 넓히면 사진은 늘지만 다른 건물 사진일 가능성도 커진다 */
+    static final int COMMONS_RADIUS_M = 60;
 
     @Bean
     public Job attractionEnrichJob(JobRepository jobRepository, Step attractionEnrichStep) {
@@ -80,8 +82,19 @@ public class AttractionEnrichJobConfig {
             if (OverseasPlaceService.SOURCE.equals(a.getSource())) {
                 OverseasPlaceService.Details d = overseas.details(a.getExternalId());
                 if (d == null) return null; // 호출 실패: 확인 기록을 남기지 않고 다음 실행에서 다시 시도한다
-                return new EnrichResult(a.getNo(), isBlank(a.getFirstImage1()) ? d.image() : null,
-                        isBlank(a.getOverview()) ? d.overview() : null, d.titleKo(), d.address());
+                String image = null, credit = null;
+                if (isBlank(a.getFirstImage1())) {
+                    image = d.image();
+                    credit = d.imageCredit();
+                    if (image == null) { // 위키 문서 사진이 없으면 근처에서 찍힌 위키미디어 공용 사진으로 채운다
+                        OverseasPlaceService.CommonsPhoto photo = overseas.commonsNearby(a.getLatitude(), a.getLongitude(), COMMONS_RADIUS_M);
+                        if (photo != null) {
+                            image = photo.url();
+                            credit = photo.credit();
+                        }
+                    }
+                }
+                return new EnrichResult(a.getNo(), image, isBlank(a.getOverview()) ? d.overview() : null, d.titleKo(), d.address(), credit);
             }
             String image = isBlank(a.getFirstImage1()) ? infoService.tourImage(a.getContentId()) : null;
             String overview = isBlank(a.getOverview()) ? infoService.tourOverview(a.getContentId()) : null;
@@ -104,6 +117,7 @@ public class AttractionEnrichJobConfig {
                 }
                 if (r.title() != null) overseasDao.updateTitle(r.attractionNo(), r.title());
                 if (r.address() != null) overseasDao.updateAddress(r.attractionNo(), r.address());
+                if (r.imageFound() && r.imageCredit() != null) overseasDao.updateImageCredit(r.attractionNo(), r.imageCredit());
                 attractionDao.saveEnrichLog(r.attractionNo(), r.imageFound(), r.overviewFound());
             }
             log.debug("[{}] {}곳 확인 (사진 {}, 소개 글 {})", JOB_NAME, chunk.size(), images, overviews);

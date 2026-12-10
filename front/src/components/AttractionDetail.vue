@@ -2,7 +2,8 @@
 import { ref, watch } from 'vue'
 import http from '@/api/http'
 import { useDraftStore } from '@/stores/draft'
-import { isOverseas, mapLink, typeIcon } from '@/utils/place'
+import PlaceCover from '@/components/PlaceCover.vue'
+import { isOverseas, mapLink } from '@/utils/place'
 
 const props = defineProps({ no: { type: Number, required: true } })
 const emit = defineEmits(['close', 'extra', 'loaded'])
@@ -73,7 +74,8 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
         <!-- 사진이 맨 위를 가득 채우고, 뒤로 가기 버튼이 그 위에 뜬다 -->
         <div class="hero" :class="{ empty: !a.firstImage1 }">
           <img v-if="a.firstImage1" :src="a.firstImage1" :alt="a.title" @error="a.firstImage1 = ''" />
-          <div v-else class="hero-empty"><i :class="['bi', typeIcon(a.contentTypeId)]" aria-hidden="true"></i><span>등록된 사진이 없습니다</span></div>
+          <PlaceCover v-else :content-type-id="a.contentTypeId" compact />
+          <span v-if="a.firstImage1 && a.imageCredit" class="credit">{{ a.imageCredit }}</span>
           <button class="mm-add hero-back" aria-label="목록으로" @click="emit('close')"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
         </div>
         <div class="p-3">
@@ -165,7 +167,8 @@ const expanded = ref(false) // 소개 글을 끝까지 펼쳤는지
 <style scoped>
 .min-h-0 { min-height: 0; }
 .hero { position: relative; aspect-ratio: 4 / 3; background: var(--mm-surface); }
-.hero.empty { aspect-ratio: 3 / 1; }
+.hero.empty { aspect-ratio: 5 / 2; }
+.credit { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 2px 8px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); border-top-left-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hero-empty { height: 100%; display: flex; align-items: center; justify-content: center; gap: var(--mm-sp-2); color: var(--mm-muted); font-size: var(--mm-fs-sm); }
 .hero-empty i { font-size: 1.6rem; color: var(--mm-placeholder); }

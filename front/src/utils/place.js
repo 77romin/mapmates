@@ -27,3 +27,7 @@ export const mapLink = (a) => isOverseas(a)
 export const placeArea = (a) => isOverseas(a)
   ? [a.cityName, a.countryName].filter(Boolean).join(', ')
   : (a.addr1 || '').split(' ').slice(0, 2).join(' ').replace(/특별자치도|특별자치시|특별시|광역시/, '')
+
+/** 콘텐츠 유형 이름 (기본 이미지에 쓰는 짧은 이름) */
+const TYPE_NAMES = { 12: '관광지', 14: '문화시설', 15: '축제·행사', 25: '여행코스', 28: '레포츠', 32: '숙박', 38: '쇼핑', 39: '음식점' }
+export const typeName = (contentTypeId) => TYPE_NAMES[contentTypeId] || '장소'

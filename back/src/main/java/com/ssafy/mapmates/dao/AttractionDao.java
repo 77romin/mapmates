@@ -15,7 +15,7 @@ import com.ssafy.mapmates.dto.Attraction;
 public interface AttractionDao {
     String COLS = "a.no, a.content_id, a.title, a.content_type_id, c.content_type_name, a.area_code, a.si_gun_gu_code, "
             + "s.sido_name, g.gugun_name, a.first_image1, a.latitude, a.longitude, a.tel, a.addr1, a.addr2, "
-            + "a.country_code, co.name_ko AS country_name, a.city_id, ci.name_ko AS city_name, ci.time_zone, a.source, a.external_id, a.title_en ";
+            + "a.country_code, co.name_ko AS country_name, a.city_id, ci.name_ko AS city_name, ci.time_zone, a.source, a.external_id, a.title_en, a.image_credit ";
     String JOINS = "FROM attractions a LEFT JOIN contenttypes c ON a.content_type_id = c.content_type_id "
             + "LEFT JOIN sidos s ON a.area_code = s.sido_code "
             + "LEFT JOIN guguns g ON a.area_code = g.sido_code AND a.si_gun_gu_code = g.gugun_code "

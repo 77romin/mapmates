@@ -111,8 +111,21 @@ public class OverseasSchemaInitializer implements InitializingBean {
             jdbc.execute("ALTER TABLE attractions MODIFY first_image1 VARCHAR(500) NULL, MODIFY first_image2 VARCHAR(500) NULL");
             log.info("attractions 에 해외 여행지 컬럼 추가 완료");
         }
+        if (addColumn(jdbc, "image_credit", "VARCHAR(300) NULL COMMENT '사진 출처 표기'")) {
+            // 사진 검색(위키미디어 공용)이 추가되기 전에 사진 없이 확인만 한 해외 장소는 다음 보강 배치에서 다시 보게 한다
+            if (tableExists(jdbc, "attraction_enrich_log")) {
+                jdbc.update("DELETE l FROM attraction_enrich_log l JOIN attractions a ON a.no = l.attraction_no "
+                        + "WHERE a.source = 'OPENTRIPMAP' AND l.image_found = 0");
+            }
+        }
         addIndex(jdbc, "uq_attr_source_ext", "UNIQUE KEY uq_attr_source_ext (source, external_id)");
         addIndex(jdbc, "idx_attr_country_city", "INDEX idx_attr_country_city (country_code, city_id, content_type_id)");
+    }
+
+    private boolean tableExists(JdbcTemplate jdbc, String name) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                Integer.class, name);
+        return n != null && n > 0;
     }
 
     private void addIndex(JdbcTemplate jdbc, String name, String definition) {

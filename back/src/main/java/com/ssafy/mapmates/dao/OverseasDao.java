@@ -40,6 +40,9 @@ public interface OverseasDao {
     @Update("UPDATE attractions SET title = #{title} WHERE no = #{no}")
     int updateTitle(@Param("no") int no, @Param("title") String title);
 
+    @Update("UPDATE attractions SET image_credit = #{credit} WHERE no = #{no}")
+    int updateImageCredit(@Param("no") int no, @Param("credit") String credit);
+
     @Update("UPDATE attractions SET addr1 = #{addr} WHERE no = #{no}")
     int updateAddress(@Param("no") int no, @Param("addr") String addr);
 }

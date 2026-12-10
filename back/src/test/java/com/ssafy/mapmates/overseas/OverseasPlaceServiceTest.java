@@ -48,4 +48,21 @@ class OverseasPlaceServiceTest {
                 Map.of("road", "Avenue Anatole France", "house_number", "5", "city", "Paris", "country", "France")));
         assertNull(OverseasPlaceService.address(null));
     }
+
+    @Test
+    void 공용_사진은_가까운_순으로_사진_파일만_고르고_출처를_만든다() {
+        Map<String, Object> body = Map.of("query", Map.of("pages", Map.of(
+                "1", Map.of("index", 1, "imageinfo", java.util.List.of(Map.of("mime", "image/svg+xml", "url", "http://x/map.svg"))),
+                "2", Map.of("index", 2, "imageinfo", java.util.List.of(Map.of("mime", "image/jpeg", "url", "http://x/full.jpg",
+                        "thumburl", "http://x/640px.jpg", "extmetadata", Map.of(
+                                "Artist", Map.of("value", "<a href=\"//commons\">Jane Doe</a>"),
+                                "LicenseShortName", Map.of("value", "CC BY-SA 4.0"))))),
+                "3", Map.of("index", 3, "imageinfo", java.util.List.of(Map.of("mime", "image/jpeg", "url", "http://x/far.jpg"))))));
+
+        OverseasPlaceService.CommonsPhoto photo = OverseasPlaceService.pickCommons(body);
+
+        assertEquals("http://x/640px.jpg", photo.url());
+        assertEquals("사진: Jane Doe / CC BY-SA 4.0, Wikimedia Commons", photo.credit());
+        assertNull(OverseasPlaceService.pickCommons(Map.of("batchcomplete", "")));
+    }
 }

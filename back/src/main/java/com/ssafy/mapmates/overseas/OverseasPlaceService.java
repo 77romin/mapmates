@@ -110,8 +110,12 @@ public class OverseasPlaceService {
         return 12;
     }
 
-    /** 보강 결과: 한국어 이름, 소개 글, 사진, 주소. 찾지 못한 항목은 null. */
-    public record Details(String titleKo, String overview, String image, String address) {}
+    /** 보강 결과: 한국어 이름, 소개 글, 사진, 주소, 사진 출처. 찾지 못한 항목은 null. */
+    public record Details(String titleKo, String overview, String image, String address, String imageCredit) {
+        public Details(String titleKo, String overview, String image, String address) {
+            this(titleKo, overview, image, address, image == null ? null : "사진: Wikimedia Commons");
+        }
+    }
 
     /**
      * 상세 정보. 한국어 위키백과 문서가 있으면 한국어 이름·소개 글·사진을 쓰고,
@@ -120,7 +124,7 @@ public class OverseasPlaceService {
      */
     @SuppressWarnings("unchecked")
     public Details details(String xid) {
-        if (!available() || xid == null) return new Details(null, null, null, null);
+        if (!available() || xid == null) return new Details(null, null, null, null, null);
         Map<String, Object> d;
         try {
             d = client.get().uri(URI.create(OTM + "xid/" + enc(xid) + "?apikey=" + enc(apiKey))).retrieve().body(Map.class);
@@ -145,6 +149,62 @@ public class OverseasPlaceService {
         }
         if (overview != null && overview.length() > 9000) overview = overview.substring(0, 9000) + "…";
         return new Details(fit(titleKo, 500), blankToNull(overview), fit(image, 500), address(d.get("address")));
+    }
+
+    /** 위키미디어 공용 사진 한 장 {사진 주소, 출처 표기} */
+    public record CommonsPhoto(String url, String credit) {}
+
+    /**
+     * 위키미디어 공용(Commons)에서 좌표 반경 radiusM 안에서 찍힌 공개 사진 중 가장 가까운 한 장.
+     * 위키 문서가 없는 작은 장소의 사진을 채우는 용도다. 정확히 그 장소의 사진이 아닐 수 있다.
+     * 출처 표기용으로 작성자와 라이선스를 함께 돌려준다. 없거나 실패하면 null.
+     */
+    @SuppressWarnings("unchecked")
+    public CommonsPhoto commonsNearby(double lat, double lng, int radiusM) {
+        try {
+            String url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=geosearch&ggsnamespace=6"
+                    + "&ggscoord=" + lat + "%7C" + lng + "&ggsradius=" + radiusM + "&ggslimit=10"
+                    + "&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=640&iiextmetadatafilter=Artist%7CLicenseShortName";
+            Map<String, Object> body = client.get().uri(URI.create(url)).retrieve().body(Map.class);
+            return pickCommons(body);
+        } catch (Exception e) {
+            log.debug("위키미디어 공용 사진 검색 실패: {},{} ({})", lat, lng, e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** geosearch 결과에서 가까운 순(index)으로 JPEG/PNG 사진 하나를 고른다 */
+    @SuppressWarnings("unchecked")
+    static CommonsPhoto pickCommons(Map<String, Object> body) {
+        if (body == null || !(body.get("query") instanceof Map<?, ?> q) || !(q.get("pages") instanceof Map<?, ?> pages)) return null;
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Object p : pages.values()) if (p instanceof Map<?, ?> m) list.add((Map<String, Object>) m);
+        list.sort(java.util.Comparator.comparingInt(m -> m.get("index") instanceof Number n ? n.intValue() : Integer.MAX_VALUE));
+        for (Map<String, Object> page : list) {
+            if (!(page.get("imageinfo") instanceof List<?> infos) || infos.isEmpty() || !(infos.get(0) instanceof Map<?, ?> info)) continue;
+            String mime = String.valueOf(info.get("mime"));
+            if (!mime.equals("image/jpeg") && !mime.equals("image/png")) continue; // 도면(svg)·영상·문서는 뺀다
+            Object thumb = info.get("thumburl") != null ? info.get("thumburl") : info.get("url");
+            if (thumb == null || thumb.toString().length() > 500) continue;
+            String artist = null, license = null;
+            if (info.get("extmetadata") instanceof Map<?, ?> meta) {
+                artist = metaValue(meta.get("Artist"));
+                license = metaValue(meta.get("LicenseShortName"));
+            }
+            StringBuilder credit = new StringBuilder("사진: ");
+            credit.append(artist == null ? "Wikimedia Commons" : artist);
+            if (license != null) credit.append(" / ").append(license);
+            if (artist != null) credit.append(", Wikimedia Commons");
+            return new CommonsPhoto(thumb.toString(), fit(credit.toString(), 300) == null ? credit.substring(0, 300) : credit.toString());
+        }
+        return null;
+    }
+
+    /** extmetadata 값({"value": "..."})에서 HTML 태그를 뺀 글자 */
+    private static String metaValue(Object node) {
+        if (!(node instanceof Map<?, ?> m) || m.get("value") == null) return null;
+        String v = m.get("value").toString().replaceAll("<[^>]+>", "").replaceAll("\\s+", " ").strip();
+        return v.isEmpty() ? null : v;
     }
 
     /** Wikidata 에서 {한국어 이름, 한국어 위키백과 문서 제목} */

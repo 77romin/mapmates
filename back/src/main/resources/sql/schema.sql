@@ -85,6 +85,7 @@ CREATE TABLE attractions (
     source          VARCHAR(20) NOT NULL DEFAULT 'TOURAPI' COMMENT 'TOURAPI / OPENTRIPMAP',
     external_id     VARCHAR(64) NULL COMMENT '원본 서비스의 장소 id (OpenTripMap xid)',
     title_en        VARCHAR(500) NULL COMMENT '원어(영문) 이름',
+    image_credit    VARCHAR(300) NULL COMMENT '사진 출처 표기',
     UNIQUE KEY uq_attr_source_ext (source, external_id),
     INDEX idx_attr_country_city (country_code, city_id, content_type_id),
     INDEX idx_attr_area_type (area_code, si_gun_gu_code, content_type_id),

@@ -85,4 +85,24 @@ class AttractionEnrichJobConfigTest {
         verify(overseasDao).updateAddress(3, "Champ de Mars, Paris, France");
         verify(dao).saveEnrichLog(3, true, true);
     }
+
+    @Test
+    void 위키_사진이_없으면_근처_공용_사진과_출처를_저장한다() throws Exception {
+        OverseasPlaceService overseas = mock(OverseasPlaceService.class);
+        when(overseas.details("N7")).thenReturn(new OverseasPlaceService.Details(null, null, null, null));
+        when(overseas.commonsNearby(35.0, 139.0, AttractionEnrichJobConfig.COMMONS_RADIUS_M))
+                .thenReturn(new OverseasPlaceService.CommonsPhoto("http://img/c.jpg", "사진: Jane / CC BY 4.0, Wikimedia Commons"));
+        Attraction a = attraction(7, null, "소개 글이 이미 있습니다");
+        a.setSource(OverseasPlaceService.SOURCE);
+        a.setExternalId("N7");
+        a.setLatitude(35.0);
+        a.setLongitude(139.0);
+
+        EnrichResult r = config.attractionEnrichProcessor(mock(InfoService.class), overseas).process(a);
+        assertEquals("http://img/c.jpg", r.imageUrl());
+
+        OverseasDao overseasDao = mock(OverseasDao.class);
+        config.attractionEnrichWriter(mock(AttractionDao.class), overseasDao).write(new Chunk<>(List.of(r)));
+        verify(overseasDao).updateImageCredit(7, "사진: Jane / CC BY 4.0, Wikimedia Commons");
+    }
 }

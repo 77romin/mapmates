@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import http from '@/api/http'
 import { useDraftStore } from '@/stores/draft'
-import { isOverseas, mapLink, typeIcon } from '@/utils/place'
+import PlaceCover from '@/components/PlaceCover.vue'
+import { isOverseas, mapLink } from '@/utils/place'
 
 /** 장소 한 곳의 정보를 보여주고 플랜에 담는 팝업. 다른 모달 위에 겹쳐 뜬다. */
 const props = defineProps({
@@ -55,7 +56,8 @@ const homepageUrl = (html) => {
       <template v-else>
         <div class="hero" :class="{ empty: !a.firstImage1 }">
           <img v-if="a.firstImage1" :src="a.firstImage1" :alt="a.title" @error="a.firstImage1 = ''" />
-          <div v-else class="no-img"><i :class="['bi', typeIcon(a.contentTypeId)]" aria-hidden="true"></i><span>등록된 사진이 없습니다</span></div>
+          <PlaceCover v-else :content-type-id="a.contentTypeId" compact />
+          <span v-if="a.firstImage1 && a.imageCredit" class="credit">{{ a.imageCredit }}</span>
           <button ref="closeBtn" class="btn btn-light btn-sm close" aria-label="닫기" @click="emit('close')"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="p-3 body">
@@ -95,7 +97,8 @@ const homepageUrl = (html) => {
 .title-en { display: block; font-size: var(--mm-fs-sm); font-weight: 400; color: var(--mm-muted); margin-top: 2px; }
 .place-popup .mm-modal-body { max-width: 440px; }
 .hero { position: relative; height: 200px; background: var(--mm-surface); flex-shrink: 0; }
-.hero.empty { height: 96px; }
+.hero.empty { height: 120px; }
+.credit { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 2px 8px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); border-top-left-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero img { width: 100%; height: 100%; object-fit: cover; }
 .no-img { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--mm-muted); gap: 4px; font-size: var(--mm-fs-sm); }
 .no-img i { font-size: 1.5rem; }
