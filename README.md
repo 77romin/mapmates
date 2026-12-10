@@ -283,9 +283,9 @@ UPDATE members SET role = 'ADMIN' WHERE user_id = '<아이디>';
 | 외부 데이터 | 날씨, 일출·일몰, 충전소, 경로 탐색(OSRM), 관광공사 사진 보충 | KOPIS 공연·서울 문화행사, 주변 장소 팝업, 여행 뉴스 수집 |
 | AI | Spring AI Tool·Planner, AI 코스 추천, RAG 서버(FastAPI·ChromaDB), 문서 Q&A | AI 길잡이 챗봇 화면(대화 UI, 코스 전체 담기) |
 | 회원·게시판 | - | 회원 가입·로그인·비밀번호 찾기, JWT 인증, 마이페이지, 공지사항, 공유 게시판, 댓글 |
-| 운영·확장 | - | Spring Batch 배치 4종과 관리자 배치 화면, 해외 여행지 확장(OpenTripMap·Leaflet), 홈 화면, 게시판 라우트 분리 |
 | 공통 | DB 설계(관광지·플랜), 백엔드 구조, 저장소 관리 | DB 설계(회원·메이트·커뮤니티), 초기 화면 테마·모션, 로고 |
 | 문서 | API 설계서, 클래스 다이어그램, 알고리즘 기획서, AI 고찰 보고서 | 요구사항 정의서, 유스케이스, 화면 정의서, ERD, WBS, 발표 자료 |
+| 운영·확장 (함께) | Spring Batch 배치 4종과 관리자 배치 화면, 해외 여행지 확장(OpenTripMap·Leaflet), 홈 화면, 게시판 라우트 분리 | Spring Batch 배치 4종과 관리자 배치 화면, 해외 여행지 확장(OpenTripMap·Leaflet), 홈 화면, 게시판 라우트 분리 |
 
 ## 감사 인사
 
