@@ -4,7 +4,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
 /**
- * 해외용 지도 (Leaflet + OpenStreetMap 데이터, CARTO 밝은 배경 타일).
+ * 해외용 지도 (Leaflet + OpenStreetMap 타일).
+ * 배경 타일은 기본으로 키가 필요 없는 OSM 표준 타일을 쓰고, VITE_MAP_TILE_URL(+ VITE_MAP_TILE_ATTRIBUTION)로 바꿀 수 있다.
  * 카카오 지도는 국외 지역을 거의 그리지 않아서, 해외 장소를 보여 줄 때만 이 지도를 쓴다.
  * props·이벤트는 KakaoMap 과 같다. 핀 모양(.mm-pin)도 KakaoMap 의 스타일을 그대로 쓴다.
  */
@@ -33,8 +34,9 @@ let resizeObserver = null
 let lastFitKey
 let programmatic = false
 
-const TILE = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+const TILE = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const ATTRIBUTION = import.meta.env.VITE_MAP_TILE_ATTRIBUTION || OSM_ATTRIBUTION
 const valid = (m) => Number.isFinite(m.latitude) && Number.isFinite(m.longitude) && Math.abs(m.latitude) <= 90 && Math.abs(m.longitude) <= 180
 
 function pinEl(m, count = 1) {
@@ -160,7 +162,7 @@ function currentView() {
 onMounted(() => {
   map = L.map(el.value, { zoomControl: false, worldCopyJump: true, minZoom: 2 }).setView([35, 135], 4)
   L.control.zoom({ position: 'topright' }).addTo(map)
-  L.tileLayer(TILE, { attribution: ATTRIBUTION, subdomains: 'abcd', maxZoom: 19 }).addTo(map)
+  L.tileLayer(TILE, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map)
   layer = L.layerGroup().addTo(map)
   map.on('click', (e) => {
     if (props.clickable) emit('map-click', { latitude: e.latlng.lat, longitude: e.latlng.lng })
@@ -228,4 +230,6 @@ onBeforeUnmount(() => {
 .wmap-icon { background: none; border: 0; }
 .wmap-anchor { position: absolute; left: 0; bottom: 0; translate: -50% 0; }
 .wmap .leaflet-control-attribution { font-size: 10px; }
+/* 화면의 흰 바탕·코랄 강조와 어울리도록 배경 타일의 채도를 낮춘다 */
+.wmap .leaflet-tile-pane { filter: saturate(0.55) brightness(1.04); }
 </style>
