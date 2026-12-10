@@ -60,12 +60,18 @@ public class AttractionEnrichJobConfig {
     @StepScope
     public ListItemReader<Attraction> attractionEnrichReader(AttractionDao attractionDao, InfoService infoService,
             OverseasPlaceService overseas,
-            @Value("${mapmates.batch.enrich.limit}") int limit, @Value("${mapmates.batch.enrich.recheck-days}") int recheckDays) {
+            @Value("${mapmates.batch.enrich.limit}") int limit, @Value("${mapmates.batch.enrich.recheck-days}") int recheckDays,
+            @Value("${mapmates.batch.enrich.overseas-limit:1000}") int overseasLimit) {
         boolean domestic = infoService.tourApiAvailable(), abroad = overseas.available();
         if (!domestic) log.warn("[{}] 공공데이터포털 키(datago.service-key)가 없어 국내 관광지는 건너뜁니다.", JOB_NAME);
         if (!abroad) log.warn("[{}] OpenTripMap 키(opentripmap.api-key)가 없어 해외 관광지는 건너뜁니다.", JOB_NAME);
         if (!domestic && !abroad) return new ListItemReader<>(java.util.List.of());
-        return new ListItemReader<>(attractionDao.findEnrichTargets(domestic, abroad, recheckDays, limit));
+        // 국내(공공데이터 일일 한도)와 해외(OpenTripMap)는 호출 한도가 달라 따로 센다
+        java.util.List<Attraction> targets = new java.util.ArrayList<>();
+        if (domestic) targets.addAll(attractionDao.findEnrichTargets(true, false, recheckDays, limit));
+        if (abroad) targets.addAll(attractionDao.findEnrichTargets(false, true, recheckDays, overseasLimit));
+        log.info("[{}] 대상 {}곳", JOB_NAME, targets.size());
+        return new ListItemReader<>(targets);
     }
 
     @Bean
