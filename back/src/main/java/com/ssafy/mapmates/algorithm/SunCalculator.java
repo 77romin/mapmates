@@ -3,13 +3,18 @@ package com.ssafy.mapmates.algorithm;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/** 위경도와 날짜로 일출/일몰 시각(KST)을 계산한다. (NOAA 근사식) */
+/** 위경도와 날짜로 일출/일몰 시각(기본 KST, 해외는 현지 시각)을 계산한다. (NOAA 근사식) */
 public final class SunCalculator {
     private SunCalculator() {}
 
     public record SunTimes(String sunrise, String sunset) {}
 
     public static SunTimes calc(double lat, double lng, LocalDate date) {
+        return calc(lat, lng, date, 540);
+    }
+
+    /** offsetMinutes: 결과 시각의 UTC 기준 시차(분). KST 는 540 */
+    public static SunTimes calc(double lat, double lng, LocalDate date, int offsetMinutes) {
         int n = date.getDayOfYear();
         double gamma = 2 * Math.PI / 365 * (n - 1);
         double eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
@@ -23,7 +28,7 @@ public final class SunCalculator {
         double ha = Math.toDegrees(Math.acos(cosHa));
         double sunriseUtc = 720 - 4 * (lng + ha) - eqTime; // 분
         double sunsetUtc = 720 - 4 * (lng - ha) - eqTime;
-        return new SunTimes(format(sunriseUtc + 540), format(sunsetUtc + 540));
+        return new SunTimes(format(sunriseUtc + offsetMinutes), format(sunsetUtc + offsetMinutes));
     }
 
     private static String format(double minutes) {

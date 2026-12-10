@@ -1,14 +1,14 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import http from '@/api/http'
-import KakaoMap from '@/components/KakaoMap.vue'
+import GeoMap from '@/components/GeoMap.vue'
 import AttractionDetail from '@/components/AttractionDetail.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDraftStore } from '@/stores/draft'
 import { useAuthStore } from '@/stores/auth'
 import { useAiMapStore } from '@/stores/aiMap'
 import { courseSpan, daySlots, planFromCourse } from '@/utils/coursePlan'
-import { typeIcon } from '@/utils/place'
+import { placeArea, typeIcon } from '@/utils/place'
 import { usePanelPad } from '@/utils/panelPad'
 
 const draft = useDraftStore()
@@ -23,6 +23,14 @@ const sidos = ref([])
 const guguns = ref([])
 const types = ref([])
 const filter = reactive({ sidoCode: '', gugunCode: '', contentTypeId: '', keyword: '' })
+// 국내 / 해외. 해외는 시도·구군 대신 국가·도시로 고른다
+const scope = ref('KR')
+const countries = ref([])
+const cities = ref([])
+const abroad = reactive({ countryCode: '', cityId: '' })
+const overseas = computed(() => scope.value === 'ABROAD')
+// 해외 탭에서 쓰는 유형: 수집하는 종류(관광지·문화시설·레포츠·쇼핑·음식점)만 보여 준다
+const scopeTypes = computed(() => (overseas.value ? types.value.filter((t) => [12, 14, 28, 38, 39].includes(t.code)) : types.value))
 const items = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -94,9 +102,12 @@ async function search(p = 1, by) {
     if (next === 'area' && view.value) {
       const { minLat, maxLat, minLng, maxLng } = view.value
       Object.assign(params, { minLat, maxLat, minLng, maxLng })
+    } else if (overseas.value) {
+      if (abroad.cityId !== '') params.cityId = abroad.cityId
     } else {
       for (const k of ['sidoCode', 'gugunCode']) if (filter[k] !== '') params[k] = filter[k]
     }
+    params.countryCode = overseas.value ? abroad.countryCode || 'ABROAD' : 'KR'
     const res = await http.get('/attractions', { params })
     mode.value = next === 'area' && view.value ? 'area' : 'region'
     if (mode.value === 'region') fitKey.value++ // 지역 검색일 때만 지도를 결과에 맞춘다
@@ -118,7 +129,23 @@ watch(() => filter.sidoCode, async (code) => {
   guguns.value = code === '' ? [] : await http.get('/attractions/guguns', { params: { sidoCode: code } }).catch(() => [])
 })
 
-/** 시도·구군을 바꾸면 그 지역으로 이동해 검색한다 */
+watch(() => abroad.countryCode, async (code) => {
+  abroad.cityId = ''
+  cities.value = await http.get('/attractions/cities', { params: code ? { countryCode: code } : {} }).catch(() => [])
+})
+
+/** 국내·해외를 바꾸면 그쪽의 기본 지역으로 다시 찾는다 */
+async function changeScope(next) {
+  if (scope.value === next) return
+  scope.value = next
+  filter.contentTypeId = ''
+  view.value = null
+  moved.value = false
+  if (next === 'ABROAD' && !countries.value.length) countries.value = await http.get('/attractions/countries').catch(() => [])
+  search(1, 'region')
+}
+
+/** 시도·구군(해외는 국가·도시)을 바꾸면 그 지역으로 이동해 검색한다 */
 function changeRegion() {
   search(1, 'region')
 }
@@ -135,13 +162,27 @@ onMounted(async () => {
   }
   // 홈에서 검색어를 들고 오면 전국에서 그 검색어로 찾는다
   const kw = typeof route.query.keyword === 'string' ? route.query.keyword.trim() : ''
+  // 홈의 해외 도시 카드: ?country=JP&city=3
+  const country = typeof route.query.country === 'string' ? route.query.country.toUpperCase() : ''
+  if (country) {
+    scope.value = 'ABROAD'
+    countries.value = await http.get('/attractions/countries').catch(() => [])
+    abroad.countryCode = country
+    cities.value = await http.get('/attractions/cities', { params: { countryCode: country } }).catch(() => [])
+    await nextTick() // 국가 watch 가 도시를 비운 뒤에 고른다
+    const city = Number(route.query.city)
+    if (cities.value.some((c) => c.id === city)) abroad.cityId = city
+  }
   if (kw) filter.keyword = kw
-  else filter.sidoCode = 1
-  search(1, 'region')
+  else if (!country) filter.sidoCode = 1
+  await search(1, 'region')
+  // 홈에서 '도쿄'처럼 해외 지명을 검색해 국내에 결과가 없으면 해외에서 찾아 본다
+  if (kw && !country && !total.value && !error.value) {
+    const res = await http.get('/attractions', { params: { keyword: kw, countryCode: 'ABROAD', size: 1 } }).catch(() => null)
+    if (res?.total) changeScope('ABROAD')
+  }
 })
 
-/** '서울특별시 종로구 북촌로 57' -> '서울 종로구' */
-const area = (addr) => (addr || '').split(' ').slice(0, 2).join(' ').replace(/특별자치도|특별자치시|특별시|광역시/, '')
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size)))
 function open(no) {
   selected.value = no
@@ -208,8 +249,29 @@ function onLoaded(detail) {
       <!-- 검색 + 목록 -->
       <template v-else>
         <form class="p-3 border-bottom" @submit.prevent="search(1)">
-          <h1 class="h5 mm-title mb-3">어디로 갈까요?</h1>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h5 mm-title mb-0">어디로 갈까요?</h1>
+            <div class="mm-seg scope" role="tablist" aria-label="국내 또는 해외">
+              <button type="button" role="tab" :aria-selected="!overseas" :class="{ on: !overseas }" @click="changeScope('KR')">국내</button>
+              <button type="button" role="tab" :aria-selected="overseas" :class="{ on: overseas }" @click="changeScope('ABROAD')">해외</button>
+            </div>
+          </div>
           <div class="row g-2">
+            <template v-if="overseas">
+              <div class="col-6">
+                <select v-model="abroad.countryCode" class="form-select form-select-sm" aria-label="국가" @change="changeRegion">
+                  <option value="">해외 전체</option>
+                  <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.name }}</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <select v-model="abroad.cityId" class="form-select form-select-sm" aria-label="도시" :disabled="!cities.length" @change="changeRegion">
+                  <option value="">도시 전체</option>
+                  <option v-for="c in cities" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+              </div>
+            </template>
+            <template v-else>
             <div class="col-6">
               <select v-model="filter.sidoCode" class="form-select form-select-sm" aria-label="시도" @change="changeRegion">
                 <option value="">전국</option>
@@ -222,15 +284,16 @@ function onLoaded(detail) {
                 <option v-for="g in guguns" :key="g.code" :value="g.code">{{ g.name }}</option>
               </select>
             </div>
+            </template>
             <div class="col-12">
               <div class="d-flex flex-wrap gap-1" role="group" aria-label="콘텐츠 유형">
                 <button type="button" class="btn btn-sm rounded-pill" :class="filter.contentTypeId === '' ? 'bg-ink' : 'btn-light'" @click="filter.contentTypeId = ''; search(1)">전체</button>
-                <button v-for="t in types" :key="t.code" type="button" class="btn btn-sm rounded-pill" :class="filter.contentTypeId === t.code ? 'bg-ink' : 'btn-light'" @click="filter.contentTypeId = t.code; search(1)">{{ t.name }}</button>
+                <button v-for="t in scopeTypes" :key="t.code" type="button" class="btn btn-sm rounded-pill" :class="filter.contentTypeId === t.code ? 'bg-ink' : 'btn-light'" @click="filter.contentTypeId = t.code; search(1)">{{ t.name }}</button>
               </div>
             </div>
             <div class="col-12">
               <div class="input-group input-group-sm">
-                <input v-model.trim="filter.keyword" class="form-control" placeholder="장소명 또는 주소 검색" aria-label="검색어" />
+                <input v-model.trim="filter.keyword" class="form-control" :placeholder="overseas ? '장소명 검색 (한글·영문)' : '장소명 또는 주소 검색'" aria-label="검색어" />
                 <button class="btn btn-coral" :disabled="loading"><i class="bi bi-search" aria-hidden="true"></i> 검색</button>
               </div>
             </div>
@@ -251,7 +314,9 @@ function onLoaded(detail) {
             </div>
           </div>
           <div v-else-if="error" class="mm-empty"><i class="bi bi-wifi-off"></i>{{ error }}<br /><button class="btn btn-sm btn-outline-coral mt-2" @click="search(page)">다시 시도</button></div>
-          <div v-else-if="!items.length" class="mm-empty"><i class="bi bi-search"></i>조건에 맞는 장소가 없습니다.<br />지역이나 유형을 바꿔 보세요.</div>
+          <div v-else-if="!items.length" class="mm-empty"><i class="bi bi-search"></i>조건에 맞는 장소가 없습니다.<br />
+            <template v-if="overseas && !countries.some((c) => c.count)">아직 해외 관광지를 수집하지 않았어요. 관리자 화면에서 '해외 관광지 수집'을 실행해 주세요.</template>
+            <template v-else>지역이나 유형을 바꿔 보세요.</template></div>
           <template v-else>
             <div class="place-grid">
               <div v-for="a in items" :key="a.no" class="place-card" role="button" tabindex="0" @click="open(a.no)" @keyup.enter="open(a.no)" @mouseenter="hovered = a.no" @mouseleave="hovered = null" @focus="hovered = a.no" @blur="hovered = null">
@@ -263,7 +328,7 @@ function onLoaded(detail) {
                   </button>
                 </div>
                 <div class="mm-item-title text-truncate">{{ a.title }}</div>
-                <div class="mm-item-meta text-truncate">{{ a.contentTypeName }}<template v-if="area(a.addr1)">, {{ area(a.addr1) }}</template></div>
+                <div class="mm-item-meta text-truncate">{{ a.contentTypeName }}<template v-if="placeArea(a)">, {{ placeArea(a) }}</template></div>
               </div>
             </div>
             <nav class="d-flex justify-content-center gap-2 p-3" aria-label="페이지">
@@ -276,7 +341,7 @@ function onLoaded(detail) {
     </aside>
 
     <div class="mm-map">
-      <KakaoMap :markers="markers" :selected-id="selected" :fit-key="fitKey" :pad-left="padLeft" :pad-right="padRight" :hover-id="hovered" :cluster="!ai.course" :path="!!ai.course" @marker-click="(m) => typeof m.id === 'number' && open(m.id)" @view-change="onViewChange" />
+      <GeoMap :overseas="ai.course ? null : overseas" :markers="markers" :selected-id="selected" :fit-key="fitKey" :pad-left="padLeft" :pad-right="padRight" :hover-id="hovered" :cluster="!ai.course" :path="!!ai.course" @marker-click="(m) => typeof m.id === 'number' && open(m.id)" @view-change="onViewChange" />
       <button v-if="moved && !selected && !ai.course" class="btn btn-sm bg-ink research" @click="search(1, 'area')">
         <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>이 지역에서 다시 검색
       </button>
@@ -310,7 +375,9 @@ function onLoaded(detail) {
 .place-card:hover .place-photo img { transform: scale(1.04); }
 .place-add { position: absolute; top: var(--mm-sp-2); right: var(--mm-sp-2); border-color: transparent; box-shadow: var(--mm-shadow-1); font-size: var(--mm-fs-md); }
 @media (prefers-reduced-motion: reduce) { .place-photo img { transition: none; } }
+.scope button { padding: 4px 14px; }
 .research { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 5; border-radius: var(--mm-r-pill); padding: 8px 18px; font-weight: 600; box-shadow: var(--mm-shadow-2); }
 /* 패널이 지도 위에 뜨는 넓은 화면에서는 가려지지 않은 영역의 가운데에 둔다 */
-@media (min-width: 768px) { .research { left: calc(50% + 216px); } }
+@media (min-width: 768px) { .scope button { padding: 4px 14px; }
+.research { left: calc(50% + 216px); } }
 </style>
