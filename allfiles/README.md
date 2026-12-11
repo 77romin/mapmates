@@ -18,7 +18,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Kakao Maps](https://img.shields.io/badge/Kakao_Maps-FFCD00?logo=kakao&logoColor=black)
 
-<img src="docs/screens/01_explore.jpg" alt="지도 탐색: 장소 사진이 지도 위 핀으로 표시된 화면" />
+<img src="docs/screens/07_home.jpg" alt="홈: 여행지 검색, 여행 스타일, 모집 중인 메이트 카드" />
 
 </div>
 
@@ -37,6 +37,8 @@
 
 장소를 찾아 담고, 일정으로 엮고, 순서와 이동 수단까지 정합니다.
 
+<img src="docs/screens/01_explore.jpg" alt="지도 탐색: 국내 탭에서 서울의 장소 사진이 지도 위 핀으로 표시된 화면" />
+
 <img src="docs/screens/02_plan.jpg" alt="플랜 보드: 부산 1일차의 자동차 경로와 구간별 거리·시간" />
 
 | 기능 | 설명 |
@@ -46,6 +48,17 @@
 | 플랜 보드 | 일차 탭으로 일정을 나누고 드래그로 순서를 바꿉니다. 방문지별 경비를 더해 예산과 비교합니다. |
 | 동선 최적화 | 방문지 12곳 이하는 비트마스크 DP로 최적해를, 그보다 많으면 최근접 이웃 + 2-opt로 근사해를 구합니다. |
 | 이동 수단별 경로 | 자동차·도보는 실제 도로 경로와 구간별 거리·시간을 보여주고, 대중교통은 구간별 길찾기로 연결합니다. |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screens/08_overseas.jpg" alt="지도 탐색 해외 탭: 오사카의 관광지 목록과 OpenStreetMap 지도, 사진이 없는 장소의 기본 이미지" /></td>
+<td width="50%"><img src="docs/screens/09_admin_batch.jpg" alt="관리자 배치 화면: 작업별 최근 결과와 지금 실행 버튼, 실행 이력" /></td>
+</tr>
+<tr>
+<td align="center">해외 여행지 · 국가와 도시로 찾기</td>
+<td align="center">관리자 · 배치 실행과 이력</td>
+</tr>
+</table>
 
 ## Mates · 함께 갈 사람 만나기
 
@@ -98,7 +111,7 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 ## 공연·행사와 커뮤니티
 
-<img src="docs/screens/05_culture.jpg" alt="공연 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
+<img src="docs/screens/05_culture.jpg" alt="서울시 문화행사 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
 
 | 기능 | 설명 |
 | --- | --- |
