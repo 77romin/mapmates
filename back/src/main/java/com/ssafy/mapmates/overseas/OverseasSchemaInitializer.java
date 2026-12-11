@@ -1,5 +1,6 @@
 package com.ssafy.mapmates.overseas;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -17,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
  * - countries, cities 테이블을 만들고 기본 국가·도시를 넣는다. (이미 있으면 건너뛴다)
  * - contenttypes 가 비어 있으면 관광공사 콘텐츠 타입 8개를 넣는다. (해외 관광지가 외래키로 참조한다)
  * - attractions 에 country_code, city_id, source, external_id, title_en 컬럼이 없으면 추가한다.
+ * - 이미 저장된 해외 사진 주소 중 위키미디어가 거절하는 썸네일 크기를 허용된 크기로 고친다.
  */
 @Component
 @RequiredArgsConstructor
@@ -120,6 +122,19 @@ public class OverseasSchemaInitializer implements InitializingBean {
         }
         addIndex(jdbc, "uq_attr_source_ext", "UNIQUE KEY uq_attr_source_ext (source, external_id)");
         addIndex(jdbc, "idx_attr_country_city", "INDEX idx_attr_country_city (country_code, city_id, content_type_id)");
+        fixImageWidths(jdbc);
+    }
+
+    /** 예전에 저장한 위키미디어 썸네일 주소를 허용된 크기로 고친다. 고칠 것이 없으면 아무것도 쓰지 않는다. */
+    private void fixImageWidths(JdbcTemplate jdbc) {
+        List<Object[]> fixes = new ArrayList<>();
+        jdbc.query("SELECT no, first_image1 FROM attractions WHERE source = 'OPENTRIPMAP' AND first_image1 LIKE '%.wikimedia.org/%/thumb/%'", rs -> {
+            String url = rs.getString("first_image1"), fixed = WikimediaImage.fixWidth(url);
+            if (!fixed.equals(url)) fixes.add(new Object[] { fixed, rs.getInt("no") });
+        });
+        if (fixes.isEmpty()) return;
+        jdbc.batchUpdate("UPDATE attractions SET first_image1 = ? WHERE no = ?", fixes);
+        log.info("해외 관광지 사진 주소 {}건을 위키미디어 허용 크기로 수정", fixes.size());
     }
 
     private boolean tableExists(JdbcTemplate jdbc, String name) {

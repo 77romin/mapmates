@@ -135,7 +135,7 @@ public class OverseasPlaceService {
         if (d == null) return null;
         String overview = null, image = null, titleKo = null;
         if (d.get("wikipedia_extracts") instanceof Map<?, ?> w && w.get("text") != null) overview = w.get("text").toString().strip();
-        if (d.get("preview") instanceof Map<?, ?> pv && pv.get("source") != null) image = pv.get("source").toString();
+        if (d.get("preview") instanceof Map<?, ?> pv && pv.get("source") != null) image = WikimediaImage.fixWidth(pv.get("source").toString());
 
         Object wikidata = d.get("wikidata");
         if (wikidata != null && !wikidata.toString().isBlank()) {
@@ -164,7 +164,7 @@ public class OverseasPlaceService {
         try {
             String url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=geosearch&ggsnamespace=6"
                     + "&ggscoord=" + lat + "%7C" + lng + "&ggsradius=" + radiusM + "&ggslimit=10"
-                    + "&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=640&iiextmetadatafilter=Artist%7CLicenseShortName";
+                    + "&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=500&iiextmetadatafilter=Artist%7CLicenseShortName";
             Map<String, Object> body = client.get().uri(URI.create(url)).retrieve().body(Map.class);
             return pickCommons(body);
         } catch (Exception e) {
@@ -184,8 +184,9 @@ public class OverseasPlaceService {
             if (!(page.get("imageinfo") instanceof List<?> infos) || infos.isEmpty() || !(infos.get(0) instanceof Map<?, ?> info)) continue;
             String mime = String.valueOf(info.get("mime"));
             if (!mime.equals("image/jpeg") && !mime.equals("image/png")) continue; // 도면(svg)·영상·문서는 뺀다
-            Object thumb = info.get("thumburl") != null ? info.get("thumburl") : info.get("url");
-            if (thumb == null || thumb.toString().length() > 500) continue;
+            Object source = info.get("thumburl") != null ? info.get("thumburl") : info.get("url");
+            String thumb = source == null ? null : WikimediaImage.fixWidth(source.toString());
+            if (thumb == null || thumb.length() > 500) continue;
             String artist = null, license = null;
             if (info.get("extmetadata") instanceof Map<?, ?> meta) {
                 artist = metaValue(meta.get("Artist"));
@@ -195,7 +196,7 @@ public class OverseasPlaceService {
             credit.append(artist == null ? "Wikimedia Commons" : artist);
             if (license != null) credit.append(" / ").append(license);
             if (artist != null) credit.append(", Wikimedia Commons");
-            return new CommonsPhoto(thumb.toString(), fit(credit.toString(), 300) == null ? credit.substring(0, 300) : credit.toString());
+            return new CommonsPhoto(thumb, fit(credit.toString(), 300) == null ? credit.substring(0, 300) : credit.toString());
         }
         return null;
     }
@@ -233,7 +234,7 @@ public class OverseasPlaceService {
             Map<String, Object> body = client.get().uri(URI.create(url)).retrieve().body(Map.class);
             String extract = body.get("extract") == null ? null : body.get("extract").toString().strip();
             String image = null;
-            if (body.get("thumbnail") instanceof Map<?, ?> t && t.get("source") != null) image = t.get("source").toString();
+            if (body.get("thumbnail") instanceof Map<?, ?> t && t.get("source") != null) image = WikimediaImage.fixWidth(t.get("source").toString());
             return new String[] { blankToNull(extract), image };
         } catch (Exception e) {
             log.debug("위키백과 요약 조회 실패: {} ({})", title, e.getClass().getSimpleName());
