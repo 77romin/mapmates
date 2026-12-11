@@ -20,7 +20,7 @@
 ![Kakao Maps](https://img.shields.io/badge/Kakao_Maps-FFCD00?logo=kakao&logoColor=black)
 ![Leaflet](https://img.shields.io/badge/Leaflet-199900?logo=leaflet&logoColor=white)
 
-<img src="allfiles/docs/screens/01_explore.jpg" alt="지도 탐색: 장소 사진이 지도 위 핀으로 표시된 화면" />
+<img src="allfiles/docs/screens/07_home.jpg" alt="홈: 여행지 검색, 여행 스타일, 모집 중인 메이트 카드" />
 
 </div>
 
@@ -38,6 +38,8 @@
 ## Route · 지도 위에서 경로 짜기
 
 장소를 찾아 담고, 일정으로 엮고, 순서와 이동 수단까지 정합니다.
+
+<img src="allfiles/docs/screens/01_explore.jpg" alt="지도 탐색: 국내 탭에서 서울의 장소 사진이 지도 위 핀으로 표시된 화면" />
 
 <img src="allfiles/docs/screens/02_plan.jpg" alt="플랜 보드: 부산 1일차의 자동차 경로와 구간별 거리·시간" />
 
@@ -103,6 +105,8 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 국내는 카카오 지도, 해외는 Leaflet + OpenStreetMap 지도로 같은 화면에서 봅니다. 장소 좌표에 따라 `GeoMap`이 두 지도 중 하나를 고릅니다.
 
+<img src="allfiles/docs/screens/08_overseas.jpg" alt="지도 탐색 해외 탭: 오사카의 관광지 목록과 OpenStreetMap 지도, 사진이 없는 장소의 기본 이미지" />
+
 | 기능 | 설명 |
 | --- | --- |
 | 대상 도시 | 도쿄·오사카·교토·후쿠오카·삿포로, 타이베이, 다낭·하노이, 방콕, 싱가포르, 파리, 런던, 로마, 바르셀로나, 뉴욕 (11개국 15개 도시) |
@@ -116,6 +120,8 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 화면을 열 때마다 외부 API를 기다리던 작업을 배치로 미리 처리합니다. 실행 이력은 Spring Batch 메타데이터 테이블(`BATCH_*`)에 남고, 이 테이블은 서버가 시작할 때 없으면 자동으로 만듭니다.
 
+<img src="allfiles/docs/screens/09_admin_batch.jpg" alt="관리자 배치 화면: 작업별 최근 결과와 지금 실행 버튼, 실행 이력" />
+
 | 작업 | 하는 일 | 자동 실행 (서울 시각) |
 | --- | --- | --- |
 | 여행 뉴스 수집 `newsCollectJob` | 뉴스 탭 키워드의 RSS를 미리 모으고, 30일 지난 뉴스를 지웁니다. | 매시 정각 |
@@ -128,7 +134,7 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 ## 공연·행사와 커뮤니티
 
-<img src="allfiles/docs/screens/05_culture.jpg" alt="공연 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
+<img src="allfiles/docs/screens/05_culture.jpg" alt="서울시 문화행사 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
 
 | 기능 | 설명 |
 | --- | --- |
