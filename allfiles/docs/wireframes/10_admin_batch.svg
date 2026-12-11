@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Pretendard, Malgun Gothic, sans-serif" font-size="13">
+<rect width="960" height="560" fill="#ffffff" stroke="#9aa3b2"/>
+<rect width="960" height="44" fill="#f1f3f7" stroke="#9aa3b2"/>
+<text x="16" y="28" font-weight="700" font-size="15">너랑 갈.지도</text>
+<text x="130" y="28" fill="#555">지도 탐색 | 내 플랜 | 메이트 | 공연·행사 | 핫플 | 커뮤니티 | 뉴스</text>
+<text x="770" y="28" fill="#555">[관리자] [로그아웃]</text>
+<text x="40" y="84" fill="#333" font-size="20" font-weight="700">관리자</text>
+<text x="40" y="108" fill="#C93D22">[배치 작업]</text>
+<rect x="40" y="124" width="208" height="156" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="52" y="150" fill="#333" font-weight="700">여행 뉴스 수집</text>
+<text x="52" y="172" fill="#555">매시 정각</text>
+<text x="52" y="198" fill="#333">상태: 성공 / 실패 / 실행 중</text>
+<text x="52" y="220" fill="#555">마지막 실행 시각 · 방식</text>
+<rect x="52" y="236" width="184" height="32" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="106" y="257" fill="#333">▶ 지금 실행</text>
+<rect x="262" y="124" width="208" height="156" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="274" y="150" fill="#333" font-weight="700">관광지 정보 보강</text>
+<text x="274" y="172" fill="#555">매일 03:30</text>
+<text x="274" y="198" fill="#333">상태: 성공 / 실패 / 실행 중</text>
+<text x="274" y="220" fill="#555">마지막 실행 시각 · 방식</text>
+<rect x="274" y="236" width="184" height="32" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="328" y="257" fill="#333">▶ 지금 실행</text>
+<rect x="484" y="124" width="208" height="156" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="496" y="150" fill="#333" font-weight="700">해외 관광지 수집</text>
+<text x="496" y="172" fill="#555">매주 월 04:00</text>
+<text x="496" y="198" fill="#333">상태: 성공 / 실패 / 실행 중</text>
+<text x="496" y="220" fill="#555">마지막 실행 시각 · 방식</text>
+<rect x="496" y="236" width="184" height="32" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="550" y="257" fill="#333">▶ 지금 실행</text>
+<rect x="706" y="124" width="208" height="156" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="718" y="150" fill="#333" font-weight="700">메이트 모집 자동 마감</text>
+<text x="718" y="172" fill="#555">매일 00:05</text>
+<text x="718" y="198" fill="#333">상태: 성공 / 실패 / 실행 중</text>
+<text x="718" y="220" fill="#555">마지막 실행 시각 · 방식</text>
+<rect x="718" y="236" width="184" height="32" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="772" y="257" fill="#333">▶ 지금 실행</text>
+<text x="40" y="320" fill="#333" font-size="16" font-weight="700">실행 이력</text>
+<text x="380" y="320" fill="#555">(전체) (뉴스) (보강) (해외) (마감)</text>
+<rect x="40" y="334" width="874" height="30" fill="#eef1f6" stroke="#9aa3b2" rx="6"/>
+<text x="56" y="354" fill="#333" font-weight="700">#</text>
+<text x="100" y="354" fill="#333" font-weight="700">작업</text>
+<text x="300" y="354" fill="#333" font-weight="700">상태</text>
+<text x="400" y="354" fill="#333" font-weight="700">방식</text>
+<text x="490" y="354" fill="#333" font-weight="700">시작</text>
+<text x="640" y="354" fill="#333" font-weight="700">걸린 시간</text>
+<text x="760" y="354" fill="#333" font-weight="700">처리 건수</text>
+<rect x="40" y="364" width="874" height="36" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="56" y="387" fill="#333">4</text>
+<text x="100" y="387" fill="#333">여행 뉴스 수집</text>
+<text x="300" y="387" fill="#333">성공</text>
+<text x="400" y="387" fill="#333">자동</text>
+<text x="490" y="387" fill="#333">12-10 09:00</text>
+<text x="640" y="387" fill="#333">12초</text>
+<text x="760" y="387" fill="#333">읽기·쓰기·건너뜀</text>
+<rect x="40" y="400" width="874" height="36" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="56" y="423" fill="#333">3</text>
+<text x="100" y="423" fill="#333">여행 뉴스 수집</text>
+<text x="300" y="423" fill="#333">성공</text>
+<text x="400" y="423" fill="#333">자동</text>
+<text x="490" y="423" fill="#333">12-10 09:00</text>
+<text x="640" y="423" fill="#333">12초</text>
+<text x="760" y="423" fill="#333">읽기·쓰기·건너뜀</text>
+<rect x="40" y="436" width="874" height="36" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="56" y="459" fill="#333">2</text>
+<text x="100" y="459" fill="#333">여행 뉴스 수집</text>
+<text x="300" y="459" fill="#333">성공</text>
+<text x="400" y="459" fill="#333">자동</text>
+<text x="490" y="459" fill="#333">12-10 09:00</text>
+<text x="640" y="459" fill="#333">12초</text>
+<text x="760" y="459" fill="#333">읽기·쓰기·건너뜀</text>
+<rect x="40" y="472" width="874" height="36" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="56" y="495" fill="#333">1</text>
+<text x="100" y="495" fill="#333">여행 뉴스 수집</text>
+<text x="300" y="495" fill="#333">성공</text>
+<text x="400" y="495" fill="#333">자동</text>
+<text x="490" y="495" fill="#333">12-10 09:00</text>
+<text x="640" y="495" fill="#333">12초</text>
+<text x="760" y="495" fill="#333">읽기·쓰기·건너뜀</text>
+<text x="16" y="552" fill="#888" font-size="12">S-13 관리자 배치 (값은 예시)</text></svg>

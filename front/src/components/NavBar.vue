@@ -1,15 +1,17 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDraftStore } from '@/stores/draft'
 
 const auth = useAuthStore()
 const draft = useDraftStore()
 const router = useRouter()
+const route = useRoute()
 
 const menus = [
-  { to: '/', label: '지도 탐색', icon: 'bi-map' },
+  { to: '/', label: '홈', icon: 'bi-house-door' },
+  { to: '/explore', label: '지도 탐색', icon: 'bi-map' },
   { to: '/plans', label: '내 플랜', icon: 'bi-signpost-2' },
   { to: '/mates', label: '메이트', icon: 'bi-people' },
   { to: '/culture', label: '공연·행사', icon: 'bi-ticket-perforated' },
@@ -34,7 +36,7 @@ async function logout() {
 </script>
 
 <template>
-  <nav class="navbar navbar-expand-lg fixed-top mm-nav" :class="{ small }" aria-label="주 메뉴">
+  <nav class="navbar navbar-expand-lg fixed-top mm-nav" :class="{ small, dark: route.name === 'home' }" aria-label="주 메뉴">
     <div class="container-fluid px-3">
       <RouterLink class="navbar-brand mm-brand" to="/" aria-label="너랑 갈.지도 홈">
         <img src="/logo-wordmark.png" alt="너랑 갈.지도" class="brand-img" />
@@ -56,6 +58,7 @@ async function logout() {
             <span v-if="draft.count" class="badge rounded-pill mm-count ms-1">{{ draft.count }}</span>
           </RouterLink>
           <template v-if="auth.isLogin">
+            <RouterLink v-if="auth.isAdmin" to="/admin" class="btn btn-sm btn-light" active-class="bg-ink"><i class="bi bi-gear me-1" aria-hidden="true"></i>관리자</RouterLink>
             <RouterLink to="/mypage" class="btn btn-sm btn-light">{{ auth.member.name }}님</RouterLink>
             <button class="btn btn-sm btn-link text-secondary text-decoration-none" @click="logout">로그아웃</button>
           </template>
@@ -77,4 +80,14 @@ async function logout() {
 .nav-link:hover { color: var(--mm-ink); }
 .mm-count { background: var(--mm-coral-dark); color: #fff; }
 .nav-link.active { color: var(--mm-ink); }
+/* 홈: 왼쪽 메뉴와 이어지는 네이비 상단 바 */
+.mm-nav.dark { background: var(--mm-ink); border-bottom-color: var(--mm-ink); }
+.mm-nav.dark .mm-brand { background: var(--mm-paper); border-radius: 10px; padding: 4px 10px; }
+.mm-nav.dark .brand-img { height: 26px; }
+.mm-nav.dark .nav-link { color: #c9cfdc; }
+.mm-nav.dark .nav-link:hover, .mm-nav.dark .nav-link.active { color: #fff; }
+.mm-nav.dark .btn-link { color: #c9cfdc !important; }
+.mm-nav.dark .mm-btn-quiet { --bs-btn-color: #fff; --bs-btn-bg: transparent; --bs-btn-border-color: rgba(255, 255, 255, 0.3); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: rgba(255, 255, 255, 0.08); --bs-btn-hover-border-color: #fff; }
+.mm-nav.dark .navbar-toggler-icon { filter: invert(1); }
+.mm-nav.dark .navbar-collapse.show, .mm-nav.dark .navbar-collapse.collapsing { background: var(--mm-ink); }
 </style>

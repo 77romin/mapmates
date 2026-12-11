@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import draggable from 'vuedraggable'
 import http from '@/api/http'
-import KakaoMap from '@/components/KakaoMap.vue'
+import GeoMap from '@/components/GeoMap.vue'
 import { useDraftStore } from '@/stores/draft'
 import { usePanelPad } from '@/utils/panelPad'
 
@@ -245,7 +245,7 @@ async function findMeeting() {
         <div class="mm-panel-body px-3 pb-3">
           <div v-if="!dayItems.length" class="mm-empty py-4">
             <i class="bi bi-geo"></i>{{ day }}일차에 담긴 장소가 없습니다.
-            <div class="mt-2"><RouterLink to="/" class="btn btn-sm btn-outline-coral">지도에서 장소 담기</RouterLink></div>
+            <div class="mt-2"><RouterLink to="/explore" class="btn btn-sm btn-outline-coral">지도에서 장소 담기</RouterLink></div>
             <p v-if="!isNew" class="small mt-2 mb-0">지도에서 담은 장소는 '담은 장소'에서 새 플랜으로 만들 수 있습니다.</p>
           </div>
           <!-- 방문지: 번호와 선으로 이어진 일정표 -->
@@ -311,7 +311,7 @@ async function findMeeting() {
         </div>
       </template>
     </aside>
-    <div class="mm-map"><KakaoMap :markers="markers" path :route-path="routeInfo?.path" :dashed="mode === 'transit'" :pad-left="padLeft" /></div>
+    <div class="mm-map"><GeoMap :markers="markers" path :route-path="routeInfo?.path" :dashed="mode === 'transit'" :pad-left="padLeft" /></div>
   </div>
 </template>
 

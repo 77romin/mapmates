@@ -6,7 +6,7 @@
 
 **너랑 갈 다음 여행을 지도 위에**
 
-지도 한 장 위에서 여행 경로를 짜고, 같이 갈 메이트를 만나고, AI에게 코스를 묻는 여행 플래너
+지도 한 장 위에서 국내·해외 여행 경로를 짜고, 같이 갈 메이트를 만나고, AI에게 코스를 묻는 여행 플래너
 
 ![Java](https://img.shields.io/badge/Java_21-007396?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?logo=springboot&logoColor=white)
@@ -18,7 +18,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Kakao Maps](https://img.shields.io/badge/Kakao_Maps-FFCD00?logo=kakao&logoColor=black)
 
-<img src="docs/screens/01_explore.jpg" alt="지도 탐색: 장소 사진이 지도 위 핀으로 표시된 화면" />
+<img src="docs/screens/07_home.jpg" alt="홈: 여행지 검색, 여행 스타일, 모집 중인 메이트 카드" />
 
 </div>
 
@@ -37,6 +37,8 @@
 
 장소를 찾아 담고, 일정으로 엮고, 순서와 이동 수단까지 정합니다.
 
+<img src="docs/screens/01_explore.jpg" alt="지도 탐색: 국내 탭에서 서울의 장소 사진이 지도 위 핀으로 표시된 화면" />
+
 <img src="docs/screens/02_plan.jpg" alt="플랜 보드: 부산 1일차의 자동차 경로와 구간별 거리·시간" />
 
 | 기능 | 설명 |
@@ -46,6 +48,17 @@
 | 플랜 보드 | 일차 탭으로 일정을 나누고 드래그로 순서를 바꿉니다. 방문지별 경비를 더해 예산과 비교합니다. |
 | 동선 최적화 | 방문지 12곳 이하는 비트마스크 DP로 최적해를, 그보다 많으면 최근접 이웃 + 2-opt로 근사해를 구합니다. |
 | 이동 수단별 경로 | 자동차·도보는 실제 도로 경로와 구간별 거리·시간을 보여주고, 대중교통은 구간별 길찾기로 연결합니다. |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screens/08_overseas.jpg" alt="지도 탐색 해외 탭: 오사카의 관광지 목록과 OpenStreetMap 지도, 사진이 없는 장소의 기본 이미지" /></td>
+<td width="50%"><img src="docs/screens/09_admin_batch.jpg" alt="관리자 배치 화면: 작업별 최근 결과와 지금 실행 버튼, 실행 이력" /></td>
+</tr>
+<tr>
+<td align="center">해외 여행지 · 국가와 도시로 찾기</td>
+<td align="center">관리자 · 배치 실행과 이력</td>
+</tr>
+</table>
 
 ## Mates · 함께 갈 사람 만나기
 
@@ -98,7 +111,7 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 ## 공연·행사와 커뮤니티
 
-<img src="docs/screens/05_culture.jpg" alt="공연 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
+<img src="docs/screens/05_culture.jpg" alt="서울시 문화행사 상세: 공연 정보와 공연장 주변 2km 장소 목록" />
 
 | 기능 | 설명 |
 | --- | --- |
@@ -113,12 +126,12 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 | 구분 | 기술 |
 | --- | --- |
-| Frontend | Vue 3, Vite, Pinia, Vue Router, Bootstrap 5, Kakao Maps SDK |
-| Backend | Java 21, Spring Boot 4, MyBatis, Spring AI 2 |
+| Frontend | Vue 3, Vite, Pinia, Vue Router, Bootstrap 5, Kakao Maps SDK(국내), Leaflet + OpenStreetMap(해외) |
+| Backend | Java 21, Spring Boot 4, MyBatis, Spring AI 2, Spring Batch |
 | AI 서버 | Python, FastAPI, ChromaDB (RAG) |
-| Database | MySQL 8 (14개 테이블) |
+| Database | MySQL 8 (`schema.sql` 17개 테이블 + Spring Batch 메타데이터 테이블) |
 | 인증 | JWT(HS256), PBKDF2 비밀번호 해시 |
-| 외부 데이터 | 한국관광공사 관광정보, 기상청 단기예보, 한국환경공단 전기차 충전소, KOPIS 공연 정보, 서울 열린데이터 광장, OSRM 경로 탐색, 뉴스 RSS |
+| 외부 데이터 | 한국관광공사 관광정보, 기상청 단기예보, 한국환경공단 전기차 충전소, KOPIS 공연 정보, 서울 열린데이터 광장, OSRM 경로 탐색, 뉴스 RSS, OpenTripMap, 한국어 위키백과, 위키미디어 공용, Open-Meteo |
 | LLM | SSAFY GMS (OpenAI 호환) |
 | 협업 | GitHub, GitLab |
 
@@ -130,19 +143,27 @@ LLM은 계획과 문장을 맡고, 데이터 조회와 순서 계산은 서버�
 
 GitHub에서는 세 저장소를 [77romin/mapmates](https://github.com/77romin/mapmates) 하나로 관리한다.
 
+## 해외 여행지 · 운영 자동화
+
+- **해외 여행지**: 11개국 15개 도시의 관광지를 국가·도시별로 봅니다. 국내는 카카오 지도, 해외는 Leaflet + OpenStreetMap 지도로 표시하고, 한국어 이름·소개 글·사진은 위키백과와 위키미디어 공용에서 채웁니다.
+- **Spring Batch**: 여행 뉴스 수집, 관광지 정보 보강, 해외 관광지 수집, 메이트 모집 자동 마감을 정해진 시각에 실행합니다. 관리자 화면(`/admin/batch`)에서 실행 이력을 보고 바로 실행할 수 있습니다.
+
+세부 요구사항은 [요구사항 정의서](docs/01_요구사항정의서.md) 1.6절과 1.7절에 있습니다.
+
 ## 산출물 목록
 
 | 구분 | 파일 |
 |---|---|
 | 요구사항 정의서 | [docs/01_요구사항정의서.md](docs/01_요구사항정의서.md) |
 | Usecase Diagram | [docs/02_유스케이스_다이어그램.md](docs/02_유스케이스_다이어그램.md) |
-| WBS | [docs/03_WBS.md](docs/03_WBS.md) |
+| WBS · 간트 차트 | [docs/03_WBS.md](docs/03_WBS.md) |
 | ERD | [docs/04_ERD.md](docs/04_ERD.md) · DDL [sql/schema.sql](sql/schema.sql) · 초기 데이터 [sql/data.sql](sql/data.sql) · 더미 데이터 [sql/dummy_community.sql](sql/dummy_community.sql), [sql/dummy_mates.sql](sql/dummy_mates.sql) |
 | API 설계서 | [docs/05_API설계서.md](docs/05_API설계서.md) |
 | Class Diagram | [docs/06_클래스_다이어그램.md](docs/06_클래스_다이어그램.md) |
 | 화면 정의서 | [docs/07_화면정의서.md](docs/07_화면정의서.md) · 와이어프레임 [docs/wireframes](docs/wireframes) |
 | 알고리즘 적용 기획서 | [docs/08_알고리즘_적용_기획서.md](docs/08_알고리즘_적용_기획서.md) |
 | AI 고찰 보고서 (RAG, Spring AI) | [docs/09_AI_고찰보고서.md](docs/09_AI_고찰보고서.md) |
+| 기획 (페르소나, 벤치마킹, AI 활용 방안) | [docs/10_기획_벤치마킹_AI활용.md](docs/10_기획_벤치마킹_AI활용.md) |
 | 발표 자료 | [presentation/너랑갈지도_발표.pptx](presentation/너랑갈지도_발표.pptx) |
 | 시연 영상 | [presentation/너랑갈지도_시연영상.mp4](presentation/너랑갈지도_시연영상.mp4) (2분 35초, 자막·배경음악 포함) |
 | 실행 화면 캡처 | [docs/screens](docs/screens) |
@@ -162,6 +183,7 @@ GitHub에서는 세 저장소를 [77romin/mapmates](https://github.com/77romin/m
 | 05 Backend | MVC 백엔드, 요구사항·Usecase·Class Diagram | `back`, 문서 01·02·06 |
 | 06 DB | ERD, DDL, 초기 데이터, Service·DAO | 문서 04, `sql/`, `back` |
 | 07 Spring | Spring + REST API + MyBatis | `back` |
+| 기획 (12-10) | 기본: WBS·간트·유스케이스, 추가: 추가 기능의 화면 설계·유스케이스, 심화: 벤치마킹·AI 활용 방안 | 문서 01·02·03·07·10 |
 | 09 Spring AI | Tool 구조, 단일·다중 Tool, Planner, 고찰 | `back`의 `tool`·`planner`, 고찰 보고서 2부 |
 
 01(Swing)·05(Servlet/JSP)가 지정한 기술은 별도 버전을 만들지 않고, 기능 요구사항을 최종 웹 애플리케이션에 반영했다.
@@ -193,7 +215,7 @@ cp .env.example .env.local    # VITE_KAKAO_MAP_KEY 입력
 npm run dev
 ```
 
-필요한 키: SSAFY GMS 키, 공공데이터포털 인증키(기상청 단기예보, 한국환경공단 전기차 충전소), KOPIS 서비스 키, 서울 열린데이터 광장 인증키, 카카오 지도 JavaScript 키(Web 플랫폼에 `http://localhost:5173` 등록).
+필요한 키: SSAFY GMS 키, 공공데이터포털 인증키(기상청 단기예보, 한국환경공단 전기차 충전소), KOPIS 서비스 키, 서울 열린데이터 광장 인증키, OpenTripMap 키(해외 관광지 수집), 카카오 지도 JavaScript 키(Web 플랫폼에 `http://localhost:5173` 등록).
 
 시연용 계정은 서버 최초 기동 시 자동 생성된다: `admin`(관리자), `mate1`, `mate2`. 비밀번호는 `back`의 `DataInitializer`에 있다.
 
@@ -234,7 +256,7 @@ ai-server/
 
 - 휴대폰 폭(390px) 화면은 검증하지 않았다.
 - 게시판 화면, 사진 첨부 업로드, 모바일 화면 세부는 직접 눌러 보지 않았다.
-- 자동화 테스트 코드는 없다.
+- 자동화 테스트는 알고리즘·Planner·배치 처리 로직 단위 테스트만 있다.
 
 알려진 데이터 특성: 제공 관광지 덤프 50,915건 중 94건은 좌표가 국내 범위를 벗어나 있어 지도 표시에서 제외한다.
 

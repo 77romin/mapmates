@@ -27,8 +27,8 @@ const saved = (() => {
 })()
 const wide = window.matchMedia('(min-width: 768px)')
 const floating = ref(wide.matches) // 넓은 화면에서만 옮기고 크기를 바꿀 수 있다
-// 기본은 열림. 좁은 화면에서는 화면을 가리므로 닫힌 채로 시작한다. 직접 닫거나 연 선택은 기억한다
-const open = ref(saved.open ?? wide.matches)
+// 기본은 지도 탐색 화면에서만 열림. 홈은 카드를 가리므로, 좁은 화면은 지도를 가리므로 닫힌 채로 시작한다. 직접 닫거나 연 선택은 기억한다
+const open = ref(saved.open ?? (wide.matches && location.pathname.startsWith('/explore')))
 const mini = ref(!!saved.mini) // 제목 줄만 남기고 접었는지
 const rect = reactive({ w: saved.w || DEFAULT.w, h: saved.h || DEFAULT.h, x: saved.x ?? null, y: saved.y ?? null })
 
@@ -96,8 +96,16 @@ onMounted(() => {
   window.addEventListener('resize', clamp)
   wide.addEventListener('change', onWide)
   if (open.value) scrollDown()
+  window.addEventListener('mm:open-chat', openFromOutside)
 })
+/** 다른 화면(홈의 AI 길잡이 카드 등)에서 창을 열어 달라고 할 때 */
+function openFromOutside() {
+  open.value = true
+  mini.value = false
+  scrollDown()
+}
 onBeforeUnmount(() => {
+  window.removeEventListener('mm:open-chat', openFromOutside)
   window.removeEventListener('resize', clamp)
   wide.removeEventListener('change', onWide)
 })
@@ -162,7 +170,7 @@ async function send(sent, shown, noAsk = false) {
       const view = asCourse(res)
       messages.value.push({ role: 'ai', trip: true, text: (res.answer || '').replace(/\*\*/g, ''), tools: (res.steps || []).map((s) => TOOL_LABEL[s.tool] || s.tool), places: res.places || [], course: res.course || null, view })
       // 메인 지도를 보고 있으면 추천 결과를 바로 지도에 올린다. 다른 화면에서는 '지도에서 보기'를 눌러야 옮겨 간다
-      if (view && route.path === '/') aiMap.show(messages.value[messages.value.length - 1].view)
+      if (view && route.path === '/explore') aiMap.show(messages.value[messages.value.length - 1].view)
     } else {
       // 문서 Q&A: fetch API 로 FastAPI RAG 서버의 /chat 호출
       const response = await fetch(`${AI_SERVER}/chat`, {
@@ -228,7 +236,7 @@ const asCourse = (res) =>
 /** 코스를 메인 지도에 보여 준다. 다른 화면에 있으면 지도 탐색으로 옮겨 간다 */
 function showOnMap(course) {
   aiMap.show(course)
-  if (route.path !== '/') router.push('/')
+  if (route.path !== '/explore') router.push('/explore')
 }
 
 async function makePlan(m) {

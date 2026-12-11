@@ -38,6 +38,11 @@ public interface MateDao {
     @Update("UPDATE mate_posts SET status = #{status} WHERE id = #{id}")
     int updateStatus(@Param("id") int id, @Param("status") String status);
 
+    /** 여행 시작일이 지난 플랜의 모집글을 마감한다. (자동 마감 배치) */
+    @Update("UPDATE mate_posts mp JOIN plans p ON mp.plan_id = p.id SET mp.status = 'CLOSED' "
+            + "WHERE mp.status = 'OPEN' AND p.start_date IS NOT NULL AND p.start_date < CURDATE()")
+    int closeStarted();
+
     @Delete("DELETE FROM mate_posts WHERE id = #{id}")
     int delete(int id);
 

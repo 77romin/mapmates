@@ -43,7 +43,7 @@ async function remove(p) {
     <div v-else-if="error" class="mm-empty"><i class="bi bi-wifi-off"></i>{{ error }}<br /><button class="btn btn-sm btn-outline-coral mt-2" @click="load">다시 시도</button></div>
     <div v-else-if="!plans.length" class="mm-card mm-empty">
       <i class="bi bi-signpost-2"></i>아직 만든 플랜이 없습니다.<br />지도에서 가고 싶은 곳을 담아 첫 플랜을 만들어 보세요.
-      <div class="mt-3"><RouterLink to="/" class="btn btn-outline-coral">지도에서 장소 찾기</RouterLink></div>
+      <div class="mt-3"><RouterLink to="/explore" class="btn btn-outline-coral">지도에서 장소 찾기</RouterLink></div>
     </div>
     <div v-else class="row g-3">
       <div v-for="p in plans" :key="p.id" class="col-md-6 col-lg-4">

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Pretendard, Malgun Gothic, sans-serif" font-size="13">
+<rect width="960" height="560" fill="#ffffff" stroke="#9aa3b2"/>
+<rect width="960" height="44" fill="#f1f3f7" stroke="#9aa3b2"/>
+<text x="16" y="28" font-weight="700" font-size="15">너랑 갈.지도</text>
+<text x="130" y="28" fill="#555">지도 탐색 | 내 플랜 | 메이트 | 공연·행사 | 핫플 | 커뮤니티 | 뉴스</text>
+<text x="770" y="28" fill="#555">[담은 장소] [로그인]</text>
+<rect x="0" y="44" width="340" height="516" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="12" y="56" width="316" height="38" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="22" y="80" fill="#333" font-weight="700">어디로 갈까요?</text>
+<rect x="196" y="62" width="60" height="26" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="212" y="80" fill="#333">국내</text>
+<rect x="258" y="62" width="62" height="26" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="275" y="80" fill="#fff">해외</text>
+<rect x="12" y="102" width="154" height="34" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="22" y="124" fill="#333">[국가: 일본 ▼]</text>
+<rect x="174" y="102" width="154" height="34" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="184" y="124" fill="#333">[도시: 도쿄 ▼]</text>
+<rect x="12" y="144" width="316" height="34" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="22" y="166" fill="#333">(전체) (관광지) (음식점) ...</text>
+<rect x="12" y="186" width="316" height="32" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="22" y="207" fill="#333">[ 장소명 검색                ] [검색]</text>
+<rect x="12" y="226" width="316" height="24" fill="#eef1f6" stroke="#9aa3b2" rx="6"/>
+<text x="22" y="243" fill="#333">검색 결과 · 도쿄</text>
+<rect x="12" y="258" width="316" height="76" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="20" y="266" width="70" height="60" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="38" y="301" fill="#555">사진</text>
+<text x="102" y="288" fill="#333" font-weight="700">센소지</text>
+<text x="102" y="310" fill="#555">관광지</text>
+<text x="268" y="310" fill="#333">[+ 담기]</text>
+<rect x="12" y="342" width="316" height="76" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="20" y="350" width="70" height="60" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="38" y="385" fill="#555">사진</text>
+<text x="102" y="372" fill="#333" font-weight="700">도쿄 타워</text>
+<text x="102" y="394" fill="#555">관광지</text>
+<text x="268" y="394" fill="#333">[+ 담기]</text>
+<rect x="12" y="426" width="316" height="76" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<rect x="20" y="434" width="70" height="60" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="38" y="469" fill="#555">사진</text>
+<text x="102" y="456" fill="#333" font-weight="700">English name only</text>
+<text x="102" y="478" fill="#555">기본 이미지</text>
+<text x="268" y="478" fill="#333">[+ 담기]</text>
+<rect x="340" y="44" width="620" height="516" fill="#e6f0e6" stroke="#9aa3b2" rx="6"/>
+<text x="356" y="70" fill="#333">지도 (Leaflet + OpenStreetMap)</text>
+<circle cx="520" cy="200" r="16" fill="#FF6B4A" stroke="#fff" stroke-width="3"/>
+<circle cx="620" cy="290" r="16" fill="#FF6B4A" stroke="#fff" stroke-width="3"/>
+<circle cx="740" cy="180" r="16" fill="#FF6B4A" stroke="#fff" stroke-width="3"/>
+<circle cx="700" cy="380" r="16" fill="#FF6B4A" stroke="#fff" stroke-width="3"/>
+<rect x="380" y="400" width="270" height="120" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="394" y="424" fill="#333" font-weight="700">상세 패널 (핀을 누르면)</text>
+<text x="394" y="448" fill="#333">현지 날씨 · 일출·일몰 · 사진 출처</text>
+<text x="394" y="472" fill="#333">[소개] [주변 명소] [맛집·쇼핑]</text>
+<text x="394" y="496" fill="#333">[플랜에 담기]  구글 지도에서 보기</text>
+<text x="770" y="548" fill="#555" font-size="11">© OpenStreetMap 출처</text>
+<text x="16" y="552" fill="#888" font-size="12"></text></svg>

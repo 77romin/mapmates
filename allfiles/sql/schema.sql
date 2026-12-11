@@ -3,7 +3,7 @@ CREATE DATABASE IF NOT EXISTS mapmates DEFAULT CHARACTER SET utf8mb4 COLLATE utf
 USE mapmates;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS comments, boards, news, hotplaces, mate_applications, mate_posts,
+DROP TABLE IF EXISTS attraction_enrich_log, cities, countries, comments, boards, news, hotplaces, mate_applications, mate_posts,
     plan_members, plan_items, plans, attractions, guguns, sidos, contenttypes, members;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -40,7 +40,29 @@ CREATE TABLE contenttypes (
     content_type_name VARCHAR(45) NOT NULL
 ) COMMENT='콘텐츠 타입';
 
--- 관광지 (한국관광공사 국문 관광정보)
+-- 해외 여행지: 국가와 도시 (국내는 sidos/guguns 를 그대로 쓴다)
+CREATE TABLE countries (
+    country_code CHAR(2) PRIMARY KEY COMMENT 'ISO 3166-1 alpha-2',
+    name_ko      VARCHAR(50) NOT NULL,
+    name_en      VARCHAR(80) NOT NULL,
+    sort_order   INT NOT NULL DEFAULT 0
+) COMMENT='국가';
+
+CREATE TABLE cities (
+    city_id      INT AUTO_INCREMENT PRIMARY KEY,
+    country_code CHAR(2) NOT NULL,
+    name_ko      VARCHAR(50) NOT NULL,
+    name_en      VARCHAR(80) NOT NULL,
+    latitude     DECIMAL(10,7) NOT NULL COMMENT '도시 중심 위도',
+    longitude    DECIMAL(10,7) NOT NULL COMMENT '도시 중심 경도',
+    radius_km    INT NOT NULL DEFAULT 8 COMMENT '관광지 수집 반경',
+    time_zone    VARCHAR(40) NOT NULL COMMENT 'IANA 시간대 (일출·일몰 현지 시각)',
+    sort_order   INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_city (country_code, name_en),
+    CONSTRAINT fk_city_country FOREIGN KEY (country_code) REFERENCES countries (country_code)
+) COMMENT='해외 도시';
+
+-- 관광지 (국내: 한국관광공사 국문 관광정보, 해외: OpenTripMap)
 CREATE TABLE attractions (
     no              INT AUTO_INCREMENT PRIMARY KEY,
     content_id      INT NULL,
@@ -48,8 +70,8 @@ CREATE TABLE attractions (
     content_type_id INT NULL,
     area_code       INT NULL,
     si_gun_gu_code  INT NULL,
-    first_image1    VARCHAR(200) NULL,
-    first_image2    VARCHAR(200) NULL,
+    first_image1    VARCHAR(500) NULL,
+    first_image2    VARCHAR(500) NULL,
     map_level       INT NULL,
     latitude        DECIMAL(20,17) NULL,
     longitude       DECIMAL(20,17) NULL,
@@ -58,6 +80,14 @@ CREATE TABLE attractions (
     addr2           VARCHAR(100) NULL,
     homepage        VARCHAR(1000) NULL,
     overview        VARCHAR(10000) NULL,
+    country_code    CHAR(2) NOT NULL DEFAULT 'KR',
+    city_id         INT NULL COMMENT '해외 도시 (국내는 NULL)',
+    source          VARCHAR(20) NOT NULL DEFAULT 'TOURAPI' COMMENT 'TOURAPI / OPENTRIPMAP',
+    external_id     VARCHAR(64) NULL COMMENT '원본 서비스의 장소 id (OpenTripMap xid)',
+    title_en        VARCHAR(500) NULL COMMENT '원어(영문) 이름',
+    image_credit    VARCHAR(300) NULL COMMENT '사진 출처 표기',
+    UNIQUE KEY uq_attr_source_ext (source, external_id),
+    INDEX idx_attr_country_city (country_code, city_id, content_type_id),
     INDEX idx_attr_area_type (area_code, si_gun_gu_code, content_type_id),
     INDEX idx_attr_type (content_type_id),
     INDEX idx_attr_latlng (latitude, longitude),
@@ -183,3 +213,13 @@ CREATE TABLE news (
     UNIQUE KEY uk_news_link (link(255)),
     INDEX idx_news_keyword (keyword, id)
 ) COMMENT='여행 뉴스';
+
+-- 관광지 보강 배치 확인 기록 (사진·소개 글을 찾지 못한 장소를 한동안 다시 묻지 않기 위함)
+-- Spring Batch 메타데이터 테이블(BATCH_*)은 서버 시작 시 BatchSchemaInitializer 가 없을 때만 만든다.
+CREATE TABLE attraction_enrich_log (
+    attraction_no  INT PRIMARY KEY,
+    image_found    TINYINT(1) NOT NULL DEFAULT 0,
+    overview_found TINYINT(1) NOT NULL DEFAULT 0,
+    checked_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_enrich_attr FOREIGN KEY (attraction_no) REFERENCES attractions (no) ON DELETE CASCADE
+) COMMENT='관광지 보강 배치 확인 기록';

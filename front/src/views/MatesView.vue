@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import http from '@/api/http'
-import KakaoMap from '@/components/KakaoMap.vue'
+import GeoMap from '@/components/GeoMap.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const posts = ref([])
 const loading = ref(true)
 const error = ref('')
@@ -32,7 +33,11 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+// 홈 카드에서 ?id= 로 들어오면 그 모집글을 바로 연다
+onMounted(async () => {
+  await load()
+  if (route.query.id) open(Number(route.query.id))
+})
 
 async function open(id) {
   try {
@@ -188,7 +193,7 @@ const STATUS = { PENDING: '수락 대기 중', ACCEPTED: '참여 확정', REJECT
             <p><span v-for="m in detail.members" :key="m.id" class="badge badge-ink me-1">{{ m.name }}{{ m.role === 'OWNER' ? ' (모집자)' : '' }}</span></p>
           </div>
           <div class="col-lg-6">
-            <div class="route-map"><KakaoMap :markers="routeMarkers" path /></div>
+            <div class="route-map"><GeoMap :markers="routeMarkers" path /></div>
             <p class="small text-secondary mt-1 mb-0"><i class="bi bi-signpost-2" aria-hidden="true"></i> 번호는 방문 순서입니다.</p>
           </div>
         </div>

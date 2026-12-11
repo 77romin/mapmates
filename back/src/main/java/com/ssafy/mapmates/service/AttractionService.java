@@ -32,23 +32,35 @@ public class AttractionService {
     public List<Map<String, Object>> guguns(int sidoCode) { return attractionDao.guguns(sidoCode); }
     public List<Map<String, Object>> contentTypes() { return attractionDao.contentTypes(); }
 
+    /** 국내 관광지 검색 (AI 도구용) */
     public Map<String, Object> search(Integer sidoCode, Integer gugunCode, Integer contentTypeId, String keyword, int page, int size) {
-        return search(sidoCode, gugunCode, contentTypeId, keyword, null, page, size);
+        return search(sidoCode, gugunCode, contentTypeId, keyword, null, "KR", null, page, size);
     }
 
-    /** box = {minLat, maxLat, minLng, maxLng}. 지도에 보이는 영역 안에서만 찾을 때 준다. (이 경우 시도·구군 조건은 쓰지 않는다) */
-    public Map<String, Object> search(Integer sidoCode, Integer gugunCode, Integer contentTypeId, String keyword, double[] box, int page, int size) {
+    /**
+     * box = {minLat, maxLat, minLng, maxLng}. 지도에 보이는 영역 안에서만 찾을 때 준다. (이 경우 시도·구군·도시 조건은 쓰지 않는다)
+     * countryCode: KR(국내), ABROAD(해외 전체), 국가 코드(JP 등), ALL 또는 null(전체)
+     */
+    public Map<String, Object> search(Integer sidoCode, Integer gugunCode, Integer contentTypeId, String keyword, double[] box,
+            String countryCode, Integer cityId, int page, int size) {
+        if (countryCode != null && (countryCode.isBlank() || "ALL".equalsIgnoreCase(countryCode))) countryCode = null;
+        if (countryCode != null) countryCode = countryCode.toUpperCase();
+        if (countryCode != null && !"KR".equals(countryCode)) { // 해외에는 시도·구군이 없다
+            sidoCode = null;
+            gugunCode = null;
+        }
         Double minLat = box == null ? null : box[0], maxLat = box == null ? null : box[1];
         Double minLng = box == null ? null : box[2], maxLng = box == null ? null : box[3];
         if (box != null) {
             sidoCode = null;
             gugunCode = null;
+            cityId = null;
         }
         size = Math.max(1, Math.min(size, 100));
         page = Math.max(1, page);
         Map<String, Object> result = new HashMap<>();
-        result.put("items", attractionDao.search(sidoCode, gugunCode, contentTypeId, keyword, minLat, maxLat, minLng, maxLng, (page - 1) * size, size));
-        result.put("total", attractionDao.count(sidoCode, gugunCode, contentTypeId, keyword, minLat, maxLat, minLng, maxLng));
+        result.put("items", attractionDao.search(sidoCode, gugunCode, contentTypeId, keyword, minLat, maxLat, minLng, maxLng, countryCode, cityId, (page - 1) * size, size));
+        result.put("total", attractionDao.count(sidoCode, gugunCode, contentTypeId, keyword, minLat, maxLat, minLng, maxLng, countryCode, cityId));
         result.put("page", page);
         result.put("size", size);
         return result;
@@ -65,7 +77,7 @@ public class AttractionService {
      * 찾지 못한 장소는 기억해 두고 다시 묻지 않는다. 채웠으면 true.
      */
     public boolean fillOverview(Attraction a) {
-        if (a == null || a.getContentId() == null || noOverview.contains(a.getNo())) return false;
+        if (a == null || a.getContentId() == null || isOverseas(a) || noOverview.contains(a.getNo())) return false;
         if (a.getOverview() != null && !a.getOverview().isBlank()) return false;
         String overview = infoService.tourOverview(a.getContentId());
         if (overview == null) {
@@ -84,7 +96,7 @@ public class AttractionService {
     public Attraction getDetail(int no) {
         Attraction a = get(no);
         boolean missing = a.getFirstImage1() == null || a.getFirstImage1().isBlank();
-        if (missing && a.getContentId() != null && !noImage.contains(no)) {
+        if (missing && a.getContentId() != null && !isOverseas(a) && !noImage.contains(no)) {
             String url = infoService.tourImage(a.getContentId());
             if (url == null) {
                 noImage.add(no);
@@ -174,6 +186,11 @@ public class AttractionService {
             pool = new ArrayList<>(attractionDao.findRandom(sidoCode, types, null, poolSize));
         }
         return pool;
+    }
+
+    /** 해외 관광지인지 (국가 코드가 KR 이 아님) */
+    public static boolean isOverseas(Attraction a) {
+        return a.getCountryCode() != null && !"KR".equals(a.getCountryCode());
     }
 
     public Integer findSidoCode(String name) {

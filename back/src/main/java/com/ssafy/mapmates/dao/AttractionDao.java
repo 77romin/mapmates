@@ -3,6 +3,7 @@ package com.ssafy.mapmates.dao;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -13,10 +14,12 @@ import com.ssafy.mapmates.dto.Attraction;
 @Mapper
 public interface AttractionDao {
     String COLS = "a.no, a.content_id, a.title, a.content_type_id, c.content_type_name, a.area_code, a.si_gun_gu_code, "
-            + "s.sido_name, g.gugun_name, a.first_image1, a.latitude, a.longitude, a.tel, a.addr1, a.addr2 ";
+            + "s.sido_name, g.gugun_name, a.first_image1, a.latitude, a.longitude, a.tel, a.addr1, a.addr2, "
+            + "a.country_code, co.name_ko AS country_name, a.city_id, ci.name_ko AS city_name, ci.time_zone, a.source, a.external_id, a.title_en, a.image_credit ";
     String JOINS = "FROM attractions a LEFT JOIN contenttypes c ON a.content_type_id = c.content_type_id "
             + "LEFT JOIN sidos s ON a.area_code = s.sido_code "
-            + "LEFT JOIN guguns g ON a.area_code = g.sido_code AND a.si_gun_gu_code = g.gugun_code ";
+            + "LEFT JOIN guguns g ON a.area_code = g.sido_code AND a.si_gun_gu_code = g.gugun_code "
+            + "LEFT JOIN countries co ON a.country_code = co.country_code LEFT JOIN cities ci ON a.city_id = ci.city_id ";
 
     @Select("SELECT sido_code AS code, sido_name AS name FROM sidos ORDER BY sido_code")
     List<Map<String, Object>> sidos();
@@ -37,29 +40,41 @@ public interface AttractionDao {
             + "<if test='minLat != null'> POW(a.latitude - (#{minLat} + #{maxLat}) / 2, 2) + POW(a.longitude - (#{minLng} + #{maxLng}) / 2, 2),</if>"
             + " a.no) AS rn " + JOINS
             + "<where>"
-            + "<if test='sidoCode != null'>a.area_code = #{sidoCode}</if>"
+            + "<if test='sidoCode != null'> AND a.area_code = #{sidoCode}</if>"
             + "<if test='gugunCode != null'> AND a.si_gun_gu_code = #{gugunCode}</if>"
             + "<if test='contentTypeId != null'> AND a.content_type_id = #{contentTypeId}</if>"
-            + "<if test=\"keyword != null and keyword != ''\"> AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.addr1 LIKE CONCAT('%', #{keyword}, '%'))</if>"
+            + "<if test=\"keyword != null and keyword != ''\"> AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.addr1 LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR a.title_en LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR a.city_id IN (SELECT city_id FROM cities WHERE name_ko = #{keyword} OR name_en = #{keyword}))</if>"
             + "<if test='minLat != null'> AND a.latitude BETWEEN #{minLat} AND #{maxLat} AND a.longitude BETWEEN #{minLng} AND #{maxLng}</if>"
+            + "<if test=\"countryCode == 'ABROAD'\"> AND a.country_code != 'KR'</if>"
+            + "<if test=\"countryCode != null and countryCode != 'ABROAD'\"> AND a.country_code = #{countryCode}</if>"
+            + "<if test='cityId != null'> AND a.city_id = #{cityId}</if>"
             + "</where>"
             + ") t ORDER BY (t.first_image1 IS NULL OR t.first_image1 = ''), t.rn, t.content_type_id LIMIT #{offset}, #{size}</script>")
     List<Attraction> search(@Param("sidoCode") Integer sidoCode, @Param("gugunCode") Integer gugunCode,
             @Param("contentTypeId") Integer contentTypeId, @Param("keyword") String keyword,
             @Param("minLat") Double minLat, @Param("maxLat") Double maxLat, @Param("minLng") Double minLng, @Param("maxLng") Double maxLng,
+            @Param("countryCode") String countryCode, @Param("cityId") Integer cityId,
             @Param("offset") int offset, @Param("size") int size);
 
     @Select("<script>SELECT COUNT(*) FROM attractions a"
             + "<where>"
-            + "<if test='sidoCode != null'>a.area_code = #{sidoCode}</if>"
+            + "<if test='sidoCode != null'> AND a.area_code = #{sidoCode}</if>"
             + "<if test='gugunCode != null'> AND a.si_gun_gu_code = #{gugunCode}</if>"
             + "<if test='contentTypeId != null'> AND a.content_type_id = #{contentTypeId}</if>"
-            + "<if test=\"keyword != null and keyword != ''\"> AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.addr1 LIKE CONCAT('%', #{keyword}, '%'))</if>"
+            + "<if test=\"keyword != null and keyword != ''\"> AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.addr1 LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR a.title_en LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR a.city_id IN (SELECT city_id FROM cities WHERE name_ko = #{keyword} OR name_en = #{keyword}))</if>"
             + "<if test='minLat != null'> AND a.latitude BETWEEN #{minLat} AND #{maxLat} AND a.longitude BETWEEN #{minLng} AND #{maxLng}</if>"
+            + "<if test=\"countryCode == 'ABROAD'\"> AND a.country_code != 'KR'</if>"
+            + "<if test=\"countryCode != null and countryCode != 'ABROAD'\"> AND a.country_code = #{countryCode}</if>"
+            + "<if test='cityId != null'> AND a.city_id = #{cityId}</if>"
             + "</where></script>")
     int count(@Param("sidoCode") Integer sidoCode, @Param("gugunCode") Integer gugunCode,
             @Param("contentTypeId") Integer contentTypeId, @Param("keyword") String keyword,
-            @Param("minLat") Double minLat, @Param("maxLat") Double maxLat, @Param("minLng") Double minLng, @Param("maxLng") Double maxLng);
+            @Param("minLat") Double minLat, @Param("maxLat") Double maxLat, @Param("minLng") Double minLng, @Param("maxLng") Double maxLng,
+            @Param("countryCode") String countryCode, @Param("cityId") Integer cityId);
 
     @Select("SELECT " + COLS + ", a.homepage, a.overview " + JOINS + "WHERE a.no = #{no}")
     Attraction findByNo(int no);
@@ -115,6 +130,26 @@ public interface AttractionDao {
 
     @Update("UPDATE attractions SET first_image1 = #{url} WHERE no = #{no}")
     int updateImage(@Param("no") int no, @Param("url") String url);
+
+    /**
+     * 보강 배치 대상: 사진이나 소개 글이 비어 있고, 최근 recheckDays 일 안에 확인한 적 없는 장소.
+     * domestic: 관광공사 콘텐츠(content_id 있음), abroad: 해외(OpenTripMap) 장소를 포함할지.
+     * 해외 장소는 한국어 이름을 받기 위해 한 번도 확인하지 않은 곳을 먼저 고른다.
+     */
+    @Select("<script>SELECT a.* FROM attractions a LEFT JOIN attraction_enrich_log l ON l.attraction_no = a.no "
+            + "WHERE (1 = 0"
+            + "<if test='domestic'> OR a.content_id IS NOT NULL</if>"
+            + "<if test='abroad'> OR a.source = 'OPENTRIPMAP'</if>) "
+            + "AND (a.first_image1 IS NULL OR a.first_image1 = '' OR a.overview IS NULL OR a.overview = ''"
+            + "<if test='abroad'> OR (a.source = 'OPENTRIPMAP' AND l.attraction_no IS NULL)</if>) "
+            + "AND (l.checked_at IS NULL OR l.checked_at &lt; NOW() - INTERVAL #{recheckDays} DAY) "
+            + "ORDER BY l.attraction_no IS NOT NULL, a.no LIMIT #{limit}</script>")
+    List<Attraction> findEnrichTargets(@Param("domestic") boolean domestic, @Param("abroad") boolean abroad,
+            @Param("recheckDays") int recheckDays, @Param("limit") int limit);
+
+    @Insert("INSERT INTO attraction_enrich_log (attraction_no, image_found, overview_found) VALUES (#{no}, #{image}, #{overview}) "
+            + "ON DUPLICATE KEY UPDATE image_found = #{image}, overview_found = #{overview}, checked_at = NOW()")
+    int saveEnrichLog(@Param("no") int no, @Param("image") boolean image, @Param("overview") boolean overview);
 
     @Select("SELECT sido_code FROM sidos WHERE sido_name LIKE CONCAT('%', #{name}, '%') LIMIT 1")
     Integer findSidoCode(String name);

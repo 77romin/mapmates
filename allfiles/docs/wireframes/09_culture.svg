@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Pretendard, Malgun Gothic, sans-serif" font-size="13">
+<rect width="960" height="560" fill="#ffffff" stroke="#9aa3b2"/>
+<rect width="960" height="44" fill="#f1f3f7" stroke="#9aa3b2"/>
+<text x="16" y="28" font-weight="700" font-size="15">너랑 갈.지도</text>
+<text x="130" y="28" fill="#555">지도 탐색 | 내 플랜 | 메이트 | 공연·행사 | 핫플 | 커뮤니티 | 뉴스</text>
+<text x="770" y="28" fill="#555">[담은 장소] [로그인]</text>
+<text x="40" y="84" fill="#333" font-size="20" font-weight="700">공연 · 행사</text>
+<rect x="40" y="100" width="110" height="32" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="58" y="121" fill="#fff">전국 공연</text>
+<rect x="158" y="100" width="140" height="32" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="172" y="121" fill="#333">서울시 문화행사</text>
+<rect x="40" y="144" width="160" height="34" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="52" y="166" fill="#333">[전국 ▼]</text>
+<rect x="208" y="144" width="400" height="34" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="220" y="166" fill="#333">공연명 검색                               [검색]</text>
+<rect x="40" y="192" width="130" height="150" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="82" y="272" fill="#555">포스터</text>
+<rect x="48" y="200" width="54" height="22" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="54" y="216" fill="#fff" font-size="11">공연중</text>
+<text x="40" y="362" fill="#333" font-weight="700">공연 제목</text>
+<text x="40" y="382" fill="#555">공연장</text>
+<text x="40" y="402" fill="#555">기간</text>
+<rect x="182" y="192" width="130" height="150" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="224" y="272" fill="#555">포스터</text>
+<rect x="190" y="200" width="54" height="22" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="196" y="216" fill="#fff" font-size="11">공연중</text>
+<text x="182" y="362" fill="#333" font-weight="700">공연 제목</text>
+<text x="182" y="382" fill="#555">공연장</text>
+<text x="182" y="402" fill="#555">기간</text>
+<rect x="324" y="192" width="130" height="150" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="366" y="272" fill="#555">포스터</text>
+<rect x="332" y="200" width="54" height="22" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="338" y="216" fill="#fff" font-size="11">공연중</text>
+<text x="324" y="362" fill="#333" font-weight="700">공연 제목</text>
+<text x="324" y="382" fill="#555">공연장</text>
+<text x="324" y="402" fill="#555">기간</text>
+<rect x="466" y="192" width="130" height="150" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="508" y="272" fill="#555">포스터</text>
+<rect x="474" y="200" width="54" height="22" fill="#1f2a44" stroke="#9aa3b2" rx="6"/>
+<text x="480" y="216" fill="#fff" font-size="11">공연중</text>
+<text x="466" y="362" fill="#333" font-weight="700">공연 제목</text>
+<text x="466" y="382" fill="#555">공연장</text>
+<text x="466" y="402" fill="#555">기간</text>
+<text x="250" y="446" fill="#333">[이전]  1  [다음]</text>
+<rect x="620" y="100" width="320" height="420" fill="#ffffff" stroke="#9aa3b2" rx="6"/>
+<text x="636" y="128" fill="#333" font-weight="700">상세 모달: 공연 제목</text>
+<text x="636" y="154" fill="#555">기간 · 장소 · 좌석 · 주소</text>
+<rect x="636" y="168" width="288" height="110" fill="#e3ecf7" stroke="#9aa3b2" rx="6"/>
+<text x="650" y="192" fill="#333">지도 (공연장)</text>
+<text x="636" y="306" fill="#333" font-weight="700">주변 장소 (반경 2km)</text>
+<rect x="636" y="318" width="288" height="38" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="648" y="342" fill="#333">주변 장소 1                    [+ 담기]</text>
+<rect x="636" y="364" width="288" height="38" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="648" y="388" fill="#333">주변 장소 2                    [+ 담기]</text>
+<rect x="636" y="410" width="288" height="38" fill="#fafbfc" stroke="#9aa3b2" rx="6"/>
+<text x="648" y="434" fill="#333">주변 장소 3                    [+ 담기]</text>
+<text x="636" y="486" fill="#555" font-size="12">장소를 누르면 정보 팝업 → 플랜에 담기</text>
+<text x="16" y="552" fill="#888" font-size="12">S-11 공연·행사</text></svg>
