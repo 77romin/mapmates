@@ -69,7 +69,7 @@ UPDATE members SET role = 'ADMIN' WHERE user_id = '<아이디>';
 서버가 시작할 때 아래를 자동으로 준비하므로 예전 `schema.sql`로 만든 DB에서도 SQL을 따로 돌리지 않아도 된다.
 
 - `BatchSchemaInitializer`: Spring Batch 메타데이터 테이블(`BATCH_*`)과 `attraction_enrich_log`(보강 배치가 확인한 장소 기록)
-- `OverseasSchemaInitializer`: `countries`·`cities` 테이블과 기본 11개국 15개 도시, 비어 있으면 `contenttypes` 8종(해외 관광지가 외래키로 참조), `attractions`의 `country_code`·`city_id`·`source`·`external_id`·`title_en`·`image_credit` 컬럼과 인덱스
+- `OverseasSchemaInitializer`: `countries`·`cities` 테이블과 기본 11개국 15개 도시, 비어 있으면 `contenttypes` 8종(해외 관광지가 외래키로 참조), `attractions`의 `country_code`·`city_id`·`source`·`external_id`·`title_en`·`image_credit` 컬럼과 인덱스. 이미 저장된 해외 사진 주소 중 위키미디어가 거절하는 썸네일 크기(예: 400px)를 [허용된 크기](https://w.wiki/GHai)로 고친다
 문서 검색 Tool은 AI 서버(`allfiles/ai-server`, 8000번 포트)를 호출한다. AI 서버가 꺼져 있으면 빈 결과로 처리한다.
 
 ## 기능
