@@ -28,7 +28,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (user != null) req.setAttribute(ATTR, user);
 
         String uri = req.getRequestURI();
-        boolean open = uri.startsWith("/api/auth/") || uri.startsWith("/api/ai/") || uri.startsWith("/api/news");
+        boolean open = uri.startsWith("/api/auth/") || uri.startsWith("/api/ai/");
         boolean needLogin = !open && (!"GET".equalsIgnoreCase(req.getMethod())
                 || uri.contains("/me") || uri.startsWith("/api/plans") || uri.startsWith("/api/admin"));
         if (needLogin && user == null) {
