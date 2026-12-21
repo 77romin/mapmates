@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MatchDao">
+
+    <select id="findCandidatePosts" resultType="com.ssafy.mapmates.dto.match.CandidatePostRow">
+        SELECT p.id AS post_id, p.plan_id, p.member_id AS host_id, p.title, p.status, p.deadline_at_utc, p.purpose,
+               p.preferred_gender, p.max_budget_krw, p.soft_preferences,
+               m.account_status AS host_account_status, m.nickname AS host_nickname,
+               m.profile_image_key AS host_profile_image_key, m.grade AS host_grade, m.pace AS host_pace,
+               m.interests AS host_interests, m.gender AS host_gender, m.birth_year AS host_birth_year,
+               m.smoking AS host_smoking
+        FROM mate_posts p
+        JOIN members m ON m.id = p.member_id
+        WHERE p.status = 'OPEN'
+          AND p.member_id &lt;&gt; #{memberId}
+          AND EXISTS (
+              SELECT 1
+              FROM plan_items pi
+              JOIN attractions a ON a.no = pi.attraction_no
+              WHERE pi.plan_id = p.plan_id AND pi.is_public = 1
+                AND a.country_code IN
+                <foreach collection="countryCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+          )
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findCandidateItems" resultType="com.ssafy.mapmates.dto.match.CandidateItemRow">
+        SELECT pi.id AS plan_item_id, pi.plan_id, p.id AS post_id, a.title AS place_name, a.first_image1 AS image_url,
+               a.country_code, COALESCE(a.city_id, pl.city_id) AS city_id,
+               COALESCE(a.area_code, pl.area_code) AS area_code,
+               COALESCE(a.si_gun_gu_code, pl.si_gun_gu_code) AS si_gun_gu_code,
+               pi.start_at_utc, pi.end_at_utc, COALESCE(pi.time_zone, pl.time_zone) AS time_zone,
+               pi.cost, pi.cost_known, pl.currency, pi.is_open AS open
+        FROM plan_items pi
+        JOIN mate_posts p ON p.plan_id = pi.plan_id
+        JOIN plans pl ON pl.id = pi.plan_id
+        JOIN attractions a ON a.no = pi.attraction_no
+        WHERE p.id IN
+        <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND pi.is_public = 1
+          AND pi.start_at_utc IS NOT NULL AND pi.end_at_utc IS NOT NULL
+        ORDER BY pi.start_at_utc, pi.id
+    </select>
+
+    <select id="findBlockedMemberIds" resultType="int">
+        SELECT blocked_id FROM member_blocks WHERE blocker_id = #{memberId}
+        UNION
+        SELECT blocker_id FROM member_blocks WHERE blocked_id = #{memberId}
+    </select>
+
+    <select id="findActiveApplicationPostIds" resultType="int">
+        SELECT post_id FROM mate_applications WHERE member_id = #{memberId} AND is_active = 1
+    </select>
+
+    <select id="findOccupied" resultType="com.ssafy.mapmates.dto.match.OccupiedRow">
+        SELECT a.id AS application_id, p.member_id AS host_id, a.member_id AS guest_id, ai.plan_item_id,
+               pi.start_at_utc, pi.end_at_utc
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN mate_application_items ai ON ai.application_id = a.id
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE a.status = 'ACCEPTED'
+          AND pi.start_at_utc IS NOT NULL AND pi.end_at_utc IS NOT NULL
+          AND (a.member_id IN
+               <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+               OR p.member_id IN
+               <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+    </select>
+
+    <select id="findRun" resultType="com.ssafy.mapmates.dto.match.MatchRun">
+        SELECT id, member_id, query_text, algorithm_code, result_count FROM match_runs WHERE id = #{id}
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO match_runs (member_id, query_text, criteria, algorithm_code, algorithm_version, policy_version,
+                                candidate_count, eligible_count, result_count)
+        VALUES (#{memberId}, #{queryText}, CAST(#{criteria} AS JSON), #{algorithmCode}, #{algorithmVersion}, #{policyVersion},
+                #{candidateCount}, #{eligibleCount}, #{resultCount})
+    </insert>
+
+    <!-- 문장으로 시작한 실행(E1)에 검색 결과를 채운다. 아직 검색하지 않은 실행만 채운다. -->
+    <update id="updateRun">
+        UPDATE match_runs
+        SET criteria = CAST(#{criteria} AS JSON), algorithm_code = #{algorithmCode}, algorithm_version = #{algorithmVersion},
+            policy_version = #{policyVersion}, candidate_count = #{candidateCount}, eligible_count = #{eligibleCount},
+            result_count = #{resultCount}
+        WHERE id = #{id} AND member_id = #{memberId} AND result_count IS NULL
+    </update>
+
+    <insert id="insertResult" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO match_results (run_id, post_id, rank_no, score_ab, score_ba, score_final, matched_plan_item_ids, evidence)
+        VALUES (#{runId}, #{postId}, #{rankNo}, #{scoreAb}, #{scoreBa}, #{scoreFinal},
+                CAST(#{matchedPlanItemIds} AS JSON), CAST(#{evidence} AS JSON))
+    </insert>
+</mapper>

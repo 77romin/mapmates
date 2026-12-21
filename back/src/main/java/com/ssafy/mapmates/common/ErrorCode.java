@@ -45,7 +45,12 @@ public enum ErrorCode {
     REPORT_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "신고할 대상을 찾을 수 없어요"),
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 신고예요"),
     BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없어요"),
-    ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요");
+    ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요"),
+
+    // AI 매칭
+    MATCH_CRITERIA_UNCONFIRMED(HttpStatus.BAD_REQUEST, "검색 조건을 먼저 확인해 주세요"),
+    MATCH_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 검색이에요"),
+    TRAVEL_PROFILE_REQUIRED(HttpStatus.CONFLICT, "나의 여행 성향을 먼저 알려 주세요");
 
     private final HttpStatus status;
     private final String message;
