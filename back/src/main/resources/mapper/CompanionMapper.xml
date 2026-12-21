@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.CompanionDao">
+
+    <!-- ==================== 조회 ==================== -->
+
+    <sql id="receivedWhere">
+        WHERE p.member_id = #{hostId}
+        <if test="status != null">AND a.status = #{status}</if>
+        <if test="postId != null">AND a.post_id = #{postId}</if>
+    </sql>
+
+    <select id="findReceived" resultType="com.ssafy.mapmates.dto.mate.ApplicationRow">
+        SELECT a.id AS application_id, a.post_id, p.title AS post_title, a.status, a.created_at_utc, pl.time_zone,
+               p.member_id AS host_id,
+               m.id AS counterpart_id, m.nickname AS counterpart_nickname, m.profile_image_key AS counterpart_profile_image_key,
+               m.grade AS counterpart_grade, m.account_status AS counterpart_status,
+               a.match_result_id, r.score_final
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN plans pl ON pl.id = p.plan_id
+        JOIN members m ON m.id = a.member_id
+        LEFT JOIN match_results r ON r.id = a.match_result_id
+        <include refid="receivedWhere" />
+        ORDER BY a.created_at_utc DESC, a.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countReceived" resultType="long">
+        SELECT COUNT(*)
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        <include refid="receivedWhere" />
+    </select>
+
+    <select id="findCompanions" resultType="com.ssafy.mapmates.dto.mate.ApplicationRow">
+        SELECT a.id AS application_id, a.post_id, p.title AS post_title, a.status, a.created_at_utc, pl.time_zone,
+               p.member_id AS host_id,
+               m.id AS counterpart_id, m.nickname AS counterpart_nickname, m.profile_image_key AS counterpart_profile_image_key,
+               m.grade AS counterpart_grade, m.account_status AS counterpart_status,
+               a.host_done, a.mate_done, p.open_chat_url,
+               EXISTS (
+                   SELECT 1 FROM member_blocks b
+                   WHERE (b.blocker_id = #{memberId} AND b.blocked_id = m.id)
+                      OR (b.blocker_id = m.id AND b.blocked_id = #{memberId})
+               ) AS blocked,
+               COALESCE((
+                   SELECT MAX(pi.end_at_utc) &lt;= UTC_TIMESTAMP()
+                   FROM mate_application_items ai
+                   JOIN plan_items pi ON pi.id = ai.plan_item_id
+                   WHERE ai.application_id = a.id
+               ), 0) AS schedule_ended,
+               rv.score AS review_score, rv.comment AS review_comment
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN plans pl ON pl.id = p.plan_id
+        JOIN members m ON m.id = IF(p.member_id = #{memberId}, a.member_id, p.member_id)
+        LEFT JOIN reviews rv ON rv.application_id = a.id AND rv.reviewer_id = m.id
+                            AND rv.status = 'VISIBLE' AND rv.published_at_utc IS NOT NULL
+        WHERE a.status = #{status} AND (a.member_id = #{memberId} OR p.member_id = #{memberId})
+        ORDER BY COALESCE(a.decided_at_utc, a.created_at_utc) DESC, a.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countCompanions" resultType="long">
+        SELECT COUNT(*)
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        WHERE a.status = #{status} AND (a.member_id = #{memberId} OR p.member_id = #{memberId})
+    </select>
+
+    <select id="findItems" resultType="com.ssafy.mapmates.dto.mate.ApplicationItemRow">
+        SELECT ai.application_id, pi.id AS plan_item_id, t.title AS place_name, pi.start_at_utc, pi.end_at_utc,
+               COALESCE(pi.time_zone, pl.time_zone) AS time_zone
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        JOIN plans pl ON pl.id = pi.plan_id
+        JOIN attractions t ON t.no = pi.attraction_no
+        WHERE ai.application_id IN
+        <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY ai.application_id, pi.start_at_utc, pi.id
+    </select>
+
+    <select id="findState" resultType="com.ssafy.mapmates.dto.mate.ApplicationState">
+        SELECT a.id, a.post_id, p.plan_id, p.member_id AS host_id, a.member_id AS applicant_id, a.status,
+               a.host_done, a.mate_done, p.status AS post_status,
+               (p.deadline_at_utc IS NOT NULL AND p.deadline_at_utc &lt;= UTC_TIMESTAMP()) AS deadline_passed,
+               p.preferred_gender, p.max_budget_krw,
+               m.account_status AS applicant_status, m.gender AS applicant_gender
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN members m ON m.id = a.member_id
+        WHERE a.id = #{id}
+    </select>
+
+    <!-- ==================== 수락 때 다시 보는 조건 ==================== -->
+
+    <select id="lockMembers" resultType="int">
+        SELECT id FROM members WHERE id IN (#{first}, #{second}) ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="existsBlockBetween" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM member_blocks
+            WHERE (blocker_id = #{a} AND blocked_id = #{b}) OR (blocker_id = #{b} AND blocked_id = #{a})
+        )
+    </select>
+
+    <select id="sumSelectedCost" resultType="com.ssafy.mapmates.dto.mate.SelectedCost">
+        SELECT MAX(pl.currency) AS currency,
+               COALESCE(SUM(IF(pi.cost_known = 1, pi.cost, 0)), 0) AS total_cost,
+               COALESCE(SUM(pi.cost_known = 0), 0) AS unknown_count
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        JOIN plans pl ON pl.id = pi.plan_id
+        WHERE ai.application_id = #{id}
+    </select>
+
+    <select id="countScheduleConflicts" resultType="int">
+        SELECT COUNT(*)
+        FROM mate_application_items ai
+        JOIN plan_items mine ON mine.id = ai.plan_item_id
+        JOIN mate_applications o ON o.status = 'ACCEPTED' AND o.id != #{id}
+        JOIN mate_posts op ON op.id = o.post_id
+        JOIN mate_application_items oi ON oi.application_id = o.id
+        JOIN plan_items theirs ON theirs.id = oi.plan_item_id
+        WHERE ai.application_id = #{id}
+          AND (o.member_id IN (#{hostId}, #{applicantId}) OR op.member_id IN (#{hostId}, #{applicantId}))
+          AND theirs.start_at_utc &lt; mine.end_at_utc
+          AND mine.start_at_utc &lt; theirs.end_at_utc
+    </select>
+
+    <select id="countSelectedItems" resultType="int">
+        SELECT COUNT(*) FROM mate_application_items WHERE application_id = #{id}
+    </select>
+
+    <!-- ==================== 상태 변경 ==================== -->
+
+    <update id="acceptIfPending">
+        UPDATE mate_applications SET status = 'ACCEPTED', decided_at_utc = UTC_TIMESTAMP()
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <update id="rejectIfPending">
+        UPDATE mate_applications SET status = 'REJECTED', is_active = NULL, decided_at_utc = UTC_TIMESTAMP()
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <update id="closeSelectedItems">
+        UPDATE plan_items pi
+        JOIN mate_application_items ai ON ai.plan_item_id = pi.id
+        SET pi.is_open = 0
+        WHERE ai.application_id = #{id} AND pi.is_open = 1
+    </update>
+
+    <update id="reopenSelectedItems">
+        UPDATE plan_items pi
+        JOIN mate_application_items ai ON ai.plan_item_id = pi.id
+        SET pi.is_open = 1
+        WHERE ai.application_id = #{id} AND pi.is_open = 0
+    </update>
+
+    <update id="closePostIfFull">
+        UPDATE mate_posts p SET p.status = 'CLOSED', p.close_reason = 'FULL'
+        WHERE p.id = #{postId} AND p.status = 'OPEN'
+          AND NOT EXISTS (
+              SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1
+          )
+    </update>
+
+    <update id="reopenPostIfAutoClosed">
+        UPDATE mate_posts SET status = 'OPEN', close_reason = NULL
+        WHERE id = #{postId} AND status = 'CLOSED' AND close_reason = 'FULL'
+          AND (deadline_at_utc IS NULL OR deadline_at_utc &gt; UTC_TIMESTAMP())
+    </update>
+
+    <update id="cancelIfAccepted">
+        UPDATE mate_applications SET status = 'CANCELED', is_active = NULL
+        WHERE id = #{id} AND status = 'ACCEPTED'
+    </update>
+
+    <select id="isScheduleEnded" resultType="boolean">
+        SELECT COALESCE(MAX(pi.end_at_utc) &lt;= UTC_TIMESTAMP(), 0)
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE ai.application_id = #{id}
+    </select>
+
+    <update id="markHostDone">
+        UPDATE mate_applications
+        SET host_done = 1, first_done_at_utc = COALESCE(first_done_at_utc, UTC_TIMESTAMP())
+        WHERE id = #{id} AND status = 'ACCEPTED' AND host_done = 0
+    </update>
+
+    <update id="markMateDone">
+        UPDATE mate_applications
+        SET mate_done = 1, first_done_at_utc = COALESCE(first_done_at_utc, UTC_TIMESTAMP())
+        WHERE id = #{id} AND status = 'ACCEPTED' AND mate_done = 0
+    </update>
+
+    <update id="completeIfBothDone">
+        UPDATE mate_applications SET status = 'COMPLETED', is_active = NULL, completed_at_utc = UTC_TIMESTAMP()
+        WHERE id = #{id} AND status = 'ACCEPTED' AND host_done = 1 AND mate_done = 1
+    </update>
+
+    <update id="expireUncompleted">
+        UPDATE mate_applications a SET a.status = 'NOT_COMPLETED', a.is_active = NULL
+        WHERE a.status = 'ACCEPTED'
+          AND (
+              SELECT MAX(pi.end_at_utc)
+              FROM mate_application_items ai
+              JOIN plan_items pi ON pi.id = ai.plan_item_id
+              WHERE ai.application_id = a.id
+          ) &lt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+    </update>
+</mapper>
