@@ -23,6 +23,13 @@ class JwtUtilTest {
     }
 
     @Test
+    void 가입_미완료_표시는_토큰에_실려_그대로_돌아온다() {
+        JwtUtil jwt = at(NOW, "secret-a");
+        assertThat(jwt.parse(jwt.create(new LoginUser(7, "USER", true)))).isEqualTo(new LoginUser(7, "USER", true));
+        assertThat(jwt.parse(jwt.create(new LoginUser(7, "USER"))).signupPending()).isFalse();
+    }
+
+    @Test
     void 만료_시각이_되면_거절한다() {
         String token = at(NOW, "secret-a").create(new LoginUser(7, "USER"));
         assertThat(at(NOW.plus(Duration.ofMinutes(59)), "secret-a").parse(token)).isNotNull();

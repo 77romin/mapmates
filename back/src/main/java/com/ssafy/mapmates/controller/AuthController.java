@@ -40,7 +40,7 @@ public class AuthController {
 
     /** A3. 토큰은 서버에 저장하지 않으므로 프론트가 지우면 끝난다. */
     @PostMapping("/logout")
-    public Map<String, Boolean> logout(@LoginMember LoginUser user) {
+    public Map<String, Boolean> logout(@LoginMember(allowIncomplete = true) LoginUser user) {
         return Map.of("ok", true);
     }
 

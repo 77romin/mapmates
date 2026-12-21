@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -13,6 +14,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -39,9 +43,15 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({ HttpMessageNotReadableException.class, MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class, HandlerMethodValidationException.class })
+            MethodArgumentTypeMismatchException.class, HandlerMethodValidationException.class,
+            MissingServletRequestPartException.class, MultipartException.class, HttpMediaTypeNotSupportedException.class })
     public ResponseEntity<Map<String, Object>> handleBadRequest(Exception e) {
         return ResponseEntity.badRequest().body(body(ErrorCode.INVALID_REQUEST, ErrorCode.INVALID_REQUEST.message()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleTooLarge(MaxUploadSizeExceededException e) {
+        return respond(ErrorCode.IMAGE_TOO_LARGE);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

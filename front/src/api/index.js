@@ -1,4 +1,4 @@
-import http from './http'
+import http, { API_BASE } from './http'
 
 /** 화면이 쓰는 API 를 한 곳에 모은다. 이름 옆 주석은 API 명세서의 ID 다. */
 
@@ -7,6 +7,8 @@ export const authApi = {
   login: (email, password) => http.post('/auth/login', { email, password }), // A2
   logout: () => http.post('/auth/logout'), // A3
   checkEmail: (email) => http.post('/auth/email/check', { email }), // A16
+  /** 브라우저를 통째로 보낼 주소다. provider 는 google 또는 kakao. */
+  socialLoginUrl: (provider) => `${API_BASE}/api/auth/oauth2/${provider}`, // A9
 }
 
 export const memberApi = {
@@ -15,6 +17,13 @@ export const memberApi = {
   withdraw: (confirmText) => http.delete('/members/me', { data: { confirmText } }), // A6
   saveTravelProfile: (body) => http.put('/members/me/profile', body), // A7
   checkNickname: (nickname) => http.get('/members/nickname/check', { params: { nickname } }), // A12
+  uploadProfileImage: (file) => {
+    const form = new FormData()
+    form.append('image', file)
+    return http.put('/members/me/profile-image', form) // A10
+  },
+  deleteProfileImage: () => http.delete('/members/me/profile-image'), // A11
+  signup: (body) => http.post('/members/me/signup', body), // A17
   block: (memberId) => http.post(`/members/${memberId}/block`), // G2
 }
 

@@ -3,6 +3,9 @@ import axios from 'axios'
 export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
 
 const TOKEN_KEY = 'mm_token'
+/** 서버가 준 /images/... 경로를 브라우저가 불러올 수 있는 주소로 바꾼다. */
+export const imageUrl = (path) => (path && path.startsWith('/') ? API_BASE + path : path || '')
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY))
 

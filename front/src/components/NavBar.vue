@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AvatarImage from '@/components/AvatarImage.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -9,8 +10,8 @@ const route = useRoute()
 
 const menus = computed(() => [
   { to: '/', label: '홈', icon: 'bi-house-door', show: true },
-  { to: '/match', label: '동행 찾기', icon: 'bi-search-heart', show: auth.isLogin },
-  { to: '/companions', label: '동행 관리', icon: 'bi-people', show: auth.isLogin },
+  { to: '/match', label: '동행 찾기', icon: 'bi-search-heart', show: auth.isLogin && !auth.needsSignup },
+  { to: '/companions', label: '동행 관리', icon: 'bi-people', show: auth.isLogin && !auth.needsSignup },
   { to: '/admin/reports', label: '신고 관리', icon: 'bi-shield-check', show: auth.isAdmin },
 ].filter((m) => m.show))
 
@@ -43,7 +44,9 @@ async function logout() {
         </ul>
         <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
           <template v-if="auth.isLogin">
-            <RouterLink to="/mypage" class="btn btn-sm btn-light">{{ auth.member.nickname }}님</RouterLink>
+            <RouterLink v-if="!auth.needsSignup" to="/mypage" class="btn btn-sm btn-light me-chip">
+              <AvatarImage :url="auth.member.profileImageUrl" :name="auth.member.nickname" :size="24" />{{ auth.member.nickname }}님
+            </RouterLink>
             <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none" @click="logout">로그아웃</button>
           </template>
           <template v-else>
@@ -61,5 +64,6 @@ async function logout() {
 .mm-brand { padding: 0; margin-right: var(--mm-sp-4); }
 .brand-img { height: 30px; width: auto; display: block; }
 .nav-link { font-weight: 600; color: var(--mm-muted); border-radius: var(--mm-r-sm); padding-inline: var(--mm-sp-4) !important; }
+.me-chip { display: inline-flex; align-items: center; gap: var(--mm-sp-2); }
 .nav-link:hover, .nav-link.active { color: var(--mm-ink); }
 </style>

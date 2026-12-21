@@ -6,6 +6,8 @@ const routes = [
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
   { path: '/join', name: 'join', component: () => import('@/views/JoinView.vue'), meta: { guest: true } },
+  { path: '/oauth/callback', name: 'oauth-callback', component: () => import('@/views/OAuthCallbackView.vue') },
+  { path: '/signup/complete', name: 'signup-complete', component: () => import('@/views/SignupCompleteView.vue'), meta: { auth: true } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { auth: true } },
   { path: '/match', name: 'match', component: () => import('@/views/MatchView.vue'), meta: { auth: true } },
   { path: '/companions', name: 'companions', component: () => import('@/views/CompanionsView.vue'), meta: { auth: true } },
@@ -22,6 +24,9 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore()
+  // 소셜 가입을 마무리하지 않은 회원은 마무리 화면만 볼 수 있다 (서버도 403 SIGNUP_INCOMPLETE 로 막는다)
+  if (auth.needsSignup && to.name !== 'signup-complete' && to.name !== 'oauth-callback') return { name: 'signup-complete' }
+  if (to.name === 'signup-complete' && auth.isLogin && !auth.needsSignup) return { name: 'home' }
   if (to.meta.auth && !auth.isLogin) return { name: 'login', query: { next: to.fullPath } }
   if (to.meta.admin && !auth.isAdmin) return { name: 'home' }
   if (to.meta.guest && auth.isLogin) return { name: 'home' }

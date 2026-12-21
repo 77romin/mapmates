@@ -66,6 +66,19 @@ export const REASONS = {
   START_TIME_DIFF: { kind: 'diff', label: '시작 시간이 달라요' },
 }
 
+// 소셜 로그인이 실패해 돌아왔을 때 보여 줄 문구. 서버는 코드만 준다 (A9-1).
+const SOCIAL_LOGIN_ERRORS = {
+  OAUTH_PROVIDER_UNSUPPORTED: '지원하지 않는 로그인 방식이에요',
+  OAUTH_NOT_CONFIGURED: '아직 준비되지 않은 로그인 방식이에요',
+  OAUTH_CANCELLED: '로그인을 취소했어요',
+  OAUTH_STATE_INVALID: '로그인 요청이 만료됐어요. 다시 시도해 주세요',
+  OAUTH_FAILED: '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요',
+  EMAIL_DUPLICATED: '이미 이메일로 가입한 계정이에요. 이메일과 비밀번호로 로그인해 주세요',
+  ACCOUNT_SUSPENDED: '이용이 정지된 계정이에요',
+  ACCOUNT_WITHDRAWN: '탈퇴한 계정이에요',
+}
+export const socialLoginError = (code) => SOCIAL_LOGIN_ERRORS[code] || '로그인하지 못했어요. 다시 시도해 주세요'
+
 const APPLICATION_STATUS = {
   PENDING: '대기 중',
   ACCEPTED: '확정',
@@ -90,5 +103,6 @@ export const reportTargetLabel = labelOf(REPORT_TARGET)
 export const reportStatusLabel = labelOf(REPORT_STATUS)
 export const accountStatusLabel = labelOf(ACCOUNT_STATUS)
 export const gradeLabel = labelOf(GRADE)
+export const socialProviderLabel = labelOf({ GOOGLE: '구글', KAKAO: '카카오' })
 export const interestLabel = labelIn(INTERESTS)
 export const reportReasonLabel = labelIn(REPORT_REASONS)

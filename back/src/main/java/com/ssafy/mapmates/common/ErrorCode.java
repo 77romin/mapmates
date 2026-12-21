@@ -26,6 +26,16 @@ public enum ErrorCode {
     EMAIL_DUPLICATED(HttpStatus.CONFLICT, "이미 가입한 이메일이에요"),
     NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임이에요"),
     WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 동행을 먼저 정리해 주세요"),
+    SIGNUP_ALREADY_DONE(HttpStatus.CONFLICT, "이미 가입을 마무리했어요"),
+    INVALID_IMAGE(HttpStatus.BAD_REQUEST, "JPG 또는 PNG 사진을 올려 주세요"),
+    IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "사진은 5MB 이하로 올려 주세요"),
+
+    // 소셜 로그인. 브라우저를 프론트로 돌려보낼 때 code 만 붙여 준다
+    OAUTH_PROVIDER_UNSUPPORTED(HttpStatus.NOT_FOUND, "지원하지 않는 로그인 방식이에요"),
+    OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "아직 준비되지 않은 로그인 방식이에요"),
+    OAUTH_CANCELLED(HttpStatus.BAD_REQUEST, "로그인을 취소했어요"),
+    OAUTH_STATE_INVALID(HttpStatus.BAD_REQUEST, "로그인 요청이 만료됐어요. 다시 시도해 주세요"),
+    OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요"),
 
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),

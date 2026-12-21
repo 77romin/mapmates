@@ -1,11 +1,12 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AvatarImage from '@/components/AvatarImage.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { memberApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { GENDERS, INTERESTS, PACES, gradeLabel } from '@/utils/codes'
+import { GENDERS, INTERESTS, PACES, gradeLabel, socialProviderLabel } from '@/utils/codes'
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -18,6 +19,9 @@ const loadError = ref('')
 const info = reactive({ nickname: '', aboutMe: '', error: '', sending: false })
 const travel = reactive({ gender: '', birthYear: '', pace: 3, interests: [], preferredStartTime: '', smoking: '', error: '', sending: false })
 const withdraw = reactive({ open: false, confirmText: '', error: '', sending: false })
+const photo = reactive({ error: '', sending: false })
+const photoInput = ref(null)
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 const thisYear = new Date().getFullYear()
 
@@ -42,6 +46,53 @@ async function load() {
   }
 }
 onMounted(load)
+
+const hasPhoto = () => !!me.value?.profileImageUrl && !me.value.profileImageUrl.endsWith('/default.png')
+
+function applyPhoto(url) {
+  me.value = { ...me.value, profileImageUrl: url }
+  auth.setMember({ ...auth.member, profileImageUrl: url })
+}
+
+/** 고르자마자 올린다 (A10). 서버도 같은 규칙으로 다시 본다. */
+async function uploadPhoto(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  photo.error = ''
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    photo.error = 'JPG 또는 PNG 사진을 올려 주세요'
+    return
+  }
+  if (file.size > MAX_PHOTO_BYTES) {
+    photo.error = '사진은 5MB 이하로 올려 주세요'
+    return
+  }
+  photo.sending = true
+  try {
+    const res = await memberApi.uploadProfileImage(file)
+    applyPhoto(res.profileImageUrl)
+    toast.ok('프로필 사진을 바꿨어요')
+  } catch (e) {
+    photo.error = e.message
+  } finally {
+    photo.sending = false
+  }
+}
+
+async function deletePhoto() {
+  photo.error = ''
+  photo.sending = true
+  try {
+    const res = await memberApi.deleteProfileImage()
+    applyPhoto(res.profileImageUrl)
+    toast.ok('프로필 사진을 지웠어요')
+  } catch (e) {
+    photo.error = e.message
+  } finally {
+    photo.sending = false
+  }
+}
 
 async function saveInfo() {
   info.error = ''
@@ -186,8 +237,24 @@ async function submitWithdraw() {
 
       <section class="mm-card p-4 mb-4" aria-labelledby="sec-info">
         <h2 id="sec-info" class="mm-title fs-5 mb-3">프로필</h2>
+        <div class="photo mb-4">
+          <AvatarImage :url="me.profileImageUrl" :name="me.nickname" :size="72" />
+          <div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm mm-btn-quiet" :disabled="photo.sending" @click="photoInput.click()">
+                {{ hasPhoto() ? '사진 바꾸기' : '사진 올리기' }}
+              </button>
+              <button v-if="hasPhoto()" type="button" class="btn btn-sm btn-link text-secondary text-decoration-none" :disabled="photo.sending" @click="deletePhoto">사진 지우기</button>
+            </div>
+            <input ref="photoInput" type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-label="프로필 사진 파일" tabindex="-1" @change="uploadPhoto" />
+            <p class="small mt-2 mb-0" :class="photo.error ? 'text-danger' : 'text-secondary'" :role="photo.error ? 'alert' : null">
+              {{ photo.error || 'JPG·PNG, 5MB 이하' }}
+            </p>
+          </div>
+        </div>
         <dl class="facts">
-          <div><dt>이메일</dt><dd>{{ me.email }}</dd></div>
+          <div><dt>이메일</dt><dd>{{ me.email || '없음' }}</dd></div>
+          <div v-if="me.socialProviders.length"><dt>연결된 로그인</dt><dd>{{ me.socialProviders.map(socialProviderLabel).join(', ') }}</dd></div>
           <div><dt>등급</dt><dd>{{ gradeLabel(me.grade) }}</dd></div>
           <div><dt>받은 평가</dt><dd>{{ me.reviewCount }}건</dd></div>
           <div><dt>마일리지</dt><dd>{{ me.totalMileage.toLocaleString() }}</dd></div>
@@ -242,6 +309,7 @@ async function submitWithdraw() {
 .form-range::-webkit-slider-thumb { background: var(--mm-coral-dark); }
 .form-range::-moz-range-thumb { background: var(--mm-coral-dark); }
 .form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 0.2rem rgba(255, 107, 74, 0.3); }
+.photo { display: flex; align-items: center; gap: var(--mm-sp-4); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-sp-3); margin-bottom: var(--mm-sp-5); }
 .facts dt { font-size: var(--mm-fs-xs); font-weight: 400; color: var(--mm-muted); }
 .facts dd { margin: 0; font-weight: 600; color: var(--mm-ink); overflow-wrap: anywhere; }
