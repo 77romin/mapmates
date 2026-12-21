@@ -64,6 +64,7 @@ public enum ErrorCode {
 
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),
+    APPLICATION_DUPLICATED(HttpStatus.CONFLICT, "이 모집글에 이미 보낸 요청이 있어요"),
     BLOCKED_RELATION(HttpStatus.FORBIDDEN, "함께할 수 없는 상대예요"),
     POST_CLOSED(HttpStatus.CONFLICT, "마감된 모집글이에요"),
     APPLICATION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리했거나 취소된 요청이에요"),
