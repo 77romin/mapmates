@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.PlanDao">
+
+    <select id="findById" resultType="com.ssafy.mapmates.dto.plan.Plan">
+        SELECT p.id, p.member_id, p.title, p.start_date, p.end_date, p.memo, p.city_id, p.area_code,
+               p.si_gun_gu_code, p.time_zone, p.currency, p.version, p.created_at_utc,
+               mp.id AS post_id
+        FROM plans p
+        LEFT JOIN mate_posts mp ON mp.plan_id = p.id
+        WHERE p.id = #{id}
+    </select>
+
+    <select id="findByMember" resultType="com.ssafy.mapmates.dto.plan.PlanSummaryRow">
+        SELECT p.id, p.title, p.city_id, p.area_code, p.start_date, p.end_date, p.created_at_utc,
+               (SELECT COUNT(*) FROM plan_items pi WHERE pi.plan_id = p.id) AS item_count,
+               mp.id AS post_id
+        FROM plans p
+        LEFT JOIN mate_posts mp ON mp.plan_id = p.id
+        WHERE p.member_id = #{memberId}
+        ORDER BY p.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByMember" resultType="long">
+        SELECT COUNT(*) FROM plans WHERE member_id = #{memberId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO plans (member_id, title, start_date, end_date, memo, city_id, area_code, si_gun_gu_code,
+                           time_zone, currency)
+        VALUES (#{memberId}, #{title}, #{startDate}, #{endDate}, #{memo}, #{cityId}, #{areaCode}, #{siGunGuCode},
+                #{timeZone}, #{currency})
+    </insert>
+
+    <update id="updateIfVersion">
+        UPDATE plans
+        SET title = #{title}, start_date = #{startDate}, end_date = #{endDate}, memo = #{memo},
+            city_id = #{cityId}, area_code = #{areaCode}, si_gun_gu_code = #{siGunGuCode},
+            time_zone = #{timeZone}, currency = #{currency}, version = version + 1
+        WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM plans WHERE id = #{id}
+    </delete>
+
+    <select id="findItems" resultType="com.ssafy.mapmates.dto.plan.PlanItem">
+        SELECT pi.id, pi.plan_id, pi.day_no, pi.seq, pi.attraction_no, pi.memo, pi.cost, pi.cost_known,
+               pi.start_at_utc, pi.end_at_utc, pi.time_zone, pi.activity_type,
+               pi.is_public AS public_item, pi.is_open AS open,
+               a.title AS place_name, a.first_image1 AS image_url, a.latitude, a.longitude,
+               EXISTS (SELECT 1 FROM mate_application_items ai WHERE ai.plan_item_id = pi.id) AS locked
+        FROM plan_items pi
+        JOIN attractions a ON a.no = pi.attraction_no
+        WHERE pi.plan_id = #{planId}
+        ORDER BY pi.day_no, pi.seq, pi.id
+    </select>
+
+    <insert id="insertItems">
+        INSERT INTO plan_items (plan_id, day_no, seq, attraction_no, memo, cost, cost_known,
+                                start_at_utc, end_at_utc, time_zone, activity_type, is_public, is_open)
+        VALUES
+        <foreach collection="items" item="it" separator=",">
+            (#{it.planId}, #{it.dayNo}, #{it.seq}, #{it.attractionNo}, #{it.memo}, #{it.cost}, #{it.costKnown},
+             #{it.startAtUtc}, #{it.endAtUtc}, #{it.timeZone}, #{it.activityType}, #{it.publicItem}, 0)
+        </foreach>
+    </insert>
+
+    <!-- is_open 은 동행 요청 수락·취소(D 기능)가 바꾸는 값이라 여기서는 건드리지 않는다. -->
+    <update id="updateItem">
+        UPDATE plan_items
+        SET day_no = #{dayNo}, seq = #{seq}, attraction_no = #{attractionNo}, memo = #{memo}, cost = #{cost},
+            cost_known = #{costKnown}, start_at_utc = #{startAtUtc}, end_at_utc = #{endAtUtc},
+            time_zone = #{timeZone}, activity_type = #{activityType}, is_public = #{publicItem}
+        WHERE id = #{id} AND plan_id = #{planId}
+    </update>
+
+    <delete id="deleteItems">
+        DELETE FROM plan_items
+        WHERE plan_id = #{planId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="findLockedItemIds" resultType="int">
+        SELECT DISTINCT pi.id
+        FROM plan_items pi
+        JOIN mate_application_items ai ON ai.plan_item_id = pi.id
+        WHERE pi.plan_id = #{planId}
+    </select>
+
+    <select id="findExistingAttractionNos" resultType="int">
+        SELECT no FROM attractions
+        WHERE no IN
+        <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
+    </select>
+
+    <select id="existsCity" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM cities WHERE city_id = #{cityId})
+    </select>
+</mapper>
