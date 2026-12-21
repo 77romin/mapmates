@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 public class AttractionController {
     private final AttractionService attractionService;
 
-    /** B7 */
+    /** B7. keyword·cityId·areaCode 중 하나는 필수. countryCode·contentTypeId 는 함께 거르는 조건, siGunGuCode 는 areaCode 와 함께. */
     @GetMapping
     public PageResponse<AttractionResponse> search(@RequestParam(required = false) String keyword,
             @RequestParam(required = false) String countryCode, @RequestParam(required = false) Integer cityId,

@@ -26,9 +26,14 @@ public class AttractionService {
     @Transactional(readOnly = true)
     public PageResponse<AttractionResponse> search(AttractionSearch raw, Integer page, Integer size) {
         AttractionSearch q = normalize(raw);
-        // 조건 없이 전체를 훑지 않게, 검색어나 지역 중 하나는 받는다.
+        // 조건 없이 전체를 훑지 않게, 검색어·도시·시도 중 하나는 받는다.
+        // countryCode 와 contentTypeId 는 함께 거르는 데만 쓴다.
         if (q.keyword() == null && q.cityId() == null && q.areaCode() == null) {
-            throw new ApiException(ErrorCode.INVALID_REQUEST, "검색어나 지역을 하나 이상 넣어 주세요");
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "검색어, 도시, 지역 중 하나는 넣어 주세요");
+        }
+        // 시군구 코드는 시도 안에서만 뜻이 있다.
+        if (q.siGunGuCode() != null && q.areaCode() == null) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "시군구는 시도(areaCode)와 함께 보내 주세요");
         }
         Paging paging = Paging.of(page, size);
         List<AttractionResponse> items = attractionDao.search(q, paging.size(), paging.offset()).stream()
@@ -47,7 +52,13 @@ public class AttractionService {
         if (country != null && !country.matches("^[A-Z]{2}$")) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "나라 코드는 KR 처럼 2글자로 써 주세요");
         }
-        return new AttractionSearch(keyword, country, q.cityId(), q.areaCode(), q.siGunGuCode(), q.contentTypeId());
+        return new AttractionSearch(keyword == null ? null : escapeLike(keyword), country, q.cityId(), q.areaCode(),
+                q.siGunGuCode(), q.contentTypeId());
+    }
+
+    /** LIKE 에서 특수한 뜻을 가진 \, %, _ 를 글자 그대로 찾게 바꾼다. */
+    static String escapeLike(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private static AttractionResponse toResponse(AttractionRow r) {
