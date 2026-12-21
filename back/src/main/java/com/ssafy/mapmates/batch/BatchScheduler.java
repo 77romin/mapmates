@@ -16,11 +16,6 @@ import lombok.RequiredArgsConstructor;
 public class BatchScheduler {
     private final BatchRunner batchRunner;
 
-    @Scheduled(cron = "${mapmates.batch.news.cron}", zone = "Asia/Seoul")
-    public void news() {
-        batchRunner.run(NewsCollectJobConfig.JOB_NAME, BatchRunner.TRIGGER_SCHEDULE);
-    }
-
     @Scheduled(cron = "${mapmates.batch.enrich.cron}", zone = "Asia/Seoul")
     public void enrich() {
         batchRunner.run(AttractionEnrichJobConfig.JOB_NAME, BatchRunner.TRIGGER_SCHEDULE);
