@@ -9,6 +9,7 @@ const route = useRoute()
 
 const menus = computed(() => [
   { to: '/', label: '홈', icon: 'bi-house-door', show: true },
+  { to: '/match', label: '동행 찾기', icon: 'bi-search-heart', show: auth.isLogin },
   { to: '/companions', label: '동행 관리', icon: 'bi-people', show: auth.isLogin },
   { to: '/admin/reports', label: '신고 관리', icon: 'bi-shield-check', show: auth.isAdmin },
 ].filter((m) => m.show))

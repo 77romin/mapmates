@@ -41,6 +41,31 @@ export const REPORT_REASONS = [
   { code: 'OTHER', label: '기타' },
 ]
 
+/** 검색할 수 있는 여행지. 기간의 하루는 이 시간대의 0시부터 다음 날 0시까지다. */
+export const COUNTRIES = [
+  { code: 'KR', label: '한국', timeZone: 'Asia/Seoul' },
+  { code: 'JP', label: '일본', timeZone: 'Asia/Tokyo' },
+  { code: 'TW', label: '대만', timeZone: 'Asia/Taipei' },
+  { code: 'TH', label: '태국', timeZone: 'Asia/Bangkok' },
+  { code: 'VN', label: '베트남', timeZone: 'Asia/Ho_Chi_Minh' },
+  { code: 'FR', label: '프랑스', timeZone: 'Europe/Paris' },
+  { code: 'IT', label: '이탈리아', timeZone: 'Europe/Rome' },
+]
+
+/** 추천 근거의 이유 코드. 모르는 항목(…_UNKNOWN)은 화면에 보이지 않는다. kind 는 맞음(match) 또는 다름(diff). */
+export const REASONS = {
+  PACE_MATCH: { kind: 'match', label: '여행 속도가 비슷해요' },
+  PACE_DIFF: { kind: 'diff', label: '여행 속도가 달라요' },
+  BUDGET_IN_RANGE: { kind: 'match', label: '비용이 예산 안이에요' },
+  BUDGET_OVER: { kind: 'diff', label: '비용이 바라는 예산보다 많아요' },
+  BUDGET_UNDER: { kind: 'diff', label: '비용이 바라는 예산보다 적어요' },
+  INTEREST_ALL: { kind: 'match', label: '바라는 관심사가 모두 맞아요' },
+  INTEREST_SOME: { kind: 'match', label: '바라는 관심사가 일부 맞아요' },
+  INTEREST_NONE: { kind: 'diff', label: '바라는 관심사와 달라요' },
+  START_TIME_MATCH: { kind: 'match', label: '시작 시간이 맞아요' },
+  START_TIME_DIFF: { kind: 'diff', label: '시작 시간이 달라요' },
+}
+
 const APPLICATION_STATUS = {
   PENDING: '대기 중',
   ACCEPTED: '확정',

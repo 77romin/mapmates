@@ -34,6 +34,32 @@ export function formatDate(local) {
   return p ? `${p.y}. ${p.mo}. ${p.d}.` : ''
 }
 
+/**
+ * 그 시간대의 그 날짜 0시를 시간대가 붙은 문자열로 만든다. 예: ('2027-03-10', 'Asia/Tokyo') → 2027-03-10T00:00:00+09:00
+ * addDays 로 며칠 뒤의 0시를 구한다.
+ */
+export function zonedMidnight(date, timeZone, addDays = 0) {
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d + addDays))
+  const ymd = day.toISOString().slice(0, 10)
+  // 그 날 정오(UTC)가 그 시간대에서 몇 시인지 보고 시차를 구한다
+  const noon = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12))
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(noon).map((p) => [p.type, p.value]))
+  const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute)
+  const offset = Math.round((local - noon.getTime()) / 60000)
+  const sign = offset < 0 ? '-' : '+'
+  const abs = Math.abs(offset)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${ymd}T00:00:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+}
+
+/** 150 → 2시간 30분 */
+export function formatMinutes(minutes) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return [h ? `${h}시간` : '', m ? `${m}분` : ''].filter(Boolean).join(' ') || '0분'
+}
+
 /** 시간대 이름에서 도시만 보여 준다. Asia/Tokyo → Tokyo */
 export function zoneCity(timeZone) {
   return (timeZone || '').split('/').pop().replaceAll('_', ' ')
