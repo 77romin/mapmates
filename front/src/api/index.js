@@ -27,6 +27,10 @@ export const companionApi = {
   complete: (applicationId) => http.post(`/mates/companions/${applicationId}/complete`), // D8
 }
 
+export const matchApi = {
+  run: (body) => http.post('/match/runs', body), // E2
+}
+
 export const reportApi = {
   create: (body) => http.post('/reports', body), // G1
 }

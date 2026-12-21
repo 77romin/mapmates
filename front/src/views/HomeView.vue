@@ -12,7 +12,8 @@ const auth = useAuthStore()
         <h1 class="mm-title mb-3">너랑 갈 다음 여행을 지도 위에</h1>
         <p class="lead-text">여행 속도와 관심사가 맞는 동행을 찾고, 같은 일정을 함께 걸어요.</p>
         <div v-if="auth.isLogin" class="d-flex flex-wrap gap-2">
-          <RouterLink to="/companions" class="btn btn-coral">동행 관리로 가기</RouterLink>
+          <RouterLink to="/match" class="btn btn-coral">동행 찾기</RouterLink>
+          <RouterLink to="/companions" class="btn mm-btn-quiet">동행 관리</RouterLink>
           <RouterLink to="/mypage" class="btn mm-btn-quiet">여행 성향 고치기</RouterLink>
         </div>
         <div v-else class="d-flex flex-wrap gap-2">

@@ -25,5 +25,6 @@ npm run dev        # http://localhost:5173
 |---|---|---|
 | `/login`, `/join` | 로그인, 회원가입 | A1, A2, A12, A16 |
 | `/mypage` | 내 정보, 여행 성향, 탈퇴 | A4~A7 |
+| `/match` | 동행 찾기: 조건 입력과 추천 결과 (S02, S03) | E2 |
 | `/companions` | 받은 요청, 확정 동행 (S07) | D4~D8, G1, G2 |
 | `/admin/reports` | 관리자 신고 관리 (S13) | H1, H2 |

@@ -7,6 +7,7 @@ const routes = [
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
   { path: '/join', name: 'join', component: () => import('@/views/JoinView.vue'), meta: { guest: true } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { auth: true } },
+  { path: '/match', name: 'match', component: () => import('@/views/MatchView.vue'), meta: { auth: true } },
   { path: '/companions', name: 'companions', component: () => import('@/views/CompanionsView.vue'), meta: { auth: true } },
   { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { auth: true, admin: true } },
   { path: '/admin', redirect: '/admin/reports' },

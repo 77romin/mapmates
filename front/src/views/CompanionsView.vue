@@ -171,7 +171,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
         <div class="meta">
           <span>고른 일정 {{ a.planItemIds.length }}개</span>
           <span>{{ formatDate(a.createdAt) }} 요청</span>
-          <span v-if="a.match" class="text-coral fw-bold">취향 일치 {{ Math.round(a.match.scoreFinal) }}점</span>
+          <span v-if="a.match && a.match.scoreFinal != null" class="text-coral fw-bold">취향 일치 {{ Math.round(a.match.scoreFinal * 100) }}점</span>
         </div>
         <div v-if="a.status === 'PENDING'" class="actions">
           <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="busyId === a.applicationId" @click="askReject(a)">거절</button>
