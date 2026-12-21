@@ -308,6 +308,63 @@ class MatePostApiTest {
         assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
     }
 
+    @Test
+    void 열린_일정을_모두_닫으면_FULL로_닫히고_다시_열면_OPEN이_된다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, plan.item2());
+
+        // 시장(item2)을 닫는다 → 남은 열린 일정이 박물관 하나
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1()));
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).body()).containsEntry("status", "OPEN");
+        // 닫힌 시장을 고른 대기 요청은 더 수락될 수 없으니 만료된다
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, appId)).isEqualTo("EXPIRED");
+
+        // 시장은 확정됐다고 친다 (확정된 일정은 다시 열지 않는다)
+        int acc = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", acc, plan.item2());
+
+        // 박물관도 닫고 확정된 시장만 열린 일정으로 보내면 열린 일정이 0개 → FULL 로 닫힌다
+        Map<String, Object> closeAll = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item2()));
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, closeAll).body()).containsEntry("status", "CLOSED");
+        assertThat(jdbc.queryForObject("SELECT close_reason FROM mate_posts WHERE id = ?", String.class, postId)).isEqualTo("FULL");
+
+        // 박물관을 다시 열면 OPEN 으로 돌아온다
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).body()).containsEntry("status", "OPEN");
+        assertThat(jdbc.queryForObject("SELECT close_reason FROM mate_posts WHERE id = ?", String.class, postId)).isNull();
+    }
+
+    @Test
+    void 마감이_지난_글도_마감을_그대로_두면_제목을_고칠_수_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        jdbc.update("UPDATE mate_posts SET deadline_at_utc = '2020-01-01 00:00:00' WHERE id = ?", postId);
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("title", "마감 뒤 수정");
+        // 서울 일정이라 2020-01-01 00:00 UTC = 09:00 현지
+        body.put("deadlineAt", "2020-01-01T09:00:00");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
+        // 다른 지난 시각으로 바꾸는 건 여전히 막는다
+        body.put("deadlineAt", "2020-01-02T09:00:00");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).code()).isEqualTo("POST_DEADLINE_INVALID");
+    }
+
+    @Test
+    void 마감_임박_제외는_마감이_없는_글을_빼지_않는다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.remove("deadlineAt");
+        int postId = (Integer) call(HttpMethod.POST, "/api/mates", host, body).body().get("postId");
+        Res list = call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + "&excludeClosingSoon=true", null, null);
+        assertThat(list.body().get("total")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT deadline_at_utc IS NULL FROM mate_posts WHERE id = ?", Boolean.class, postId)).isTrue();
+    }
+
     // ---- C5 종료 · C6 삭제 ----
 
     @Test
