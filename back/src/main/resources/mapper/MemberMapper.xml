@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MemberDao">
+
+    <sql id="memberColumns">
+        id, email, password_hash, nickname, role, profile_image_key, about_me, gender, birth_year, account_status,
+        pace, interests, preferred_start_time, smoking, review_count, adjusted_score, grade, total_mileage
+    </sql>
+
+    <select id="findById" resultType="com.ssafy.mapmates.dto.member.Member">
+        SELECT <include refid="memberColumns" /> FROM members WHERE id = #{id}
+    </select>
+
+    <select id="findByEmail" resultType="com.ssafy.mapmates.dto.member.Member">
+        SELECT <include refid="memberColumns" /> FROM members WHERE email = #{email}
+    </select>
+
+    <select id="existsByEmail" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM members WHERE email = #{email})
+    </select>
+
+    <select id="existsByNickname" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM members WHERE nickname = #{nickname}
+            <if test="excludeId != null">AND id != #{excludeId}</if>
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO members (email, password_hash, nickname, role)
+        VALUES (#{email}, #{passwordHash}, #{nickname}, #{role})
+    </insert>
+
+    <insert id="insertAgreement">
+        INSERT INTO member_agreements (member_id, agreement_code, agreed, terms_version)
+        VALUES (#{memberId}, #{code}, #{agreed}, #{termsVersion})
+    </insert>
+
+    <select id="findSocialProviders" resultType="string">
+        SELECT provider FROM social_accounts WHERE member_id = #{memberId} ORDER BY provider
+    </select>
+
+    <update id="updateBasicIfActive">
+        UPDATE members SET nickname = #{nickname}, about_me = #{aboutMe}
+        WHERE id = #{id} AND account_status = 'ACTIVE'
+    </update>
+
+    <update id="updateTravelProfileIfActive">
+        UPDATE members
+        SET gender = #{gender}, birth_year = #{birthYear}, pace = #{pace},
+            interests = CAST(#{interests} AS JSON),
+            preferred_start_time = #{preferredStartTime}, smoking = #{smoking}
+        WHERE id = #{id} AND account_status = 'ACTIVE'
+    </update>
+
+    <select id="countApplicationsByStatus" resultType="int">
+        SELECT COUNT(*)
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        WHERE a.status = #{status} AND (a.member_id = #{memberId} OR p.member_id = #{memberId})
+    </select>
+
+    <update id="withdrawIfActive">
+        UPDATE members
+        SET account_status = 'WITHDRAWN', withdrawn_at_utc = UTC_TIMESTAMP(),
+            email = NULL, password_hash = NULL, nickname = NULL, profile_image_key = NULL, about_me = NULL,
+            gender = NULL, birth_year = NULL, pace = NULL, interests = NULL, preferred_start_time = NULL, smoking = NULL,
+            total_mileage = 0
+        WHERE id = #{id} AND account_status = 'ACTIVE'
+    </update>
+
+    <delete id="deleteSocialAccounts">
+        DELETE FROM social_accounts WHERE member_id = #{memberId}
+    </delete>
+
+    <update id="closeOpenPostsOf">
+        UPDATE mate_posts SET status = 'CLOSED' WHERE member_id = #{memberId} AND status = 'OPEN'
+    </update>
+</mapper>
