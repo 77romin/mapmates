@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MateApplicationDao">
+
+    <select id="findTarget" resultType="com.ssafy.mapmates.dto.application.ApplyTarget">
+        SELECT p.id AS post_id, p.member_id AS host_id, p.status AS post_status, p.deadline_at_utc,
+               pi.id AS plan_item_id, pi.is_open AS item_open, pi.start_at_utc
+        FROM mate_posts p
+        LEFT JOIN plan_items pi ON pi.plan_id = p.plan_id AND pi.is_public = 1
+        WHERE p.id = #{postId}
+    </select>
+
+    <select id="findMemberStatus" resultType="string">
+        SELECT account_status FROM members WHERE id = #{memberId}
+    </select>
+
+    <select id="existsBlockBetween" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM member_blocks
+            WHERE (blocker_id = #{a} AND blocked_id = #{b}) OR (blocker_id = #{b} AND blocked_id = #{a})
+        )
+    </select>
+
+    <select id="existsActive" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM mate_applications WHERE post_id = #{postId} AND member_id = #{memberId} AND is_active = 1)
+    </select>
+
+    <select id="isMyMatchResult" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM match_results r JOIN match_runs run ON run.id = r.run_id
+            WHERE r.id = #{resultId} AND r.post_id = #{postId} AND run.member_id = #{memberId}
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO mate_applications (post_id, member_id, match_result_id, message)
+        VALUES (#{postId}, #{memberId}, #{matchResultId}, #{message})
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO mate_application_items (application_id, plan_item_id) VALUES
+        <foreach collection="itemIds" item="itemId" separator=",">(#{applicationId}, #{itemId})</foreach>
+    </insert>
+
+    <update id="markApplied">
+        UPDATE match_results SET applied = 1 WHERE id = #{resultId}
+    </update>
+
+    <sql id="sentWhere">
+        WHERE a.member_id = #{memberId}
+        <if test="status != null">AND a.status = #{status}</if>
+    </sql>
+
+    <select id="findSent" resultType="com.ssafy.mapmates.dto.mate.ApplicationRow">
+        SELECT a.id AS application_id, a.post_id, p.title AS post_title, a.status, a.created_at_utc, pl.time_zone,
+               p.member_id AS host_id,
+               m.id AS counterpart_id, m.nickname AS counterpart_nickname, m.profile_image_key AS counterpart_profile_image_key,
+               m.grade AS counterpart_grade, m.account_status AS counterpart_status,
+               a.match_result_id, r.score_final
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN plans pl ON pl.id = p.plan_id
+        JOIN members m ON m.id = p.member_id
+        LEFT JOIN match_results r ON r.id = a.match_result_id
+        <include refid="sentWhere"/>
+        ORDER BY a.created_at_utc DESC, a.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countSent" resultType="long">
+        SELECT COUNT(*) FROM mate_applications a
+        <include refid="sentWhere"/>
+    </select>
+
+    <select id="findItems" resultType="com.ssafy.mapmates.dto.mate.ApplicationItemRow">
+        SELECT ai.application_id, ai.plan_item_id, a2.title AS place_name, pi.start_at_utc, pi.end_at_utc, pi.time_zone
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        JOIN attractions a2 ON a2.no = pi.attraction_no
+        WHERE ai.application_id IN
+        <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY ai.application_id, pi.start_at_utc
+    </select>
+
+    <select id="findApplicantId" resultType="java.lang.Integer">
+        SELECT member_id FROM mate_applications WHERE id = #{id}
+    </select>
+
+    <update id="cancelIfPending">
+        UPDATE mate_applications SET status = 'CANCELED', is_active = NULL, decided_at_utc = UTC_TIMESTAMP()
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+</mapper>
