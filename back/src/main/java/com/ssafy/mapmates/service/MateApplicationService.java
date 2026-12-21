@@ -149,4 +149,10 @@ public class MateApplicationService {
         return new MemberSummaryResponse(row.getCounterpartId(), row.getCounterpartNickname(),
                 MemberMapping.profileImageUrl(row.getCounterpartProfileImageKey()), row.getCounterpartGrade(), false);
     }
+
+    /** 대기 요청 만료 (D30). 고른 일정이 시작하면 PENDING → EXPIRED. 배치가 부른다. */
+    @Transactional
+    public int expireStartedPending() {
+        return applicationDao.expireStartedPending();
+    }
 }
