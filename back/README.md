@@ -21,6 +21,9 @@ AI 여행 동행 매칭 서비스의 REST API 서버. Java 21, Spring Boot 4, My
 
 배포 값과 개인 키는 `src/main/resources/application-private.properties` 에 둔다. 이 파일은 git 에 올리지 않는다. 항목은 같은 폴더의 `.example` 파일을 본다.
 
+소셜 로그인은 `mapmates.oauth.{google,kakao}.client-id` 가 비어 있으면 꺼진다. 켜려면 구글·카카오 콘솔에 콜백 주소 `{mapmates.oauth.redirect-base}/api/auth/oauth2/{google|kakao}/callback` 을 등록하고 키를 private 파일에 넣는다.
+프로필 사진은 `mapmates.upload-dir` 아래 `profile` 폴더에 저장한다. 배포 서버에서는 지워지지 않는 경로로 바꾼다.
+
 ## 테스트
 
 API 테스트는 로컬 MySQL 의 `mapmates3_test` 를 쓴다. 같은 마이그레이션을 이 DB 에도 실행해 둔다.
@@ -61,5 +64,10 @@ com.ssafy.mapmates
 | A6 | DELETE | /api/members/me | 탈퇴 |
 | A7 | PUT | /api/members/me/profile | 나의 여행 성향 저장 |
 | A8 | GET | /api/members/{memberId}/profile | 여행자 공개 프로필 |
+| A9 | GET | /api/auth/oauth2/{provider} | 구글·카카오 로그인 화면으로 보내기 (302) |
+| A9-1 | GET | /api/auth/oauth2/{provider}/callback | 로그인 처리 후 프론트 `/oauth/callback#token=...` 으로 보내기 (302) |
+| A10 | PUT | /api/members/me/profile-image | 프로필 사진 올리기 (multipart `image`, JPG·PNG, 5MB) |
+| A11 | DELETE | /api/members/me/profile-image | 프로필 사진 지우기 |
 | A12 | GET | /api/members/nickname/check | 닉네임 중복 확인 |
 | A16 | POST | /api/auth/email/check | 이메일 중복 확인 |
+| A17 | POST | /api/members/me/signup | 소셜 가입 마무리 (닉네임, 약관) |
