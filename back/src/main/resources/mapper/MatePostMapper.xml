@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MatePostDao">
+
+    <sql id="postColumns">
+        p.id, p.plan_id, p.member_id, p.title, p.content, p.category, p.purpose, p.capacity, p.deadline_at_utc,
+        p.preferred_gender, p.max_budget_krw, p.soft_preferences, p.open_chat_url, p.status, p.close_reason,
+        p.created_at_utc,
+        pl.time_zone, pl.currency, pl.start_date AS plan_start_date,
+        COALESCE(c.name_ko, s.sido_name) AS city_name,
+        m.nickname AS host_nickname, m.profile_image_key AS host_profile_image_key, m.grade AS host_grade,
+        m.account_status AS host_account_status,
+        (SELECT COUNT(*) FROM mate_post_comments mc WHERE mc.post_id = p.id AND mc.deleted_at_utc IS NULL) AS comment_count
+    </sql>
+
+    <sql id="postFrom">
+        FROM mate_posts p
+        JOIN plans pl ON pl.id = p.plan_id
+        JOIN members m ON m.id = p.member_id
+        LEFT JOIN cities c ON c.city_id = pl.city_id
+        LEFT JOIN sidos s ON s.sido_code = pl.area_code
+    </sql>
+
+    <!-- 일정 항목의 현지 날짜 = 여행 시작일 + (day_no - 1) -->
+    <sql id="searchWhere">
+        <where>
+            p.status = #{q.status}
+            <if test="q.status == 'OPEN'">
+                AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
+            </if>
+            <if test="q.countryCode != null">AND COALESCE(c.country_code, 'KR') = #{q.countryCode}</if>
+            <if test="q.cityId != null">AND pl.city_id = #{q.cityId}</if>
+            <if test="q.areaCode != null">AND pl.area_code = #{q.areaCode}</if>
+            <if test="q.siGunGuCode != null">AND pl.si_gun_gu_code = #{q.siGunGuCode}</if>
+            <if test="q.gender != null">AND p.preferred_gender = #{q.gender}</if>
+            <if test="q.purpose != null">AND p.purpose = #{q.purpose}</if>
+            <if test="q.category != null">AND p.category = #{q.category}</if>
+            <if test="q.excludeClosingSoon">
+                AND NOT (p.deadline_at_utc &gt; UTC_TIMESTAMP() AND p.deadline_at_utc &lt;= UTC_TIMESTAMP() + INTERVAL 24 HOUR)
+            </if>
+            AND EXISTS (
+                SELECT 1 FROM plan_items pi
+                <if test="q.swLat != null">JOIN attractions a ON a.no = pi.attraction_no</if>
+                WHERE pi.plan_id = pl.id AND pi.is_public = 1
+                <if test="q.status == 'OPEN'">AND pi.is_open = 1</if>
+                <if test="q.startDate != null">AND DATE_ADD(pl.start_date, INTERVAL pi.day_no - 1 DAY) &gt;= #{q.startDate}</if>
+                <if test="q.endDate != null">AND DATE_ADD(pl.start_date, INTERVAL pi.day_no - 1 DAY) &lt;= #{q.endDate}</if>
+                <if test="q.swLat != null">
+                    AND a.latitude BETWEEN #{q.swLat} AND #{q.neLat} AND a.longitude BETWEEN #{q.swLng} AND #{q.neLng}
+                </if>
+            )
+            <if test="q.partialAvailable">
+                AND (SELECT COUNT(*) FROM plan_items pi WHERE pi.plan_id = pl.id AND pi.is_public = 1 AND pi.is_open = 1) &gt;= 2
+            </if>
+            <if test="q.maxBudgetKrw != null">
+                AND pl.currency = 'KRW'
+                AND NOT EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id = pl.id AND pi.is_public = 1 AND pi.cost_known = 0)
+                AND (SELECT COALESCE(SUM(pi.cost), 0) FROM plan_items pi WHERE pi.plan_id = pl.id AND pi.is_public = 1) &lt;= #{q.maxBudgetKrw}
+            </if>
+            <if test="q.viewerId != null">
+                AND NOT EXISTS (
+                    SELECT 1 FROM member_blocks b
+                    WHERE (b.blocker_id = #{q.viewerId} AND b.blocked_id = p.member_id)
+                       OR (b.blocker_id = p.member_id AND b.blocked_id = #{q.viewerId})
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultType="com.ssafy.mapmates.dto.post.MatePost">
+        SELECT <include refid="postColumns"/>
+        <include refid="postFrom"/>
+        <include refid="searchWhere"/>
+        <choose>
+            <when test="q.sort == 'DEADLINE'">ORDER BY p.deadline_at_utc IS NULL, p.deadline_at_utc, p.id DESC</when>
+            <when test="q.sort == 'START_DATE'">ORDER BY pl.start_date IS NULL, pl.start_date, p.id DESC</when>
+            <otherwise>ORDER BY p.id DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        <include refid="postFrom"/>
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="findById" resultType="com.ssafy.mapmates.dto.post.MatePost">
+        SELECT <include refid="postColumns"/>
+        <include refid="postFrom"/>
+        WHERE p.id = #{id}
+    </select>
+
+    <select id="findIdByPlanId" resultType="java.lang.Integer">
+        SELECT id FROM mate_posts WHERE plan_id = #{planId}
+    </select>
+
+    <select id="findPublicItems" resultType="com.ssafy.mapmates.dto.post.PostItemRow">
+        SELECT p.id AS post_id, pi.id AS plan_item_id, pi.day_no, pi.seq, pi.start_at_utc, pi.end_at_utc, pi.cost,
+               pi.cost_known, pi.is_open AS open,
+               a.title AS place_name, a.first_image1 AS image_url, a.latitude, a.longitude
+        FROM mate_posts p
+        JOIN plan_items pi ON pi.plan_id = p.plan_id AND pi.is_public = 1
+        JOIN attractions a ON a.no = pi.attraction_no
+        WHERE p.id IN
+        <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY p.id, pi.start_at_utc, pi.seq, pi.id
+    </select>
+
+    <select id="findMyLatestApplication" resultType="com.ssafy.mapmates.dto.post.MyApplicationRow">
+        SELECT a.id AS application_id, a.status, ai.plan_item_id
+        FROM mate_applications a
+        LEFT JOIN mate_application_items ai ON ai.application_id = a.id
+        WHERE a.id = (SELECT MAX(id) FROM mate_applications WHERE post_id = #{postId} AND member_id = #{memberId})
+        ORDER BY ai.plan_item_id
+    </select>
+
+    <!-- 잠금 순서: 회원 줄 → 일정 줄 (D4 수락이 회원 줄을 먼저 잡는 것과 같은 순서) -->
+    <select id="lockMember" resultType="int">
+        SELECT id FROM members WHERE id = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="lockPlanOfPost" resultType="int">
+        SELECT pl.id FROM plans pl
+        JOIN mate_posts p ON p.plan_id = pl.id
+        WHERE p.id = #{postId}
+        FOR UPDATE
+    </select>
+
+    <select id="findItemIdsInActiveApplications" resultType="int">
+        SELECT DISTINCT ai.plan_item_id
+        FROM mate_applications a
+        JOIN mate_application_items ai ON ai.application_id = a.id
+        WHERE a.post_id = #{postId} AND a.status IN ('PENDING', 'ACCEPTED')
+    </select>
+
+    <select id="findItemIdsInAcceptedApplications" resultType="int">
+        SELECT DISTINCT ai.plan_item_id
+        FROM mate_applications a
+        JOIN mate_application_items ai ON ai.application_id = a.id
+        WHERE a.post_id = #{postId} AND a.status = 'ACCEPTED'
+    </select>
+
+    <select id="existsBlockBetween" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM member_blocks
+            WHERE (blocker_id = #{a} AND blocked_id = #{b}) OR (blocker_id = #{b} AND blocked_id = #{a})
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO mate_posts (plan_id, member_id, title, content, category, purpose, capacity, deadline_at_utc,
+                                preferred_gender, max_budget_krw, soft_preferences, open_chat_url)
+        VALUES (#{planId}, #{memberId}, #{title}, #{content}, #{category}, #{purpose}, 1, #{deadlineAtUtc},
+                #{preferredGender}, #{maxBudgetKrw}, #{softPreferences}, #{openChatUrl})
+    </insert>
+
+    <update id="update">
+        UPDATE mate_posts
+        SET title = #{title}, content = #{content}, category = #{category}, purpose = #{purpose},
+            deadline_at_utc = #{deadlineAtUtc}, preferred_gender = #{preferredGender}, max_budget_krw = #{maxBudgetKrw},
+            soft_preferences = #{softPreferences}, open_chat_url = #{openChatUrl}
+        WHERE id = #{id} AND status &lt;&gt; 'ENDED'
+    </update>
+
+    <update id="updateItemVisibility">
+        UPDATE plan_items
+        SET is_public = CASE WHEN id IN
+                <foreach collection="publicIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                THEN 1 ELSE 0 END,
+            is_open = CASE
+                <if test="!keepClosedIds.isEmpty()">
+                    WHEN id IN <foreach collection="keepClosedIds" item="id" open="(" separator="," close=")">#{id}</foreach> THEN 0
+                </if>
+                WHEN id IN <foreach collection="openIds" item="id" open="(" separator="," close=")">#{id}</foreach> THEN 1
+                ELSE 0 END
+        WHERE plan_id = #{planId}
+    </update>
+
+    <update id="clearItemVisibility">
+        UPDATE plan_items SET is_public = 0, is_open = 0 WHERE plan_id = #{planId}
+    </update>
+
+    <update id="syncStatusWithOpenItems">
+        UPDATE mate_posts p
+        SET p.status = CASE
+                WHEN p.status = 'OPEN' AND NOT EXISTS (
+                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
+                THEN 'CLOSED'
+                WHEN p.status = 'CLOSED' AND p.close_reason = 'FULL' AND EXISTS (
+                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
+                    AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
+                THEN 'OPEN'
+                ELSE p.status END,
+            p.close_reason = CASE
+                WHEN p.status = 'OPEN' AND NOT EXISTS (
+                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
+                THEN 'FULL'
+                WHEN p.status = 'CLOSED' AND p.close_reason = 'FULL' AND EXISTS (
+                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
+                    AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
+                THEN NULL
+                ELSE p.close_reason END
+        WHERE p.id = #{id}
+    </update>
+
+    <update id="closeIfOpen">
+        UPDATE mate_posts SET status = 'CLOSED', close_reason = NULL
+        WHERE id = #{id} AND (status = 'OPEN' OR (status = 'CLOSED' AND close_reason = 'FULL'))
+    </update>
+
+    <update id="expirePendingApplications">
+        UPDATE mate_applications SET status = 'EXPIRED', is_active = NULL, decided_at_utc = UTC_TIMESTAMP()
+        WHERE post_id = #{postId} AND status = 'PENDING'
+    </update>
+
+    <select id="countApplications" resultType="int">
+        SELECT COUNT(*) FROM mate_applications WHERE post_id = #{postId}
+    </select>
+
+    <!-- 답글이 댓글을 가리키므로 답글부터 지운다. -->
+    <delete id="deleteReplies">
+        DELETE FROM mate_post_comments WHERE post_id = #{postId} AND parent_id IS NOT NULL
+    </delete>
+
+    <delete id="deleteComments">
+        DELETE FROM mate_post_comments WHERE post_id = #{postId}
+    </delete>
+
+    <delete id="deleteMatchResults">
+        DELETE FROM match_results WHERE post_id = #{postId}
+    </delete>
+
+    <delete id="delete">
+        DELETE FROM mate_posts WHERE id = #{id}
+    </delete>
+</mapper>

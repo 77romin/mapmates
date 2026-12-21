@@ -1,0 +1,342 @@
+package com.ssafy.mapmates.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.RestClient;
+
+/** 실제 서버와 MySQL(mapmates3_test) 로 동행 모집글 C1~C6 을 확인한다. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class MatePostApiTest {
+    private static final String PASSWORD = "Trip2026!";
+    // 항상 앞으로의 날짜를 쓴다
+    private static final LocalDate DAY = LocalDate.now().plusDays(30);
+
+    @Value("${local.server.port}")
+    int port;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    RestClient client;
+    int museum;
+    int market;
+    int areaCode;
+
+    record Res(int status, Map<String, Object> body) {
+        String code() {
+            return (String) body.get("code");
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> list(String key) {
+            return (List<Map<String, Object>>) body.get(key);
+        }
+    }
+
+    record User(int id, String token) {
+    }
+
+    record PlanIds(int planId, int item1, int item2) {
+    }
+
+    @BeforeEach
+    void setUp() {
+        client = RestClient.create("http://localhost:" + port);
+        // 다른 테스트와 섞이지 않게 이 테스트만 쓰는 지역 코드
+        areaCode = 900 + (int) (Math.random() * 90);
+        jdbc.update("INSERT IGNORE INTO sidos (sido_code, sido_name) VALUES (?, '테스트도')", areaCode);
+        museum = insert("INSERT INTO attractions (title, area_code, first_image1, latitude, longitude) "
+                + "VALUES ('박물관', ?, 'https://example.com/m.jpg', 37.52, 126.98)", areaCode);
+        market = insert("INSERT INTO attractions (title, area_code, latitude, longitude) VALUES ('시장', ?, 37.57, 126.99)", areaCode);
+        jdbc.update("UPDATE mate_posts p JOIN plans pl ON pl.id = p.plan_id SET p.status = 'ENDED' WHERE pl.area_code = ?", areaCode);
+    }
+
+    // ---- 도우미 ----
+
+    @SuppressWarnings("unchecked")
+    Res call(HttpMethod method, String path, User user, Object body) {
+        RestClient.RequestBodySpec spec = client.method(method).uri(path);
+        if (user != null) spec.header("Authorization", "Bearer " + user.token());
+        if (body != null) spec.contentType(MediaType.APPLICATION_JSON).body(body);
+        return spec.exchange((req, res) -> new Res(res.getStatusCode().value(), res.bodyTo(Map.class)));
+    }
+
+    int insert(String sql, Object... args) {
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+            return ps;
+        }, keys);
+        return keys.getKey().intValue();
+    }
+
+    User join(boolean withProfile) {
+        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String email = id + "@example.com";
+        List<Map<String, Object>> agreements = List.of(Map.of("code", "TERMS", "agreed", true),
+                Map.of("code", "PRIVACY", "agreed", true), Map.of("code", "AGE14", "agreed", true));
+        Map<?, ?> joined = client.post().uri("/api/auth/join").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", email, "password", PASSWORD, "nickname", "m" + id, "agreements", agreements))
+                .retrieve().body(Map.class);
+        Map<?, ?> login = client.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", email, "password", PASSWORD)).retrieve().body(Map.class);
+        User user = new User((Integer) joined.get("memberId"), (String) login.get("token"));
+        if (withProfile) {
+            call(HttpMethod.PUT, "/api/members/me/profile", user,
+                    Map.of("gender", "FEMALE", "pace", 3, "interests", List.of("CULTURE")));
+        }
+        return user;
+    }
+
+    /** DAY 하루, 10~12시 박물관(1만 원)과 14~16시 시장(2만 원)이 있는 일정. */
+    @SuppressWarnings("unchecked")
+    PlanIds plan(User user) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", "하루 여행");
+        body.put("areaCode", areaCode);
+        body.put("startDate", DAY.toString());
+        body.put("endDate", DAY.toString());
+        body.put("items", List.of(
+                Map.of("seq", 0, "attractionNo", museum, "startAt", DAY + "T10:00:00", "endAt", DAY + "T12:00:00",
+                        "cost", 10000, "costKnown", true),
+                Map.of("seq", 1, "attractionNo", market, "startAt", DAY + "T14:00:00", "endAt", DAY + "T16:00:00",
+                        "cost", 20000, "costKnown", true)));
+        Res res = call(HttpMethod.POST, "/api/plans", user, body);
+        List<Map<String, Object>> items = (List<Map<String, Object>>) res.body().get("items");
+        return new PlanIds((Integer) res.body().get("planId"), (Integer) items.get(0).get("planItemId"),
+                (Integer) items.get(1).get("planItemId"));
+    }
+
+    Map<String, Object> post(PlanIds plan, List<Integer> publicIds, List<Integer> openIds) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("planId", plan.planId());
+        body.put("title", "박물관 같이 가요");
+        body.put("content", "천천히 봐요");
+        body.put("category", "HISTORY");
+        body.put("purpose", "SIGHTSEEING");
+        body.put("deadlineAt", DAY.minusDays(1) + "T23:59:00");
+        body.put("softPreferences", Map.of("preferredPace", 3));
+        body.put("openChatUrl", "https://open.kakao.com/o/abc");
+        body.put("publicPlanItemIds", publicIds);
+        body.put("openPlanItemIds", openIds);
+        return body;
+    }
+
+    int createPost(User host, PlanIds plan) {
+        Res res = call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item1(), plan.item2()),
+                List.of(plan.item1(), plan.item2())));
+        assertThat(res.status()).isEqualTo(200);
+        return (Integer) res.body().get("postId");
+    }
+
+    // ---- C3 올리기 ----
+
+    @Test
+    void 모집글을_올리면_고른_일정이_공개되고_열린다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+
+        Res res = call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item2())));
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body()).containsEntry("status", "OPEN");
+        Map<String, Object> item1 = jdbc.queryForMap("SELECT is_public, is_open FROM plan_items WHERE id = ?", plan.item1());
+        Map<String, Object> item2 = jdbc.queryForMap("SELECT is_public, is_open FROM plan_items WHERE id = ?", plan.item2());
+        assertThat(item1).containsEntry("is_public", true).containsEntry("is_open", false);
+        assertThat(item2).containsEntry("is_public", true).containsEntry("is_open", true);
+
+        // 같은 일정에 두 번은 안 된다
+        Res again = call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item1()), List.of(plan.item1())));
+        assertThat(again.code()).isEqualTo("POST_ALREADY_EXISTS");
+    }
+
+    @Test
+    void 모집글_올리기_규칙() {
+        User noProfile = join(false);
+        PlanIds plan0 = plan(noProfile);
+        assertThat(call(HttpMethod.POST, "/api/mates", noProfile, post(plan0, List.of(plan0.item1()), List.of(plan0.item1())))
+                .code()).isEqualTo("TRAVEL_PROFILE_REQUIRED");
+
+        User host = join(true);
+        PlanIds plan = plan(host);
+        assertThat(call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item1()), List.of(plan.item2())))
+                .code()).isEqualTo("POST_ITEM_INVALID");
+        assertThat(call(HttpMethod.POST, "/api/mates", join(true), post(plan, List.of(plan.item1()), List.of(plan.item1())))
+                .status()).isEqualTo(403);
+        Map<String, Object> noCategory = post(plan, List.of(plan.item1()), List.of(plan.item1()));
+        noCategory.remove("category");
+        assertThat(call(HttpMethod.POST, "/api/mates", host, noCategory).code()).isEqualTo("INVALID_REQUEST");
+        Map<String, Object> pastDeadline = post(plan, List.of(plan.item1()), List.of(plan.item1()));
+        pastDeadline.put("deadlineAt", "2020-01-01T00:00:00");
+        assertThat(call(HttpMethod.POST, "/api/mates", host, pastDeadline).code()).isEqualTo("POST_DEADLINE_INVALID");
+    }
+
+    // ---- C1 목록 · C2 상세 ----
+
+    @Test
+    void 목록은_조건에_맞는_모집중_글만_카드로_준다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+
+        Res list = call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + "&date=" + DAY, null, null);
+
+        assertThat(list.status()).isEqualTo(200);
+        assertThat(list.body()).containsEntry("total", 1);
+        Map<String, Object> card = list.list("items").get(0);
+        assertThat(card).containsEntry("postId", postId).containsEntry("cityName", "테스트도")
+                .containsEntry("estimatedCostKrw", 30000).containsEntry("openItemCount", 2)
+                .containsEntry("partialAvailable", true).containsEntry("coverImageUrl", "https://example.com/m.jpg");
+        assertThat(card.get("dates")).isEqualTo(List.of(DAY.toString()));
+        assertThat((String) card.get("deadlineAt")).endsWith("Z");
+
+        assertThat(call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + "&date=" + DAY.plusDays(1), null, null)
+                .body()).containsEntry("total", 0);
+        assertThat(call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + "&maxBudgetKrw=20000", null, null)
+                .body()).containsEntry("total", 0);
+        assertThat(call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + "&category=FOOD", null, null)
+                .body()).containsEntry("total", 0);
+    }
+
+    @Test
+    void 차단한_상대의_글은_목록에서_빠지고_상세는_403() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User viewer = join(true);
+        jdbc.update("INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (?, ?)", viewer.id(), host.id());
+
+        assertThat(call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode, viewer, null).body()).containsEntry("total", 0);
+        assertThat(call(HttpMethod.GET, "/api/mates/" + postId, viewer, null).code()).isEqualTo("BLOCKED_RELATION");
+    }
+
+    @Test
+    void 상세는_공개_일정과_내_요청을_주고_수정용_값은_작성자에게만_준다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        Res created = call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item2()), List.of(plan.item2())));
+        int postId = (Integer) created.body().get("postId");
+        User mate = join(true);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, mate.id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, plan.item2());
+
+        Res asMate = call(HttpMethod.GET, "/api/mates/" + postId, mate, null);
+        assertThat(asMate.status()).isEqualTo(200);
+        assertThat(asMate.list("route")).singleElement()
+                .satisfies(r -> assertThat(r).containsEntry("name", "시장").containsEntry("isOpen", true)
+                        .containsEntry("startAt", DAY + "T14:00:00"));
+        assertThat(asMate.body().get("hostView")).isNull();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> my = (Map<String, Object>) asMate.body().get("myApplication");
+        assertThat(my).containsEntry("applicationId", appId).containsEntry("status", "PENDING");
+
+        Res asHost = call(HttpMethod.GET, "/api/mates/" + postId, host, null);
+        assertThat(asHost.body()).containsEntry("mine", true);
+        assertThat(asHost.body().get("hostView")).isNotNull();
+        assertThat(call(HttpMethod.GET, "/api/mates/999999999", null, null).code()).isEqualTo("POST_NOT_FOUND");
+    }
+
+    // ---- C4 수정 ----
+
+    @Test
+    void 요청이_걸린_일정은_공개를_끌_수_없다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, plan.item1());
+
+        Res res = call(HttpMethod.PUT, "/api/mates/" + postId, host, post(plan, List.of(plan.item2()), List.of(plan.item2())));
+        assertThat(res.code()).isEqualTo("POST_ITEM_IN_USE");
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1()));
+        body.put("title", "고친 제목");
+        Res ok = call(HttpMethod.PUT, "/api/mates/" + postId, host, body);
+        assertThat(ok.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT title FROM mate_posts WHERE id = ?", String.class, postId)).isEqualTo("고친 제목");
+        assertThat(jdbc.queryForObject("SELECT is_open FROM plan_items WHERE id = ?", Boolean.class, plan.item2())).isFalse();
+    }
+
+    @Test
+    void 동행이_다_찬_글도_제목을_고칠_수_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')",
+                postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?), (?, ?)",
+                appId, plan.item1(), appId, plan.item2());
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id IN (?, ?)", plan.item1(), plan.item2());
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("title", "다 찼어요");
+        Res res = call(HttpMethod.PUT, "/api/mates/" + postId, host, body);
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT title FROM mate_posts WHERE id = ?", String.class, postId)).isEqualTo("다 찼어요");
+    }
+
+    @Test
+    void 대기_요청이_걸린_지난_일정은_그대로_두고_고칠_수_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, plan.item1());
+        // 박물관 일정이 이미 시작했다고 친다
+        jdbc.update("UPDATE plan_items SET start_at_utc = UTC_TIMESTAMP() - INTERVAL 1 HOUR WHERE id = ?", plan.item1());
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("title", "제목만 바꿔요");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
+    }
+
+    // ---- C5 종료 · C6 삭제 ----
+
+    @Test
+    void 모집을_종료하면_대기_요청은_만료된다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/close", join(true), null).status()).isEqualTo(403);
+        Res res = call(HttpMethod.POST, "/api/mates/" + postId + "/close", host, null);
+
+        assertThat(res.body()).containsEntry("status", "CLOSED");
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, appId)).isEqualTo("EXPIRED");
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/close", host, null).code()).isEqualTo("POST_CLOSED");
+    }
+
+    @Test
+    void 요청이_없는_글만_지울_수_있고_지우면_일정_공개가_꺼진다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+
+        assertThat(call(HttpMethod.DELETE, "/api/mates/" + postId, host, null).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_posts WHERE id = ?", Integer.class, postId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT is_public FROM plan_items WHERE id = ?", Boolean.class, plan.item1())).isFalse();
+
+        PlanIds plan2 = plan(host);
+        int postId2 = createPost(host, plan2);
+        insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId2, join(true).id());
+        assertThat(call(HttpMethod.DELETE, "/api/mates/" + postId2, host, null).code()).isEqualTo("POST_HAS_APPLICATIONS");
+    }
+}
