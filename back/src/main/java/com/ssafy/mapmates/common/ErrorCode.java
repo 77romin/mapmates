@@ -37,6 +37,20 @@ public enum ErrorCode {
     OAUTH_STATE_INVALID(HttpStatus.BAD_REQUEST, "로그인 요청이 만료됐어요. 다시 시도해 주세요"),
     OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요"),
 
+    // 여행 일정
+    PLAN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 일정이에요"),
+    PLAN_REGION_INVALID(HttpStatus.BAD_REQUEST, "여행지는 해외 도시나 국내 지역 하나만 골라 주세요"),
+    PLAN_PERIOD_INVALID(HttpStatus.BAD_REQUEST, "여행 종료일은 시작일과 같거나 뒤여야 해요"),
+    PLAN_TIME_ZONE_INVALID(HttpStatus.BAD_REQUEST, "시간대 값이 올바르지 않아요"),
+    PLACE_NOT_FOUND(HttpStatus.BAD_REQUEST, "없는 장소나 도시가 들어 있어요"),
+    PLAN_ITEM_TIME_INVALID(HttpStatus.BAD_REQUEST, "방문 종료 시각은 시작 시각보다 뒤여야 해요"),
+    PLAN_ITEM_OUT_OF_PERIOD(HttpStatus.BAD_REQUEST, "방문 시각은 여행 기간 안이어야 해요"),
+    PLAN_ITEM_TIME_OVERLAP(HttpStatus.BAD_REQUEST, "방문 시간이 겹치는 일정이 있어요"),
+    PLAN_ITEM_NOT_FOUND(HttpStatus.BAD_REQUEST, "이 일정에 없는 항목이에요"),
+    PLAN_VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 고쳤어요. 새로고침한 뒤 다시 고쳐 주세요"),
+    PLAN_ITEM_LOCKED(HttpStatus.CONFLICT, "동행 요청에 들어간 일정은 메모 말고는 바꾸거나 뺄 수 없어요"),
+    PLAN_HAS_POST(HttpStatus.CONFLICT, "모집글이 있는 일정은 지울 수 없어요. 모집글을 먼저 지워 주세요"),
+
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),
     BLOCKED_RELATION(HttpStatus.FORBIDDEN, "함께할 수 없는 상대예요"),
