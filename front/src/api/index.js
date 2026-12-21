@@ -1,0 +1,37 @@
+import http from './http'
+
+/** 화면이 쓰는 API 를 한 곳에 모은다. 이름 옆 주석은 API 명세서의 ID 다. */
+
+export const authApi = {
+  join: (body) => http.post('/auth/join', body), // A1
+  login: (email, password) => http.post('/auth/login', { email, password }), // A2
+  logout: () => http.post('/auth/logout'), // A3
+  checkEmail: (email) => http.post('/auth/email/check', { email }), // A16
+}
+
+export const memberApi = {
+  me: () => http.get('/members/me'), // A4
+  updateMe: (body) => http.put('/members/me', body), // A5
+  withdraw: (confirmText) => http.delete('/members/me', { data: { confirmText } }), // A6
+  saveTravelProfile: (body) => http.put('/members/me/profile', body), // A7
+  checkNickname: (nickname) => http.get('/members/nickname/check', { params: { nickname } }), // A12
+  block: (memberId) => http.post(`/members/${memberId}/block`), // G2
+}
+
+export const companionApi = {
+  received: (params) => http.get('/mates/applications/received', { params }), // D4
+  accept: (applicationId) => http.post(`/mates/applications/${applicationId}/accept`), // D5
+  reject: (applicationId) => http.post(`/mates/applications/${applicationId}/reject`), // D5
+  list: (params) => http.get('/mates/companions', { params }), // D6
+  cancel: (applicationId) => http.post(`/mates/companions/${applicationId}/cancel`), // D7
+  complete: (applicationId) => http.post(`/mates/companions/${applicationId}/complete`), // D8
+}
+
+export const reportApi = {
+  create: (body) => http.post('/reports', body), // G1
+}
+
+export const adminApi = {
+  reports: (params) => http.get('/admin/reports', { params }), // H1
+  handleReport: (reportId, body) => http.patch(`/admin/reports/${reportId}`, body), // H2
+}
