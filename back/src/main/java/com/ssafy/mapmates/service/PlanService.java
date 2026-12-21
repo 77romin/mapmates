@@ -1,6 +1,5 @@
 package com.ssafy.mapmates.service;
 
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -23,6 +22,7 @@ import com.ssafy.mapmates.common.ErrorCode;
 import com.ssafy.mapmates.common.PageResponse;
 import com.ssafy.mapmates.common.PageResponse.Paging;
 import com.ssafy.mapmates.dao.PlanDao;
+import com.ssafy.mapmates.dto.plan.CityRow;
 import com.ssafy.mapmates.dto.plan.Plan;
 import com.ssafy.mapmates.dto.plan.PlanItem;
 import com.ssafy.mapmates.dto.plan.PlanItemRequest;
@@ -41,7 +41,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class PlanService {
-    static final String DEFAULT_TIME_ZONE = "Asia/Seoul";
+    static final String DOMESTIC_TIME_ZONE = "Asia/Seoul";
+    static final String DOMESTIC_COUNTRY = "KR";
     static final String DEFAULT_CURRENCY = "KRW";
 
     private final PlanDao planDao;
@@ -67,8 +68,9 @@ public class PlanService {
     public PlanResponse create(int memberId, PlanRequest req) {
         Plan plan = toPlan(req);
         plan.setMemberId(memberId);
+        String country = applyRegion(plan);
         List<PlanItem> items = toItems(req.items(), plan);
-        checkPlaces(plan, items);
+        checkPlaces(items, country);
 
         planDao.insert(plan);
         items.forEach(it -> it.setPlanId(plan.getId()));
@@ -79,7 +81,7 @@ public class PlanService {
     /** B4 일정 수정 */
     @Transactional
     public PlanResponse update(int memberId, int planId, PlanRequest req) {
-        findOwned(memberId, planId);
+        Plan saved = findOwned(memberId, planId);
         if (req.version() == null) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "수정할 때는 version 을 함께 보내 주세요");
         }
@@ -87,8 +89,17 @@ public class PlanService {
         plan.setId(planId);
         plan.setMemberId(memberId);
         plan.setVersion(req.version());
+        String country = applyRegion(plan);
+        if (saved.getPostId() != null && regionOrCurrencyChanged(saved, plan)) {
+            throw new ApiException(ErrorCode.PLAN_POST_FIXED);
+        }
         List<PlanItem> items = toItems(req.items(), plan);
-        checkPlaces(plan, items);
+        checkPlaces(items, country);
+
+        // version 이 맞을 때만 고친다. 먼저 고친 사람이 있으면 0 줄이 바뀐다.
+        // 이 UPDATE 가 일정 줄을 잠가서, 끝날 때까지 같은 일정에 동행 요청(D1)이 끼어들지 못한다.
+        // 그래서 잠금 목록은 UPDATE 다음에 읽는다. 아래에서 막히면 트랜잭션째 되돌린다.
+        if (planDao.updateIfVersion(plan) == 0) throw new ApiException(ErrorCode.PLAN_VERSION_CONFLICT);
 
         // 지금 저장된 항목과 비교해 고칠 것, 넣을 것, 지울 것을 나눈다.
         Map<Integer, PlanItem> before = new HashMap<>();
@@ -111,11 +122,14 @@ public class PlanService {
         }
         Set<Integer> toDelete = new HashSet<>(before.keySet());
         toDelete.removeAll(kept);
-        if (toDelete.stream().anyMatch(locked::contains)) throw new ApiException(ErrorCode.PLAN_ITEM_LOCKED);
-
-        // version 이 맞을 때만 고친다. 먼저 고친 사람이 있으면 0 줄이 바뀐다.
-        if (planDao.updateIfVersion(plan) == 0) throw new ApiException(ErrorCode.PLAN_VERSION_CONFLICT);
-        if (!toDelete.isEmpty()) planDao.deleteItems(planId, toDelete);
+        if (!toDelete.isEmpty()) {
+            if (toDelete.stream().anyMatch(locked::contains)) throw new ApiException(ErrorCode.PLAN_ITEM_LOCKED);
+            // 거절·취소·만료된 요청이라도 기록(FK)이 남아 있으면 지울 수 없다.
+            if (planDao.findReferencedItemIds(planId).stream().anyMatch(toDelete::contains)) {
+                throw new ApiException(ErrorCode.PLAN_ITEM_REFERENCED);
+            }
+            planDao.deleteItems(planId, toDelete);
+        }
         if (!toUpdate.isEmpty()) planDao.updateItems(toUpdate);
         if (!toInsert.isEmpty()) planDao.insertItems(toInsert);
         return toResponse(planDao.findById(planId));
@@ -150,13 +164,6 @@ public class PlanService {
         }
         if (req.endDate().isBefore(req.startDate())) throw new ApiException(ErrorCode.PLAN_PERIOD_INVALID);
 
-        String timeZone = blankToNull(req.timeZone()) == null ? DEFAULT_TIME_ZONE : req.timeZone().trim();
-        try {
-            ZoneId.of(timeZone);
-        } catch (DateTimeException e) {
-            throw new ApiException(ErrorCode.PLAN_TIME_ZONE_INVALID);
-        }
-
         Plan plan = new Plan();
         plan.setTitle(req.title().trim());
         plan.setCityId(req.cityId());
@@ -164,7 +171,6 @@ public class PlanService {
         plan.setSiGunGuCode(req.siGunGuCode());
         plan.setStartDate(req.startDate());
         plan.setEndDate(req.endDate());
-        plan.setTimeZone(timeZone);
         plan.setCurrency(req.currency() == null ? DEFAULT_CURRENCY : req.currency());
         plan.setMemo(blankToNull(req.description()));
         return plan;
@@ -212,16 +218,40 @@ public class PlanService {
         return items;
     }
 
-    /** 도시와 장소가 실제로 있는지 본다. */
-    private void checkPlaces(Plan plan, List<PlanItem> items) {
-        if (plan.getCityId() != null && !planDao.existsCity(plan.getCityId())) {
-            throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
+    /**
+     * 여행지로 시간대를 정하고 나라 코드를 돌려준다.
+     * 해외는 도시의 time_zone, 국내는 Asia/Seoul. 요청이 보낸 시간대는 믿지 않는다.
+     */
+    private String applyRegion(Plan plan) {
+        if (plan.getCityId() == null) {
+            plan.setTimeZone(DOMESTIC_TIME_ZONE);
+            return DOMESTIC_COUNTRY;
         }
+        CityRow city = planDao.findCity(plan.getCityId());
+        if (city == null) throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
+        plan.setTimeZone(city.getTimeZone());
+        return city.getCountryCode();
+    }
+
+    /** 장소가 실제로 있고, 일정과 같은 나라인지 본다. */
+    private void checkPlaces(List<PlanItem> items, String countryCode) {
         Set<Integer> nos = new HashSet<>();
         items.forEach(it -> nos.add(it.getAttractionNo()));
-        if (!nos.isEmpty() && planDao.findExistingAttractionNos(nos).size() != nos.size()) {
+        if (nos.isEmpty()) return;
+        if (planDao.findExistingAttractionNos(nos).size() != nos.size()) {
             throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
         }
+        if (planDao.countAttractionsOutside(nos, countryCode) > 0) {
+            throw new ApiException(ErrorCode.PLAN_PLACE_REGION_MISMATCH);
+        }
+    }
+
+    /** 모집글이 붙은 일정은 여행지와 통화를 바꾸면 매칭·비용 뜻이 달라져서 막는다. */
+    static boolean regionOrCurrencyChanged(Plan saved, Plan now) {
+        return !Objects.equals(saved.getCityId(), now.getCityId())
+                || !Objects.equals(saved.getAreaCode(), now.getAreaCode())
+                || !Objects.equals(saved.getSiGunGuCode(), now.getSiGunGuCode())
+                || !Objects.equals(saved.getCurrency(), now.getCurrency());
     }
 
     /** 동행 요청에 들어간 항목은 메모와 순서 말고는 바꿀 수 없다. */

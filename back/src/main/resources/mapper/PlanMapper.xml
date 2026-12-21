@@ -50,7 +50,10 @@
                pi.start_at_utc, pi.end_at_utc, pi.time_zone, pi.activity_type,
                pi.is_public AS public_item, pi.is_open AS open,
                a.title AS place_name, a.first_image1 AS image_url, a.latitude, a.longitude,
-               EXISTS (SELECT 1 FROM mate_application_items ai WHERE ai.plan_item_id = pi.id) AS locked
+               EXISTS (SELECT 1 FROM mate_application_items ai
+                       JOIN mate_applications ma ON ma.id = ai.application_id
+                       WHERE ai.plan_item_id = pi.id
+                         AND ma.status IN ('PENDING', 'ACCEPTED', 'COMPLETED', 'NOT_COMPLETED')) AS locked
         FROM plan_items pi
         JOIN attractions a ON a.no = pi.attraction_no
         WHERE pi.plan_id = #{planId}
@@ -91,10 +94,22 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </delete>
 
+    <!-- 진행 중이거나 끝난 동행 요청(대기·수락·완료)에 들어간 항목. 시각·장소·비용을 못 바꾼다.
+         거절·취소·만료된 요청은 잠그지 않는다. -->
     <select id="findLockedItemIds" resultType="int">
-        SELECT DISTINCT pi.id
-        FROM plan_items pi
-        JOIN mate_application_items ai ON ai.plan_item_id = pi.id
+        SELECT DISTINCT ai.plan_item_id
+        FROM mate_application_items ai
+        JOIN mate_applications ma ON ma.id = ai.application_id
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE pi.plan_id = #{planId}
+          AND ma.status IN ('PENDING', 'ACCEPTED', 'COMPLETED', 'NOT_COMPLETED')
+    </select>
+
+    <!-- 상태와 상관없이 동행 요청 기록이 남은 항목. 기록(FK)이 있어 지울 수 없다. -->
+    <select id="findReferencedItemIds" resultType="int">
+        SELECT DISTINCT ai.plan_item_id
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
         WHERE pi.plan_id = #{planId}
     </select>
 
@@ -104,7 +119,14 @@
         <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
     </select>
 
-    <select id="existsCity" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM cities WHERE city_id = #{cityId})
+    <select id="findCity" resultType="com.ssafy.mapmates.dto.plan.CityRow">
+        SELECT city_id, country_code, time_zone FROM cities WHERE city_id = #{cityId}
+    </select>
+
+    <!-- 일정 나라와 다른 나라의 장소 수 -->
+    <select id="countAttractionsOutside" resultType="int">
+        SELECT COUNT(*) FROM attractions
+        WHERE country_code &lt;&gt; #{countryCode} AND no IN
+        <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
     </select>
 </mapper>

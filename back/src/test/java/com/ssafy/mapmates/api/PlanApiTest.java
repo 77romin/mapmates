@@ -159,7 +159,33 @@ class PlanApiTest {
     }
 
     @Test
-    void 해외_도시를_고르면_그_도시_시간대로_저장한다() {
+    void 해외_도시를_고르면_요청과_상관없이_그_도시_시간대로_저장한다() {
+        User me = join();
+        jdbc.update("INSERT IGNORE INTO countries (country_code, name_ko, name_en) VALUES ('JP', '일본', 'Japan')");
+        jdbc.update("INSERT IGNORE INTO cities (country_code, name_ko, name_en, latitude, longitude, time_zone) "
+                + "VALUES ('JP', '도쿄', 'Tokyo', 35.68, 139.69, 'Asia/Tokyo')");
+        int tokyo = jdbc.queryForObject("SELECT city_id FROM cities WHERE name_en = 'Tokyo'", Integer.class);
+        int shrine = insert("INSERT INTO attractions (title, country_code, city_id, latitude, longitude) "
+                + "VALUES ('메이지 신궁', 'JP', ?, 35.6764, 139.6993)", tokyo);
+        Map<String, Object> body = plan(List.of(item(null, 0, shrine, "2026-12-28T10:00:00", "2026-12-28T11:00:00")));
+        body.remove("areaCode");
+        body.put("cityId", tokyo);
+        body.put("timeZone", "Europe/Paris"); // 보내도 무시하고 도시 시간대를 쓴다
+        body.put("currency", "JPY");
+
+        Res res = call(HttpMethod.POST, "/api/plans", me, body);
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body()).containsEntry("cityId", tokyo).containsEntry("currency", "JPY")
+                .containsEntry("timeZone", "Asia/Tokyo");
+        assertThat(res.items().get(0)).containsEntry("startAt", "2026-12-28T10:00:00");
+        // 도쿄 10시 = UTC 01시
+        assertThat(jdbc.queryForObject("SELECT DATE_FORMAT(start_at_utc, '%H:%i') FROM plan_items WHERE plan_id = ?",
+                String.class, res.planId())).isEqualTo("01:00");
+    }
+
+    @Test
+    void 일정과_다른_나라의_장소는_넣을_수_없다() {
         User me = join();
         jdbc.update("INSERT IGNORE INTO countries (country_code, name_ko, name_en) VALUES ('JP', '일본', 'Japan')");
         jdbc.update("INSERT IGNORE INTO cities (country_code, name_ko, name_en, latitude, longitude, time_zone) "
@@ -168,13 +194,8 @@ class PlanApiTest {
         Map<String, Object> body = plan(List.of(item(null, 0, museum, "2026-12-28T10:00:00", "2026-12-28T11:00:00")));
         body.remove("areaCode");
         body.put("cityId", tokyo);
-        body.put("timeZone", "Asia/Tokyo");
-        body.put("currency", "JPY");
 
-        Res res = call(HttpMethod.POST, "/api/plans", me, body);
-
-        assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body()).containsEntry("cityId", tokyo).containsEntry("currency", "JPY");
+        assertThat(call(HttpMethod.POST, "/api/plans", me, body).code()).isEqualTo("PLAN_PLACE_REGION_MISMATCH");
     }
 
     @Test
@@ -334,6 +355,52 @@ class PlanApiTest {
         Res res = call(HttpMethod.PUT, "/api/plans/" + planId, me, ok);
         assertThat(res.status()).isEqualTo(200);
         assertThat(res.items().get(0)).containsEntry("memo", "입구에서 만나요");
+    }
+
+    @Test
+    void 끝난_요청의_항목은_고칠_수_있지만_기록이_있어_뺄_수는_없다() {
+        User me = join();
+        Res created = createDefault(me);
+        int planId = created.planId();
+        int itemId = (Integer) created.items().get(0).get("planItemId");
+        int otherId = (Integer) created.items().get(1).get("planItemId");
+        int postId = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '같이 가요', 'HISTORY')",
+                planId, me.id());
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'REJECTED')",
+                postId, join().id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, itemId);
+
+        assertThat(call(HttpMethod.GET, "/api/plans/" + planId, me, null).items().get(0)).containsEntry("locked", false);
+
+        Map<String, Object> other = item(otherId, 0, market, "2026-12-29T18:00:00", "2026-12-29T20:00:00");
+        Map<String, Object> moved = plan(List.of(item(itemId, 0, museum, "2026-12-28T11:00:00", "2026-12-28T12:00:00"), other));
+        moved.put("version", 0);
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + planId, me, moved).status()).isEqualTo(200);
+
+        Map<String, Object> dropped = plan(List.of(other));
+        dropped.put("version", 1);
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + planId, me, dropped).code()).isEqualTo("PLAN_ITEM_REFERENCED");
+    }
+
+    @Test
+    void 모집글이_있는_일정은_여행지와_통화를_바꿀_수_없다() {
+        User me = join();
+        Res created = createDefault(me);
+        int planId = created.planId();
+        insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '같이 가요', 'HISTORY')", planId, me.id());
+        List<Map<String, Object>> items = List.of(
+                item((Integer) created.items().get(0).get("planItemId"), 0, museum, "2026-12-28T10:00:00", "2026-12-28T12:00:00"),
+                item((Integer) created.items().get(1).get("planItemId"), 0, market, "2026-12-29T18:00:00", "2026-12-29T20:00:00"));
+
+        Map<String, Object> currency = plan(items);
+        currency.put("version", 0);
+        currency.put("currency", "USD");
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + planId, me, currency).code()).isEqualTo("PLAN_POST_FIXED");
+
+        Map<String, Object> title = plan(items);
+        title.put("version", 0);
+        title.put("title", "제목만 바꿔요");
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + planId, me, title).status()).isEqualTo(200);
     }
 
     // ---- B5 삭제 ----

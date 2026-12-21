@@ -6,6 +6,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.ssafy.mapmates.dto.plan.CityRow;
 import com.ssafy.mapmates.dto.plan.Plan;
 import com.ssafy.mapmates.dto.plan.PlanItem;
 import com.ssafy.mapmates.dto.plan.PlanSummaryRow;
@@ -44,8 +45,12 @@ public interface PlanDao {
     /** 동행 요청에 들어간 항목 ID. 이 항목은 지우거나 핵심 내용을 바꿀 수 없다. */
     List<Integer> findLockedItemIds(@Param("planId") int planId);
 
+    List<Integer> findReferencedItemIds(@Param("planId") int planId);
+
     /** 있는 장소 번호만 돌려준다. */
     List<Integer> findExistingAttractionNos(@Param("nos") Collection<Integer> nos);
 
-    boolean existsCity(@Param("cityId") int cityId);
+    CityRow findCity(@Param("cityId") int cityId);
+
+    int countAttractionsOutside(@Param("nos") Collection<Integer> nos, @Param("countryCode") String countryCode);
 }
