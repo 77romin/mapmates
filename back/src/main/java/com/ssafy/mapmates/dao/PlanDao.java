@@ -36,7 +36,8 @@ public interface PlanDao {
 
     int insertItems(@Param("items") List<PlanItem> items);
 
-    int updateItem(PlanItem item);
+    /** 여러 항목을 UPDATE 한 번으로 고친다 (반복문 안 쿼리 금지, 컨벤션 3.1). */
+    int updateItems(@Param("items") List<PlanItem> items);
 
     int deleteItems(@Param("planId") int planId, @Param("ids") Collection<Integer> ids);
 

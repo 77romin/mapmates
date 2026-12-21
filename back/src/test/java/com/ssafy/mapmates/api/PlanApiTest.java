@@ -140,6 +140,7 @@ class PlanApiTest {
         assertThat(res.status()).isEqualTo(200);
         assertThat(res.body()).containsEntry("timeZone", "Asia/Seoul").containsEntry("currency", "KRW")
                 .containsEntry("version", 0).containsEntry("description", "천천히 둘러봐요");
+        assertThat((String) res.body().get("createdAt")).endsWith("Z");
         assertThat(res.items()).hasSize(2);
         Map<String, Object> first = res.items().get(0);
         assertThat(first).containsEntry("dayNo", 1).containsEntry("placeName", "국립중앙박물관")

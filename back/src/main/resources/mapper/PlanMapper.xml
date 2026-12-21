@@ -67,13 +67,22 @@
         </foreach>
     </insert>
 
-    <!-- is_open 은 동행 요청 수락·취소(D 기능)가 바꾸는 값이라 여기서는 건드리지 않는다. -->
-    <update id="updateItem">
-        UPDATE plan_items
-        SET day_no = #{dayNo}, seq = #{seq}, attraction_no = #{attractionNo}, memo = #{memo}, cost = #{cost},
-            cost_known = #{costKnown}, start_at_utc = #{startAtUtc}, end_at_utc = #{endAtUtc},
-            time_zone = #{timeZone}, activity_type = #{activityType}, is_public = #{publicItem}
-        WHERE id = #{id} AND plan_id = #{planId}
+    <!-- 바꿀 값을 임시 표(v)로 만든 뒤 id 로 이어 한 번에 고친다.
+         is_open 은 동행 요청 수락·취소(D 기능)가 바꾸는 값이라 여기서는 건드리지 않는다. -->
+    <update id="updateItems">
+        UPDATE plan_items pi
+        JOIN (
+            <foreach collection="items" item="it" separator=" UNION ALL ">
+                SELECT #{it.id} AS id, #{it.planId} AS plan_id, #{it.dayNo} AS day_no, #{it.seq} AS seq,
+                       #{it.attractionNo} AS attraction_no, #{it.memo} AS memo, #{it.cost} AS cost,
+                       #{it.costKnown} AS cost_known, #{it.startAtUtc} AS start_at_utc, #{it.endAtUtc} AS end_at_utc,
+                       #{it.timeZone} AS time_zone, #{it.activityType} AS activity_type, #{it.publicItem} AS is_public
+            </foreach>
+        ) v ON v.id = pi.id AND v.plan_id = pi.plan_id
+        SET pi.day_no = v.day_no, pi.seq = v.seq, pi.attraction_no = v.attraction_no, pi.memo = v.memo,
+            pi.cost = v.cost, pi.cost_known = v.cost_known, pi.start_at_utc = v.start_at_utc,
+            pi.end_at_utc = v.end_at_utc, pi.time_zone = v.time_zone, pi.activity_type = v.activity_type,
+            pi.is_public = v.is_public
     </update>
 
     <delete id="deleteItems">

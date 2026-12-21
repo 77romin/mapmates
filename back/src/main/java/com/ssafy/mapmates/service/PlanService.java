@@ -47,6 +47,7 @@ public class PlanService {
     private final PlanDao planDao;
 
     /** B1 내 일정 목록 */
+    @Transactional(readOnly = true)
     public PageResponse<PlanSummaryResponse> list(int memberId, Integer page, Integer size) {
         Paging paging = Paging.of(page, size);
         List<PlanSummaryResponse> items = planDao.findByMember(memberId, paging.size(), paging.offset()).stream()
@@ -56,6 +57,7 @@ public class PlanService {
     }
 
     /** B2 일정 상세 */
+    @Transactional(readOnly = true)
     public PlanResponse get(int memberId, int planId) {
         return toResponse(findOwned(memberId, planId));
     }
@@ -114,7 +116,7 @@ public class PlanService {
         // version 이 맞을 때만 고친다. 먼저 고친 사람이 있으면 0 줄이 바뀐다.
         if (planDao.updateIfVersion(plan) == 0) throw new ApiException(ErrorCode.PLAN_VERSION_CONFLICT);
         if (!toDelete.isEmpty()) planDao.deleteItems(planId, toDelete);
-        toUpdate.forEach(planDao::updateItem);
+        if (!toUpdate.isEmpty()) planDao.updateItems(toUpdate);
         if (!toInsert.isEmpty()) planDao.insertItems(toInsert);
         return toResponse(planDao.findById(planId));
     }
@@ -244,13 +246,18 @@ public class PlanService {
         return new PlanResponse(plan.getId(), plan.getTitle(), plan.getCityId(), plan.getAreaCode(),
                 plan.getSiGunGuCode(), plan.getStartDate(), plan.getEndDate(), plan.getTimeZone(), plan.getCurrency(),
                 plan.getMemo(), plan.getVersion(), plan.getPostId(),
-                CompanionService.localTime(plan.getCreatedAtUtc(), plan.getTimeZone()), items);
+                utcText(plan.getCreatedAtUtc()), items);
     }
 
     private static PlanSummaryResponse toSummary(PlanSummaryRow row) {
         return new PlanSummaryResponse(row.getId(), row.getTitle(), row.getCityId(), row.getAreaCode(),
                 row.getStartDate(), row.getEndDate(), row.getItemCount(), row.getPostId(),
-                CompanionService.localTime(row.getCreatedAtUtc(), DEFAULT_TIME_ZONE));
+                utcText(row.getCreatedAtUtc()));
+    }
+
+    /** 생성 시각 같은 시점은 ISO-8601 UTC(Z)로 내린다 (컨벤션 8.4). 예: 2026-12-21T07:40:00Z */
+    static String utcText(LocalDateTime utc) {
+        return utc == null ? null : utc.toInstant(ZoneOffset.UTC).toString();
     }
 
     static LocalDateTime toUtc(LocalDateTime local, ZoneId zone) {
