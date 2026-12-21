@@ -1,0 +1,267 @@
+package com.ssafy.mapmates.service;
+
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.mapmates.common.ApiException;
+import com.ssafy.mapmates.common.ErrorCode;
+import com.ssafy.mapmates.common.PageResponse;
+import com.ssafy.mapmates.common.PageResponse.Paging;
+import com.ssafy.mapmates.dao.PlanDao;
+import com.ssafy.mapmates.dto.plan.Plan;
+import com.ssafy.mapmates.dto.plan.PlanItem;
+import com.ssafy.mapmates.dto.plan.PlanItemRequest;
+import com.ssafy.mapmates.dto.plan.PlanItemResponse;
+import com.ssafy.mapmates.dto.plan.PlanRequest;
+import com.ssafy.mapmates.dto.plan.PlanResponse;
+import com.ssafy.mapmates.dto.plan.PlanSummaryResponse;
+import com.ssafy.mapmates.dto.plan.PlanSummaryRow;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 여행 일정 B1~B5. 날짜와 방문 시각은 여행지 현지 기준으로 받고, 방문 시각은 UTC 로 바꿔 저장한다.
+ * 일정 항목은 수정(B4) 때 통째로 받는다. id 가 있으면 고치고, 없으면 새로 넣고, 빠진 항목은 지운다.
+ */
+@Service
+@RequiredArgsConstructor
+public class PlanService {
+    static final String DEFAULT_TIME_ZONE = "Asia/Seoul";
+    static final String DEFAULT_CURRENCY = "KRW";
+
+    private final PlanDao planDao;
+
+    /** B1 내 일정 목록 */
+    public PageResponse<PlanSummaryResponse> list(int memberId, Integer page, Integer size) {
+        Paging paging = Paging.of(page, size);
+        List<PlanSummaryResponse> items = planDao.findByMember(memberId, paging.size(), paging.offset()).stream()
+                .map(PlanService::toSummary)
+                .toList();
+        return PageResponse.of(items, paging, planDao.countByMember(memberId));
+    }
+
+    /** B2 일정 상세 */
+    public PlanResponse get(int memberId, int planId) {
+        return toResponse(findOwned(memberId, planId));
+    }
+
+    /** B3 일정 등록 */
+    @Transactional
+    public PlanResponse create(int memberId, PlanRequest req) {
+        Plan plan = toPlan(req);
+        plan.setMemberId(memberId);
+        List<PlanItem> items = toItems(req.items(), plan);
+        checkPlaces(plan, items);
+
+        planDao.insert(plan);
+        items.forEach(it -> it.setPlanId(plan.getId()));
+        if (!items.isEmpty()) planDao.insertItems(items);
+        return toResponse(planDao.findById(plan.getId()));
+    }
+
+    /** B4 일정 수정 */
+    @Transactional
+    public PlanResponse update(int memberId, int planId, PlanRequest req) {
+        findOwned(memberId, planId);
+        if (req.version() == null) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "수정할 때는 version 을 함께 보내 주세요");
+        }
+        Plan plan = toPlan(req);
+        plan.setId(planId);
+        plan.setMemberId(memberId);
+        plan.setVersion(req.version());
+        List<PlanItem> items = toItems(req.items(), plan);
+        checkPlaces(plan, items);
+
+        // 지금 저장된 항목과 비교해 고칠 것, 넣을 것, 지울 것을 나눈다.
+        Map<Integer, PlanItem> before = new HashMap<>();
+        planDao.findItems(planId).forEach(it -> before.put(it.getId(), it));
+        Set<Integer> locked = new HashSet<>(planDao.findLockedItemIds(planId));
+
+        List<PlanItem> toInsert = new ArrayList<>();
+        List<PlanItem> toUpdate = new ArrayList<>();
+        Set<Integer> kept = new HashSet<>();
+        for (PlanItem it : items) {
+            it.setPlanId(planId);
+            if (it.getId() == null) {
+                toInsert.add(it);
+                continue;
+            }
+            PlanItem old = before.get(it.getId());
+            if (old == null || !kept.add(it.getId())) throw new ApiException(ErrorCode.PLAN_ITEM_NOT_FOUND);
+            if (locked.contains(it.getId()) && changedCore(old, it)) throw new ApiException(ErrorCode.PLAN_ITEM_LOCKED);
+            toUpdate.add(it);
+        }
+        Set<Integer> toDelete = new HashSet<>(before.keySet());
+        toDelete.removeAll(kept);
+        if (toDelete.stream().anyMatch(locked::contains)) throw new ApiException(ErrorCode.PLAN_ITEM_LOCKED);
+
+        // version 이 맞을 때만 고친다. 먼저 고친 사람이 있으면 0 줄이 바뀐다.
+        if (planDao.updateIfVersion(plan) == 0) throw new ApiException(ErrorCode.PLAN_VERSION_CONFLICT);
+        if (!toDelete.isEmpty()) planDao.deleteItems(planId, toDelete);
+        toUpdate.forEach(planDao::updateItem);
+        if (!toInsert.isEmpty()) planDao.insertItems(toInsert);
+        return toResponse(planDao.findById(planId));
+    }
+
+    /** B5 일정 삭제 */
+    @Transactional
+    public void delete(int memberId, int planId) {
+        Plan plan = findOwned(memberId, planId);
+        if (plan.getPostId() != null) throw new ApiException(ErrorCode.PLAN_HAS_POST);
+        planDao.delete(planId);
+    }
+
+    // ---------------------------------------------------------------------
+    // 검증과 변환
+    // ---------------------------------------------------------------------
+
+    /** 없는 일정은 404, 남의 일정은 403. */
+    private Plan findOwned(int memberId, int planId) {
+        Plan plan = planDao.findById(planId);
+        if (plan == null) throw new ApiException(ErrorCode.PLAN_NOT_FOUND);
+        if (plan.getMemberId() != memberId) throw new ApiException(ErrorCode.FORBIDDEN);
+        return plan;
+    }
+
+    /** 요청의 일정 정보 부분을 검사하고 Plan 으로 바꾼다. */
+    static Plan toPlan(PlanRequest req) {
+        boolean overseas = req.cityId() != null;
+        boolean domestic = req.areaCode() != null;
+        if (overseas == domestic || (req.siGunGuCode() != null && !domestic)) {
+            throw new ApiException(ErrorCode.PLAN_REGION_INVALID);
+        }
+        if (req.endDate().isBefore(req.startDate())) throw new ApiException(ErrorCode.PLAN_PERIOD_INVALID);
+
+        String timeZone = blankToNull(req.timeZone()) == null ? DEFAULT_TIME_ZONE : req.timeZone().trim();
+        try {
+            ZoneId.of(timeZone);
+        } catch (DateTimeException e) {
+            throw new ApiException(ErrorCode.PLAN_TIME_ZONE_INVALID);
+        }
+
+        Plan plan = new Plan();
+        plan.setTitle(req.title().trim());
+        plan.setCityId(req.cityId());
+        plan.setAreaCode(req.areaCode());
+        plan.setSiGunGuCode(req.siGunGuCode());
+        plan.setStartDate(req.startDate());
+        plan.setEndDate(req.endDate());
+        plan.setTimeZone(timeZone);
+        plan.setCurrency(req.currency() == null ? DEFAULT_CURRENCY : req.currency());
+        plan.setMemo(blankToNull(req.description()));
+        return plan;
+    }
+
+    /**
+     * 항목을 검사하고 PlanItem 으로 바꾼다.
+     * 끝이 시작보다 뒤인지, 여행 기간 안인지, 서로 겹치지 않는지 본다. dayNo 는 날짜로 다시 계산한다.
+     */
+    static List<PlanItem> toItems(List<PlanItemRequest> reqs, Plan plan) {
+        ZoneId zone = ZoneId.of(plan.getTimeZone());
+        List<PlanItem> items = new ArrayList<>();
+        for (PlanItemRequest r : reqs) {
+            if (!r.endAt().isAfter(r.startAt())) throw new ApiException(ErrorCode.PLAN_ITEM_TIME_INVALID);
+            LocalDate day = r.startAt().toLocalDate();
+            // 끝 시각은 다음 날 0시까지 허용한다 (예: 22:00~24:00).
+            LocalDateTime periodEnd = plan.getEndDate().plusDays(1).atStartOfDay();
+            if (day.isBefore(plan.getStartDate()) || r.endAt().isAfter(periodEnd)) {
+                throw new ApiException(ErrorCode.PLAN_ITEM_OUT_OF_PERIOD);
+            }
+
+            PlanItem it = new PlanItem();
+            it.setId(r.id());
+            it.setDayNo((int) ChronoUnit.DAYS.between(plan.getStartDate(), day) + 1);
+            it.setSeq(r.seq());
+            it.setAttractionNo(r.attractionNo());
+            it.setStartAtUtc(toUtc(r.startAt(), zone));
+            it.setEndAtUtc(toUtc(r.endAt(), zone));
+            it.setTimeZone(plan.getTimeZone());
+            it.setActivityType(r.activityType() == null ? null : r.activityType().name());
+            it.setCost(r.cost() == null ? 0 : r.cost());
+            it.setCostKnown(Boolean.TRUE.equals(r.costKnown()));
+            it.setPublicItem(Boolean.TRUE.equals(r.isPublic()));
+            it.setMemo(blankToNull(r.memo()));
+            items.add(it);
+        }
+
+        // 시작 시각 순으로 줄 세우면, 바로 앞 항목과만 비교해도 겹침을 다 찾을 수 있다.
+        List<PlanItem> sorted = items.stream().sorted(Comparator.comparing(PlanItem::getStartAtUtc)).toList();
+        for (int i = 1; i < sorted.size(); i++) {
+            if (sorted.get(i).getStartAtUtc().isBefore(sorted.get(i - 1).getEndAtUtc())) {
+                throw new ApiException(ErrorCode.PLAN_ITEM_TIME_OVERLAP);
+            }
+        }
+        return items;
+    }
+
+    /** 도시와 장소가 실제로 있는지 본다. */
+    private void checkPlaces(Plan plan, List<PlanItem> items) {
+        if (plan.getCityId() != null && !planDao.existsCity(plan.getCityId())) {
+            throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
+        }
+        Set<Integer> nos = new HashSet<>();
+        items.forEach(it -> nos.add(it.getAttractionNo()));
+        if (!nos.isEmpty() && planDao.findExistingAttractionNos(nos).size() != nos.size()) {
+            throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
+        }
+    }
+
+    /** 동행 요청에 들어간 항목은 메모와 순서 말고는 바꿀 수 없다. */
+    static boolean changedCore(PlanItem old, PlanItem now) {
+        return old.getAttractionNo() != now.getAttractionNo()
+                || !Objects.equals(old.getStartAtUtc(), now.getStartAtUtc())
+                || !Objects.equals(old.getEndAtUtc(), now.getEndAtUtc())
+                || old.getCost() != now.getCost()
+                || old.isCostKnown() != now.isCostKnown()
+                || !Objects.equals(old.getActivityType(), now.getActivityType())
+                || old.isPublicItem() != now.isPublicItem();
+    }
+
+    private PlanResponse toResponse(Plan plan) {
+        ZoneId zone = ZoneId.of(plan.getTimeZone());
+        List<PlanItemResponse> items = planDao.findItems(plan.getId()).stream()
+                .map(it -> new PlanItemResponse(it.getId(), it.getDayNo(), it.getSeq(), it.getAttractionNo(),
+                        it.getPlaceName(), it.getImageUrl(), it.getLatitude(), it.getLongitude(),
+                        toLocal(it.getStartAtUtc(), zone), toLocal(it.getEndAtUtc(), zone), it.getActivityType(),
+                        it.getCost(), it.isCostKnown(), it.isPublicItem(), it.isOpen(), it.isLocked(), it.getMemo()))
+                .toList();
+        return new PlanResponse(plan.getId(), plan.getTitle(), plan.getCityId(), plan.getAreaCode(),
+                plan.getSiGunGuCode(), plan.getStartDate(), plan.getEndDate(), plan.getTimeZone(), plan.getCurrency(),
+                plan.getMemo(), plan.getVersion(), plan.getPostId(),
+                CompanionService.localTime(plan.getCreatedAtUtc(), plan.getTimeZone()), items);
+    }
+
+    private static PlanSummaryResponse toSummary(PlanSummaryRow row) {
+        return new PlanSummaryResponse(row.getId(), row.getTitle(), row.getCityId(), row.getAreaCode(),
+                row.getStartDate(), row.getEndDate(), row.getItemCount(), row.getPostId(),
+                CompanionService.localTime(row.getCreatedAtUtc(), DEFAULT_TIME_ZONE));
+    }
+
+    static LocalDateTime toUtc(LocalDateTime local, ZoneId zone) {
+        return local.atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+    }
+
+    static LocalDateTime toLocal(LocalDateTime utc, ZoneId zone) {
+        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zone).toLocalDateTime();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}
