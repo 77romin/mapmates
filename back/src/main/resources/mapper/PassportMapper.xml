@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.PassportDao">
+
+    <select id="findStamps" resultType="com.ssafy.mapmates.dto.passport.StampRow">
+        SELECT a.id AS application_id, pl.city_id, pl.area_code,
+               COALESCE(c.name_ko, s.sido_name) AS city_name,
+               CASE WHEN c.city_id IS NOT NULL THEN c.country_code WHEN s.sido_code IS NOT NULL THEN 'KR' END AS country_code,
+               (SELECT MIN(pi.start_at_utc)
+                FROM mate_application_items ai
+                JOIN plan_items pi ON pi.id = ai.plan_item_id
+                WHERE ai.application_id = a.id) AS start_at_utc,
+               pl.time_zone, a.completed_at_utc
+        FROM mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        JOIN plans pl ON pl.id = p.plan_id
+        LEFT JOIN cities c ON c.city_id = pl.city_id
+        LEFT JOIN sidos s ON s.sido_code = pl.area_code
+        WHERE a.status = 'COMPLETED' AND (a.member_id = #{memberId} OR p.member_id = #{memberId})
+        ORDER BY a.completed_at_utc DESC, a.id DESC
+    </select>
+</mapper>

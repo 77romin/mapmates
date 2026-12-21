@@ -32,4 +32,6 @@ public class ApplicationRow {
     private boolean scheduleEnded;
     private Integer reviewScore;
     private String reviewComment;
+    private boolean myReviewed;
+    private boolean reviewOpen;
 }

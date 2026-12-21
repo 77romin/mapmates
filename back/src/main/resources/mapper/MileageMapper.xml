@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MileageDao">
+
+    <insert id="insertIfAbsent">
+        INSERT IGNORE INTO mileage_ledger (member_id, application_id, event_type, amount, idempotency_key, reason)
+        VALUES (#{memberId}, #{applicationId}, #{eventType}, #{amount}, #{idempotencyKey}, #{reason})
+    </insert>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO mileage_ledger (member_id, application_id, event_type, amount, idempotency_key, reason)
+        VALUES (#{memberId}, #{applicationId}, #{eventType}, #{amount}, #{idempotencyKey}, #{reason})
+    </insert>
+
+    <update id="addToTotal">
+        UPDATE members SET total_mileage = total_mileage + #{amount}
+        WHERE id = #{memberId} AND total_mileage + #{amount} &gt;= 0
+    </update>
+
+    <select id="totalOf" resultType="int">
+        SELECT total_mileage FROM members WHERE id = #{memberId}
+    </select>
+
+    <select id="find" resultType="com.ssafy.mapmates.dto.mileage.MileageRow">
+        SELECT l.id AS ledger_id, l.member_id, m.nickname, l.application_id, l.event_type, l.amount, l.reason, l.created_at_utc
+        FROM mileage_ledger l
+        JOIN members m ON m.id = l.member_id
+        <where>
+            <if test="memberId != null">l.member_id = #{memberId}</if>
+        </where>
+        ORDER BY l.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM mileage_ledger l
+        <where>
+            <if test="memberId != null">l.member_id = #{memberId}</if>
+        </where>
+    </select>
+</mapper>
