@@ -31,6 +31,10 @@ public interface MatePostDao {
     List<MyApplicationRow> findMyLatestApplication(@Param("postId") int postId, @Param("memberId") int memberId);
 
     /** 진행 중(PENDING, ACCEPTED) 요청이 고른 일정. 공개를 끄면 안 된다. */
+    Integer lockMember(@Param("memberId") int memberId);
+
+    Integer lockPlanOfPost(@Param("postId") int postId);
+
     List<Integer> findItemIdsInActiveApplications(@Param("postId") int postId);
 
     /** 확정(ACCEPTED)된 요청이 고른 일정. 다시 열면 안 된다. */

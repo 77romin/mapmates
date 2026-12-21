@@ -115,6 +115,18 @@
         ORDER BY ai.plan_item_id
     </select>
 
+    <!-- 잠금 순서: 회원 줄 → 일정 줄 (D4 수락이 회원 줄을 먼저 잡는 것과 같은 순서) -->
+    <select id="lockMember" resultType="int">
+        SELECT id FROM members WHERE id = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="lockPlanOfPost" resultType="int">
+        SELECT pl.id FROM plans pl
+        JOIN mate_posts p ON p.plan_id = pl.id
+        WHERE p.id = #{postId}
+        FOR UPDATE
+    </select>
+
     <select id="findItemIdsInActiveApplications" resultType="int">
         SELECT DISTINCT ai.plan_item_id
         FROM mate_applications a

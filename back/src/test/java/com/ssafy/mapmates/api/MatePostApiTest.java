@@ -274,6 +274,40 @@ class MatePostApiTest {
         assertThat(jdbc.queryForObject("SELECT is_open FROM plan_items WHERE id = ?", Boolean.class, plan.item2())).isFalse();
     }
 
+    @Test
+    void 동행이_다_찬_글도_제목을_고칠_수_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')",
+                postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?), (?, ?)",
+                appId, plan.item1(), appId, plan.item2());
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id IN (?, ?)", plan.item1(), plan.item2());
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("title", "다 찼어요");
+        Res res = call(HttpMethod.PUT, "/api/mates/" + postId, host, body);
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT title FROM mate_posts WHERE id = ?", String.class, postId)).isEqualTo("다 찼어요");
+    }
+
+    @Test
+    void 대기_요청이_걸린_지난_일정은_그대로_두고_고칠_수_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        int appId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", appId, plan.item1());
+        // 박물관 일정이 이미 시작했다고 친다
+        jdbc.update("UPDATE plan_items SET start_at_utc = UTC_TIMESTAMP() - INTERVAL 1 HOUR WHERE id = ?", plan.item1());
+
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("title", "제목만 바꿔요");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
+    }
+
     // ---- C5 종료 · C6 삭제 ----
 
     @Test
