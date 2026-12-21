@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthLayout from '@/components/AuthLayout.vue'
+import SocialButtons from '@/components/SocialButtons.vue'
 import { authApi, memberApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -150,6 +151,7 @@ async function submit() {
       <p v-if="errors.form" class="text-danger small" role="alert">{{ errors.form }}</p>
       <button type="submit" class="btn btn-coral w-100" :disabled="sending">가입하기</button>
     </form>
+    <SocialButtons />
     <p class="mt-4 mb-0 text-secondary small">이미 회원이라면 <RouterLink to="/login">로그인</RouterLink></p>
   </AuthLayout>
 </template>

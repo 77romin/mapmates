@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/AuthLayout.vue'
+import SocialButtons from '@/components/SocialButtons.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 
@@ -60,6 +61,7 @@ async function submit() {
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
       <button type="submit" class="btn btn-coral w-100" :disabled="sending">로그인</button>
     </form>
+    <SocialButtons />
     <p class="mt-4 mb-0 text-secondary small">아직 회원이 아니라면 <RouterLink to="/join">회원가입</RouterLink></p>
   </AuthLayout>
 </template>
