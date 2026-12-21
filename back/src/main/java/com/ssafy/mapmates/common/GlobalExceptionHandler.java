@@ -1,48 +1,74 @@
 package com.ssafy.mapmates.common;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** 모든 에러를 { code, message } 와 HTTP 상태로 바꾸는 한 곳. 컨트롤러는 try-catch 로 응답을 만들지 않는다. */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApi(ApiException e) {
-        return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
+        Map<String, Object> body = body(e.code(), e.getMessage());
+        body.putAll(e.details());
+        return ResponseEntity.status(e.code().status()).body(body);
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<Map<String, Object>> handleDup(DuplicateKeyException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "이미 존재하는 데이터입니다."));
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidBody(MethodArgumentNotValidException e) {
+        FieldError first = e.getBindingResult().getFieldError();
+        String message = first == null ? ErrorCode.INVALID_REQUEST.message() : first.getDefaultMessage();
+        Map<String, Object> body = body(ErrorCode.INVALID_REQUEST, message);
+        if (first != null) body.put("field", first.getField());
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler({ HttpMessageNotReadableException.class, MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class })
+            MethodArgumentTypeMismatchException.class, HandlerMethodValidationException.class })
     public ResponseEntity<Map<String, Object>> handleBadRequest(Exception e) {
-        return ResponseEntity.badRequest().body(Map.of("message", "요청 형식이 올바르지 않습니다."));
+        return ResponseEntity.badRequest().body(body(ErrorCode.INVALID_REQUEST, ErrorCode.INVALID_REQUEST.message()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException e) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "요청한 경로를 찾을 수 없습니다."));
+    public ResponseEntity<Map<String, Object>> handleNoResource(NoResourceFoundException e) {
+        return respond(ErrorCode.NOT_FOUND);
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethod(HttpRequestMethodNotSupportedException e) {
+        return respond(ErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    /** 내부 메시지와 예외 이름은 응답에 싣지 않는다. 원인은 서버 로그의 스택으로 본다. */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleEtc(Exception e) {
-        log.error("처리 중 오류", e);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("message", "서버 오류가 발생했습니다: " + e.getClass().getSimpleName()));
+    public ResponseEntity<Map<String, Object>> handleUnexpected(Exception e) {
+        log.error("처리하지 못한 예외", e);
+        return respond(ErrorCode.INTERNAL_ERROR);
+    }
+
+    private ResponseEntity<Map<String, Object>> respond(ErrorCode code) {
+        return ResponseEntity.status(code.status()).body(body(code, code.message()));
+    }
+
+    private Map<String, Object> body(ErrorCode code, String message) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code.name());
+        body.put("message", message);
+        return body;
     }
 }

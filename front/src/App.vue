@@ -1,16 +1,32 @@
 <script setup>
+import { useRouter } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
-import ChatWidget from '@/components/ChatWidget.vue'
+import ToastHost from '@/components/ToastHost.vue'
+import { setSessionExpiredHandler } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+
+const auth = useAuthStore()
+const toast = useToastStore()
+const router = useRouter()
+
+// 토큰이 만료됐거나 계정 상태가 바뀌어 401 이 오면 로그인 화면으로 보낸다
+setSessionExpiredHandler(() => {
+  if (!auth.isLogin) return
+  auth.clear()
+  toast.error('로그인이 만료됐어요. 다시 로그인해 주세요')
+  router.push({ name: 'login', query: { next: router.currentRoute.value.fullPath } })
+})
 </script>
 
 <template>
   <NavBar />
-  <main>
+  <main class="mm-main">
     <RouterView />
   </main>
-  <ChatWidget />
+  <ToastHost />
 </template>
 
 <style scoped>
-main { padding-top: var(--mm-nav-h); min-height: 100%; }
+.mm-main { padding-top: var(--mm-nav-h); min-height: 100%; }
 </style>

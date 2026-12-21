@@ -1,37 +1,44 @@
 package com.ssafy.mapmates.dao;
 
-import org.apache.ibatis.annotations.Delete;
-import org.apache.ibatis.annotations.Insert;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Options;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
+import java.time.LocalTime;
+import java.util.List;
 
-import com.ssafy.mapmates.dto.Member;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import com.ssafy.mapmates.dto.member.Member;
 
 @Mapper
 public interface MemberDao {
-    @Insert("INSERT INTO members (user_id, password, name, email, role, tags, home_lat, home_lng) "
-            + "VALUES (#{userId}, #{password}, #{name}, #{email}, COALESCE(#{role}, 'USER'), #{tags}, #{homeLat}, #{homeLng})")
-    @Options(useGeneratedKeys = true, keyProperty = "id")
+    Member findById(@Param("id") int id);
+
+    Member findByEmail(@Param("email") String email);
+
+    boolean existsByEmail(@Param("email") String email);
+
+    /** excludeId 가 있으면 그 회원은 빼고 본다 (내 닉네임 그대로 저장). */
+    boolean existsByNickname(@Param("nickname") String nickname, @Param("excludeId") Integer excludeId);
+
     int insert(Member member);
 
-    @Select("SELECT * FROM members WHERE user_id = #{userId}")
-    Member findByUserId(String userId);
+    int insertAgreement(@Param("memberId") int memberId, @Param("code") String code,
+            @Param("agreed") boolean agreed, @Param("termsVersion") String termsVersion);
 
-    @Select("SELECT * FROM members WHERE id = #{id}")
-    Member findById(int id);
+    List<String> findSocialProviders(@Param("memberId") int memberId);
 
-    @Update("UPDATE members SET name = #{name}, email = #{email}, tags = #{tags}, home_lat = #{homeLat}, home_lng = #{homeLng} WHERE id = #{id}")
-    int update(Member member);
+    int updateBasicIfActive(@Param("id") int id, @Param("nickname") String nickname, @Param("aboutMe") String aboutMe);
 
-    @Update("UPDATE members SET password = #{password} WHERE id = #{id}")
-    int updatePassword(@Param("id") int id, @Param("password") String password);
+    int updateTravelProfileIfActive(@Param("id") int id, @Param("gender") String gender,
+            @Param("birthYear") Integer birthYear, @Param("pace") int pace, @Param("interests") String interestsJson,
+            @Param("preferredStartTime") LocalTime preferredStartTime, @Param("smoking") Boolean smoking);
 
-    @Delete("DELETE FROM members WHERE id = #{id}")
-    int delete(int id);
+    /** 모집자이거나 요청자인 요청 가운데 주어진 상태의 수. */
+    int countApplicationsByStatus(@Param("memberId") int memberId, @Param("status") String status);
 
-    @Select("SELECT COUNT(*) FROM members")
-    int count();
+    /** ACTIVE 일 때만 탈퇴 처리한다. 바뀐 행 수를 준다. */
+    int withdrawIfActive(@Param("id") int id);
+
+    int deleteSocialAccounts(@Param("memberId") int memberId);
+
+    int closeOpenPostsOf(@Param("memberId") int memberId);
 }

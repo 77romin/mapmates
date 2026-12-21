@@ -1,0 +1,68 @@
+<script setup>
+import { ref } from 'vue'
+import BaseModal from '@/components/BaseModal.vue'
+import { reportApi } from '@/api'
+import { useToastStore } from '@/stores/toast'
+import { REPORT_REASONS } from '@/utils/codes'
+
+/** 회원 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지 함께 남긴다. */
+const props = defineProps({
+  member: { type: Object, required: true },
+  applicationId: { type: Number, default: null },
+})
+const emit = defineEmits(['close'])
+const toast = useToastStore()
+
+const reason = ref('')
+const detail = ref('')
+const error = ref('')
+const sending = ref(false)
+
+async function submit() {
+  if (!reason.value) {
+    error.value = '신고 사유를 골라 주세요'
+    return
+  }
+  sending.value = true
+  error.value = ''
+  try {
+    await reportApi.create({
+      reportedId: props.member.memberId,
+      targetType: 'MEMBER',
+      applicationId: props.applicationId,
+      reason: reason.value,
+      detail: detail.value,
+    })
+    toast.ok('신고를 접수했어요. 운영자가 확인할게요')
+    emit('close')
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    sending.value = false
+  }
+}
+</script>
+
+<template>
+  <BaseModal :title="`${member.nickname}님 신고`" @close="emit('close')">
+    <form novalidate @submit.prevent="submit">
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">어떤 문제가 있었나요?</legend>
+        <div v-for="r in REPORT_REASONS" :key="r.code" class="form-check">
+          <input :id="`reason-${r.code}`" v-model="reason" class="form-check-input" type="radio" name="reason" :value="r.code" />
+          <label class="form-check-label" :for="`reason-${r.code}`">{{ r.label }}</label>
+        </div>
+      </fieldset>
+      <div class="mb-3">
+        <label class="form-label" for="report-detail">자세한 내용 <span class="text-secondary">(선택)</span></label>
+        <textarea id="report-detail" v-model="detail" class="form-control" rows="4" maxlength="1000" placeholder="언제, 어떤 일이 있었는지 적어 주세요"></textarea>
+        <div class="form-text text-end">{{ detail.length }} / 1000</div>
+      </div>
+      <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" class="btn mm-btn-quiet" @click="emit('close')">닫기</button>
+        <button type="submit" class="btn btn-coral" :disabled="sending">신고하기</button>
+      </div>
+    </form>
+  </BaseModal>
+</template>

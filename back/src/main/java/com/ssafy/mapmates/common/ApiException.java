@@ -1,22 +1,32 @@
 package com.ssafy.mapmates.common;
 
-import org.springframework.http.HttpStatus;
+import java.util.Map;
 
-/** 서비스 계층에서 발생시키는 업무 예외. */
+/** 서비스가 규칙 위반을 알릴 때 던지는 공통 예외. GlobalExceptionHandler 가 응답으로 바꾼다. */
 public class ApiException extends RuntimeException {
-    private final HttpStatus status;
+    private final ErrorCode code;
+    private final Map<String, Object> details;
 
-    public ApiException(HttpStatus status, String message) {
+    public ApiException(ErrorCode code) {
+        this(code, code.message(), Map.of());
+    }
+
+    public ApiException(ErrorCode code, String message) {
+        this(code, message, Map.of());
+    }
+
+    /** details 는 code, message 와 같은 층에 함께 내려간다 (예: WITHDRAW_BLOCKED 의 acceptedCount). */
+    public ApiException(ErrorCode code, String message, Map<String, Object> details) {
         super(message);
-        this.status = status;
+        this.code = code;
+        this.details = Map.copyOf(details);
     }
 
-    public HttpStatus getStatus() {
-        return status;
+    public ErrorCode code() {
+        return code;
     }
 
-    public static ApiException badRequest(String m) { return new ApiException(HttpStatus.BAD_REQUEST, m); }
-    public static ApiException unauthorized(String m) { return new ApiException(HttpStatus.UNAUTHORIZED, m); }
-    public static ApiException forbidden(String m) { return new ApiException(HttpStatus.FORBIDDEN, m); }
-    public static ApiException notFound(String m) { return new ApiException(HttpStatus.NOT_FOUND, m); }
+    public Map<String, Object> details() {
+        return details;
+    }
 }
