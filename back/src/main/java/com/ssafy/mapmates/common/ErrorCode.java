@@ -53,6 +53,15 @@ public enum ErrorCode {
     PLAN_POST_FIXED(HttpStatus.CONFLICT, "모집글이 있는 일정은 여행지와 통화를 바꿀 수 없어요"),
     PLAN_HAS_POST(HttpStatus.CONFLICT, "모집글이 있는 일정은 지울 수 없어요. 모집글을 먼저 지워 주세요"),
 
+    // 동행 모집글
+    POST_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 모집글이에요"),
+    POST_ITEM_INVALID(HttpStatus.BAD_REQUEST, "함께할 일정은 모집글에 보여 줄 일정 안에서 골라 주세요"),
+    POST_ITEM_PAST(HttpStatus.BAD_REQUEST, "이미 시작한 일정은 모집글에 올릴 수 없어요"),
+    POST_DEADLINE_INVALID(HttpStatus.BAD_REQUEST, "모집 마감은 지금보다 뒤여야 해요"),
+    POST_ALREADY_EXISTS(HttpStatus.CONFLICT, "이 일정에는 이미 모집글이 있어요"),
+    POST_ITEM_IN_USE(HttpStatus.CONFLICT, "동행 요청에 들어간 일정은 모집글에서 뺄 수 없어요"),
+    POST_HAS_APPLICATIONS(HttpStatus.CONFLICT, "동행 요청을 받은 모집글은 지울 수 없어요. 모집 종료를 써 주세요"),
+
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),
     BLOCKED_RELATION(HttpStatus.FORBIDDEN, "함께할 수 없는 상대예요"),
