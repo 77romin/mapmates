@@ -24,6 +24,7 @@ import com.ssafy.mapmates.dto.application.ApplyTarget;
 import com.ssafy.mapmates.dto.application.MateApplication;
 import com.ssafy.mapmates.dto.application.SentApplicationResponse;
 import com.ssafy.mapmates.dto.mate.ApplicationItemRow;
+import com.ssafy.mapmates.dto.mate.SelectedCost;
 import com.ssafy.mapmates.dto.mate.ApplicationRow;
 import com.ssafy.mapmates.dto.mate.ApplicationStatus;
 import com.ssafy.mapmates.dto.member.Member;
@@ -68,6 +69,8 @@ public class MateApplicationService {
             if (it.getStartAtUtc() == null || !it.getStartAtUtc().isAfter(now)) throw new ApiException(ErrorCode.POST_ITEM_PAST);
         }
 
+        checkPostConditions(memberId, post, picked);
+
         if (applicationDao.existsActive(postId, memberId)) throw new ApiException(ErrorCode.APPLICATION_DUPLICATED);
         if (req.matchResultId() != null && !applicationDao.isMyMatchResult(req.matchResultId(), memberId, postId)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "내 추천 결과가 아니에요");
@@ -87,6 +90,23 @@ public class MateApplicationService {
         applicationDao.insertItems(app.getId(), picked);
         if (req.matchResultId() != null) applicationDao.markApplied(req.matchResultId());
         return new ApplyResponse(app.getId(), ApplicationStatus.PENDING.name());
+    }
+
+    /**
+     * 모집글의 필수 조건(선호 성별, 최대 예산)을 요청 때도 본다.
+     * D4 수락(CompanionService.checkPostConditions)과 같은 기준이라, 수락할 수 없는 요청은 처음부터 들어오지 않는다.
+     */
+    private void checkPostConditions(int memberId, ApplyTarget post, Set<Integer> picked) {
+        if (post.getPreferredGender() != null && !post.getPreferredGender().equals(applicationDao.findMemberGender(memberId))) {
+            throw new ApiException(ErrorCode.HARD_CONDITION_MISMATCH);
+        }
+        if (post.getMaxBudgetKrw() == null) return;
+        SelectedCost cost = applicationDao.sumItemsCost(picked);
+        // 원화가 아닌 일정은 환산 기준이 없어 예산을 비교하지 않는다 (D4 와 같음)
+        if (cost == null || !"KRW".equals(cost.getCurrency())) return;
+        if (cost.getUnknownCount() > 0 || cost.getTotalCost() > post.getMaxBudgetKrw()) {
+            throw new ApiException(ErrorCode.HARD_CONDITION_MISMATCH);
+        }
     }
 
     /** D2 보낸 요청 */

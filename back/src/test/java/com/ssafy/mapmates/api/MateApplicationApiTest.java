@@ -209,6 +209,30 @@ class MateApplicationApiTest {
     }
 
     @Test
+    void 모집글의_성별_예산_조건이_안_맞으면_요청할_때_막는다() {
+        User host = join(true);
+        User mate = join(true); // 성향 성별 FEMALE
+        PlanIds plan = plan(host);
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item1(), plan.item2()));
+        body.put("preferredGender", "MALE");
+        int malePost = (Integer) call(HttpMethod.POST, "/api/mates", host, body).body().get("postId");
+        assertThat(call(HttpMethod.POST, "/api/mates/" + malePost + "/apply", mate, Map.of("planItemIds", List.of(plan.item1())))
+                .code()).isEqualTo("HARD_CONDITION_MISMATCH");
+
+        User host2 = join(true);
+        PlanIds plan2 = plan(host2);
+        Map<String, Object> budget = post(plan2, List.of(plan2.item1(), plan2.item2()), List.of(plan2.item1(), plan2.item2()));
+        budget.put("maxBudgetKrw", 15000);
+        int budgetPost = (Integer) call(HttpMethod.POST, "/api/mates", host2, budget).body().get("postId");
+        // 시장(2만 원)은 최대 예산 1만 5천 원을 넘는다
+        assertThat(call(HttpMethod.POST, "/api/mates/" + budgetPost + "/apply", mate, Map.of("planItemIds", List.of(plan2.item2())))
+                .code()).isEqualTo("HARD_CONDITION_MISMATCH");
+        // 박물관(1만 원)만 고르면 들어간다
+        assertThat(call(HttpMethod.POST, "/api/mates/" + budgetPost + "/apply", mate, Map.of("planItemIds", List.of(plan2.item1())))
+                .status()).isEqualTo(200);
+    }
+
+    @Test
     void 추천에서_보낸_요청은_추천_결과에_보냈다고_남긴다() {
         User host = join(true);
         PlanIds plan = plan(host);

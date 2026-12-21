@@ -11,6 +11,8 @@ public class ApplyTarget {
     private int hostId;
     private String postStatus;
     private LocalDateTime deadlineAtUtc;
+    private String preferredGender;
+    private Integer maxBudgetKrw;
     private Integer planItemId;
     private boolean itemOpen;
     private LocalDateTime startAtUtc;

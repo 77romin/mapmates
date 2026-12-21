@@ -13,6 +13,7 @@
 
     <select id="findTarget" resultType="com.ssafy.mapmates.dto.application.ApplyTarget">
         SELECT p.id AS post_id, p.member_id AS host_id, p.status AS post_status, p.deadline_at_utc,
+               p.preferred_gender, p.max_budget_krw,
                pi.id AS plan_item_id, pi.is_open AS item_open, pi.start_at_utc
         FROM mate_posts p
         LEFT JOIN plan_items pi ON pi.plan_id = p.plan_id AND pi.is_public = 1
@@ -21,6 +22,21 @@
 
     <select id="findMemberStatus" resultType="string">
         SELECT account_status FROM members WHERE id = #{memberId}
+    </select>
+
+    <select id="findMemberGender" resultType="string">
+        SELECT gender FROM members WHERE id = #{memberId}
+    </select>
+
+    <!-- 고른 일정의 비용 합계. D4 수락(CompanionMapper.sumSelectedCost)과 같은 기준이다. -->
+    <select id="sumItemsCost" resultType="com.ssafy.mapmates.dto.mate.SelectedCost">
+        SELECT MAX(pl.currency) AS currency,
+               COALESCE(SUM(IF(pi.cost_known = 1, pi.cost, 0)), 0) AS total_cost,
+               COALESCE(SUM(pi.cost_known = 0), 0) AS unknown_count
+        FROM plan_items pi
+        JOIN plans pl ON pl.id = pi.plan_id
+        WHERE pi.id IN
+        <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
     <select id="existsBlockBetween" resultType="boolean">
@@ -82,10 +98,9 @@
     </select>
 
     <select id="findItems" resultType="com.ssafy.mapmates.dto.mate.ApplicationItemRow">
-        SELECT ai.application_id, ai.plan_item_id, a2.title AS place_name, pi.start_at_utc, pi.end_at_utc, pi.time_zone
+        SELECT ai.application_id, ai.plan_item_id
         FROM mate_application_items ai
         JOIN plan_items pi ON pi.id = ai.plan_item_id
-        JOIN attractions a2 ON a2.no = pi.attraction_no
         WHERE ai.application_id IN
         <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY ai.application_id, pi.start_at_utc

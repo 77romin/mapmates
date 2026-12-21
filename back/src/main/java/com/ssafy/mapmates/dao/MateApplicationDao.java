@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Param;
 import com.ssafy.mapmates.dto.application.ApplyTarget;
 import com.ssafy.mapmates.dto.application.MateApplication;
 import com.ssafy.mapmates.dto.mate.ApplicationItemRow;
+import com.ssafy.mapmates.dto.mate.SelectedCost;
 import com.ssafy.mapmates.dto.mate.ApplicationRow;
 
 /** 동행 요청 보내기·취소·보낸 요청 (D1~D3). SQL 은 resources/mapper/MateApplicationMapper.xml 에 있다. */
@@ -20,6 +21,11 @@ public interface MateApplicationDao {
     List<ApplyTarget> findTarget(@Param("postId") int postId);
 
     String findMemberStatus(@Param("memberId") int memberId);
+
+    String findMemberGender(@Param("memberId") int memberId);
+
+    /** 고른 일정의 비용 합계 (통화, 아는 비용 합, 모르는 일정 수). */
+    SelectedCost sumItemsCost(@Param("itemIds") Collection<Integer> itemIds);
 
     boolean existsBlockBetween(@Param("a") int a, @Param("b") int b);
 
