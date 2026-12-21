@@ -61,6 +61,7 @@ public enum ErrorCode {
     POST_ALREADY_EXISTS(HttpStatus.CONFLICT, "이 일정에는 이미 모집글이 있어요"),
     POST_ITEM_IN_USE(HttpStatus.CONFLICT, "동행 요청에 들어간 일정은 모집글에서 뺄 수 없어요"),
     POST_HAS_APPLICATIONS(HttpStatus.CONFLICT, "동행 요청을 받은 모집글은 지울 수 없어요. 모집 종료를 써 주세요"),
+    POST_HAS_REPORTED_COMMENTS(HttpStatus.CONFLICT, "신고된 댓글이 있는 글은 지울 수 없어요. 모집 종료를 써 주세요"),
 
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),

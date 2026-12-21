@@ -2,6 +2,12 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.mapmates.dao.PlanDao">
 
+    <!-- 공용 일정 줄 잠금. 같은 모집글·일정 안에서 겹치는 일(일정 수정, 모집글 올리기·수정·종료·삭제, 요청, 수락)은
+         이 줄로 막는다. 회원 줄과 함께 잡을 때는 항상 회원 줄(id 작은 순) → 일정 줄 순서로 잡는다. -->
+    <select id="lockPlan" resultType="java.lang.Integer">
+        SELECT id FROM plans WHERE id = #{planId} FOR UPDATE
+    </select>
+
     <select id="findById" resultType="com.ssafy.mapmates.dto.plan.Plan">
         SELECT p.id, p.member_id, p.title, p.start_date, p.end_date, p.memo, p.city_id, p.area_code,
                p.si_gun_gu_code, p.time_zone, p.currency, p.version, p.created_at_utc,
