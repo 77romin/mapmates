@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AdminTabs from '@/components/AdminTabs.vue'
 import BaseModal from '@/components/BaseModal.vue'
+import ConfirmModal from '@/components/ConfirmModal.vue'
 import { adminApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { accountStatusLabel, reportReasonLabel, reportStatusLabel, reportTargetLabel } from '@/utils/codes'
 import { formatLocal } from '@/utils/format'
 
-/** 관리자 신고 관리 (S13): 목록(H1)과 처리(H2). */
+/** 관리자 신고 관리 (S13): 목록(H1), 처리(H2), 신고당한 회원의 계정 정지·해제(H10). */
 const toast = useToastStore()
 
 const FILTERS = [
@@ -67,11 +69,33 @@ async function save(status) {
     form.sending = false
   }
 }
+
+// 계정 정지·해제. 정지하면 근거가 된 이 신고도 처리 완료가 된다.
+const statusTarget = ref(null) // { report, status }
+const statusBusy = ref(false)
+const askStatus = (report, status) => (statusTarget.value = { report, status })
+
+async function changeStatus() {
+  const { report, status } = statusTarget.value
+  statusBusy.value = true
+  try {
+    await adminApi.setMemberStatus(report.reported.memberId, { status, ...(status === 'SUSPENDED' ? { reportId: report.reportId } : {}) })
+    toast.ok(status === 'SUSPENDED' ? `${report.reported.nickname}님 계정을 정지했어요` : `${report.reported.nickname}님 계정 정지를 풀었어요`)
+    statusTarget.value = null
+    await load()
+  } catch (e) {
+    toast.error(e.message)
+    statusTarget.value = null
+  } finally {
+    statusBusy.value = false
+  }
+}
 </script>
 
 <template>
   <div class="mm-page">
-    <h1 class="mm-title mb-4">신고 관리</h1>
+    <h1 class="mm-title mb-3">관리자</h1>
+    <AdminTabs />
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4" role="group" aria-label="상태로 거르기">
       <button v-for="f in FILTERS" :key="f.value" type="button" class="btn btn-sm rounded-pill"
@@ -124,7 +148,9 @@ async function save(status) {
         <p v-if="r.memo" class="memo"><i class="bi bi-pencil-square" aria-hidden="true"></i> {{ r.memo }}</p>
         <p v-if="r.handledAt" class="small text-secondary mb-0">{{ formatLocal(r.handledAt) }} 처리</p>
 
-        <div class="d-flex justify-content-end mt-3">
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+          <button v-if="r.reported.accountStatus === 'ACTIVE'" type="button" class="btn btn-outline-danger btn-sm" @click="askStatus(r, 'SUSPENDED')">계정 정지</button>
+          <button v-else-if="r.reported.accountStatus === 'SUSPENDED'" type="button" class="btn mm-btn-quiet btn-sm" @click="askStatus(r, 'ACTIVE')">정지 풀기</button>
           <button type="button" class="btn mm-btn-quiet btn-sm" @click="open(r)">{{ r.status === 'DONE' ? '처리 내용 보기' : '처리하기' }}</button>
         </div>
       </li>
@@ -149,6 +175,14 @@ async function save(status) {
         </div>
       </form>
     </BaseModal>
+
+    <ConfirmModal v-if="statusTarget" :busy="statusBusy"
+      :title="statusTarget.status === 'SUSPENDED' ? '계정 정지' : '정지 풀기'"
+      :message="statusTarget.status === 'SUSPENDED'
+        ? `${statusTarget.report.reported.nickname}님의 계정을 정지할까요?\n정지하면 로그인할 수 없고, 이 신고는 처리 완료가 돼요.`
+        : `${statusTarget.report.reported.nickname}님의 계정 정지를 풀까요?\n다시 로그인할 수 있게 돼요.`"
+      :confirm-label="statusTarget.status === 'SUSPENDED' ? '계정 정지하기' : '정지 풀기'"
+      @close="statusTarget = null" @confirm="changeStatus" />
   </div>
 </template>
 

@@ -12,7 +12,8 @@ const menus = computed(() => [
   { to: '/', label: '홈', icon: 'bi-house-door', show: true },
   { to: '/match', label: '동행 찾기', icon: 'bi-search-heart', show: auth.isLogin && !auth.needsSignup },
   { to: '/companions', label: '동행 관리', icon: 'bi-people', show: auth.isLogin && !auth.needsSignup },
-  { to: '/admin/reports', label: '신고 관리', icon: 'bi-shield-check', show: auth.isAdmin },
+  { to: '/passport', label: '여행 여권', icon: 'bi-passport', show: auth.isLogin && !auth.needsSignup },
+  { to: '/admin', label: '관리자', icon: 'bi-shield-check', show: auth.isAdmin },
 ].filter((m) => m.show))
 
 // 좁은 화면의 메뉴 펼침. 화면을 옮기면 닫는다.
