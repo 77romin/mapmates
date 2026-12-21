@@ -147,6 +147,17 @@ public class PlanService {
     // 검증과 변환
     // ---------------------------------------------------------------------
 
+    /** 내 일정과 항목. 모집글(C3·C4)이 쓴다. 없는 일정은 404, 남의 일정은 403. */
+    @Transactional(readOnly = true)
+    public Plan requireOwnedPlan(int memberId, int planId) {
+        return findOwned(memberId, planId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlanItem> items(int planId) {
+        return planDao.findItems(planId);
+    }
+
     /** 없는 일정은 404, 남의 일정은 403. */
     private Plan findOwned(int memberId, int planId) {
         Plan plan = planDao.findById(planId);
