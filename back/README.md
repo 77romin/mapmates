@@ -71,3 +71,14 @@ com.ssafy.mapmates
 | A12 | GET | /api/members/nickname/check | 닉네임 중복 확인 |
 | A16 | POST | /api/auth/email/check | 이메일 중복 확인 |
 | A17 | POST | /api/members/me/signup | 소셜 가입 마무리 (닉네임, 약관) |
+| F1 | POST | /api/mates/companions/{applicationId}/reviews | 동행 평가 (완료하고 7일 안, 한 번만) |
+| F2 | GET | /api/members/me/passport | 여행 여권 (등급·평점·마일리지·스탬프) |
+| F3 | GET | /api/members/me/mileage | 내 마일리지 이력 |
+| F4 | GET | /api/members/me/atlas | 다녀온 나라·시도와 탐험률 |
+| G3 | DELETE | /api/members/{memberId}/block | 차단 해제 |
+| G4 | GET | /api/members/me/blocks | 차단 목록 |
+| H6 | GET | /api/admin/reviews | 평가 목록 (`flagged=true` 면 신고된 평가만) |
+| H7 | PATCH | /api/admin/reviews/{reviewId} | 평가 숨김·다시 보이기 |
+| H8 | POST | /api/admin/mileage/corrections | 마일리지 정정 |
+| H9 | GET | /api/admin/mileage | 마일리지 이력 (`memberId` 로 거르기) |
+| H10 | PATCH | /api/admin/members/{memberId}/status | 계정 정지·해제 |
