@@ -43,6 +43,9 @@ public class MateApplicationService {
     /** D1 고른 일정으로 동행 요청 */
     @Transactional
     public ApplyResponse apply(int memberId, int postId, ApplyRequest req) {
+        // 일정 줄을 먼저 잠가, 같은 일정이 수정(B4)되는 동안에는 요청이 기다리게 한다.
+        // 잠근 뒤에 읽어야 방금 바뀐 항목 시각·공개 여부를 본다.
+        applicationDao.lockPlanOfPost(postId);
         List<ApplyTarget> rows = applicationDao.findTarget(postId);
         if (rows.isEmpty()) throw new ApiException(ErrorCode.POST_NOT_FOUND);
         ApplyTarget post = rows.get(0);

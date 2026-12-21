@@ -2,6 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.mapmates.dao.MateApplicationDao">
 
+    <!-- 모집글의 일정 줄을 잠근다. 일정 수정(B4)도 같은 줄을 UPDATE 로 잡아서,
+         요청과 수정이 동시에 들어오면 하나가 끝날 때까지 다른 쪽이 기다린다. -->
+    <select id="lockPlanOfPost" resultType="int">
+        SELECT pl.id FROM plans pl
+        JOIN mate_posts p ON p.plan_id = pl.id
+        WHERE p.id = #{postId}
+        FOR UPDATE
+    </select>
+
     <select id="findTarget" resultType="com.ssafy.mapmates.dto.application.ApplyTarget">
         SELECT p.id AS post_id, p.member_id AS host_id, p.status AS post_status, p.deadline_at_utc,
                pi.id AS plan_item_id, pi.is_open AS item_open, pi.start_at_utc

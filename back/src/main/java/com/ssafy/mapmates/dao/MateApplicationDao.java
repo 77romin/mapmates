@@ -15,6 +15,8 @@ import com.ssafy.mapmates.dto.mate.ApplicationRow;
 @Mapper
 public interface MateApplicationDao {
     /** 모집글 상태와 공개 일정. 공개 일정이 없으면 planItemId 가 null 인 한 줄. 모집글이 없으면 빈 목록. */
+    Integer lockPlanOfPost(@Param("postId") int postId);
+
     List<ApplyTarget> findTarget(@Param("postId") int postId);
 
     String findMemberStatus(@Param("memberId") int memberId);
