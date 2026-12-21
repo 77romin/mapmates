@@ -14,13 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** HS256 JWT 발급과 검증. payload 는 회원 ID(sub), 역할(role), 만료(exp) 만 담는다. */
+/** HS256 JWT 발급과 검증. payload 는 회원 ID(sub), 역할(role), 만료(exp) 와 소셜 가입 미완료 표시(sp) 만 담는다. */
 @Component
 public class JwtUtil {
     private static final Base64.Encoder ENC = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DEC = Base64.getUrlDecoder();
     private static final String HEADER = ENC.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
-    private static final Pattern PAYLOAD = Pattern.compile("\\{\"sub\":(\\d+),\"role\":\"([A-Z]+)\",\"exp\":(\\d+)}");
+    private static final Pattern PAYLOAD = Pattern.compile("\\{\"sub\":(\\d+),\"role\":\"([A-Z]+)\"(,\"sp\":1)?,\"exp\":(\\d+)}");
 
     private final byte[] secret;
     private final long expireSeconds;
@@ -41,7 +41,8 @@ public class JwtUtil {
 
     public String create(LoginUser user) {
         long exp = clock.instant().getEpochSecond() + expireSeconds;
-        String payload = "{\"sub\":%d,\"role\":\"%s\",\"exp\":%d}".formatted(user.id(), user.role(), exp);
+        String payload = "{\"sub\":%d,\"role\":\"%s\"%s,\"exp\":%d}".formatted(user.id(), user.role(),
+                user.signupPending() ? ",\"sp\":1" : "", exp);
         String body = HEADER + "." + ENC.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         return body + "." + sign(body);
     }
@@ -56,8 +57,8 @@ public class JwtUtil {
             if (!MessageDigest.isEqual(expected, parts[2].getBytes(StandardCharsets.UTF_8))) return null;
             Matcher m = PAYLOAD.matcher(new String(DEC.decode(parts[1]), StandardCharsets.UTF_8));
             if (!m.matches()) return null;
-            if (Long.parseLong(m.group(3)) <= clock.instant().getEpochSecond()) return null;
-            return new LoginUser(Integer.parseInt(m.group(1)), m.group(2));
+            if (Long.parseLong(m.group(4)) <= clock.instant().getEpochSecond()) return null;
+            return new LoginUser(Integer.parseInt(m.group(1)), m.group(2), m.group(3) != null);
         } catch (RuntimeException e) {
             return null;
         }

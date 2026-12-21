@@ -41,4 +41,19 @@ public interface MemberDao {
     int deleteSocialAccounts(@Param("memberId") int memberId);
 
     int closeOpenPostsOf(@Param("memberId") int memberId);
+
+    /** 소셜 계정으로 회원을 찾는다 (A9-1). */
+    Member findBySocial(@Param("provider") String provider, @Param("providerUserId") String providerUserId);
+
+    int insertSocialAccount(@Param("memberId") int memberId, @Param("provider") String provider,
+            @Param("providerUserId") String providerUserId, @Param("email") String email);
+
+    /** 닉네임이 아직 없는 ACTIVE 회원인지. 소셜 가입 마무리 전 상태다. */
+    boolean isSignupIncomplete(@Param("id") int id);
+
+    /** 닉네임이 비어 있을 때만 채운다 (A17). 바뀐 행 수를 준다. */
+    int completeSignupIfPending(@Param("id") int id, @Param("nickname") String nickname,
+            @Param("gender") String gender, @Param("birthYear") Integer birthYear);
+
+    int updateProfileImageIfActive(@Param("id") int id, @Param("key") String key);
 }

@@ -1,6 +1,9 @@
 package com.ssafy.mapmates.service;
 
+import java.time.Year;
+import java.time.ZoneOffset;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -23,6 +26,8 @@ import com.ssafy.mapmates.dto.member.JoinResponse;
 import com.ssafy.mapmates.dto.member.LoginRequest;
 import com.ssafy.mapmates.dto.member.LoginResponse;
 import com.ssafy.mapmates.dto.member.Member;
+import com.ssafy.mapmates.dto.member.SignupRequest;
+import com.ssafy.mapmates.dto.member.SignupResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,13 +43,7 @@ public class AuthService {
     /** 이메일 가입 (A1). 약관은 받은 것만 한 줄씩 남기고, 필수 약관이 빠지면 가입을 막는다. */
     @Transactional
     public JoinResponse join(JoinRequest req) {
-        Map<AgreementCode, Boolean> agreements = new EnumMap<>(AgreementCode.class);
-        for (AgreementRequest a : req.agreements()) agreements.put(a.code(), a.agreed());
-        for (AgreementCode code : AgreementCode.values()) {
-            if (code.required() && !Boolean.TRUE.equals(agreements.get(code))) {
-                throw new ApiException(ErrorCode.REQUIRED_AGREEMENT_MISSING);
-            }
-        }
+        Map<AgreementCode, Boolean> agreements = requireAgreements(req.agreements());
 
         String email = normalizeEmail(req.email());
         if (memberDao.existsByEmail(email)) throw new ApiException(ErrorCode.EMAIL_DUPLICATED);
@@ -63,6 +62,32 @@ public class AuthService {
         }
         agreements.forEach((code, agreed) -> memberDao.insertAgreement(member.getId(), code.name(), agreed, termsVersion));
         return new JoinResponse(member.getId(), member.getNickname());
+    }
+
+    /** 소셜 가입 마무리 (A17). 닉네임이 비어 있는 회원만 할 수 있고, 약관은 이메일 가입과 같은 규칙으로 받는다. */
+    @Transactional
+    public SignupResponse completeSignup(int memberId, SignupRequest req) {
+        Map<AgreementCode, Boolean> agreements = requireAgreements(req.agreements());
+        if (req.birthYear() != null && req.birthYear() > Year.now(ZoneOffset.UTC).getValue()) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "출생연도를 확인해 주세요");
+        }
+        Member member = memberDao.findById(memberId);
+        if (member == null || Member.WITHDRAWN.equals(member.getAccountStatus())) throw new ApiException(ErrorCode.MEMBER_NOT_FOUND);
+        if (Member.SUSPENDED.equals(member.getAccountStatus())) throw new ApiException(ErrorCode.ACCOUNT_SUSPENDED);
+        if (member.getNickname() != null) throw new ApiException(ErrorCode.SIGNUP_ALREADY_DONE);
+        if (memberDao.existsByNickname(req.nickname(), memberId)) throw new ApiException(ErrorCode.NICKNAME_DUPLICATED);
+
+        int updated;
+        try {
+            updated = memberDao.completeSignupIfPending(memberId, req.nickname(),
+                    req.gender() == null ? null : req.gender().name(), req.birthYear());
+        } catch (DuplicateKeyException e) {
+            throw new ApiException(ErrorCode.NICKNAME_DUPLICATED);
+        }
+        // 같은 회원이 동시에 두 번 보낸 경우 한쪽만 통과한다
+        if (updated == 0) throw new ApiException(ErrorCode.SIGNUP_ALREADY_DONE);
+        agreements.forEach((code, agreed) -> memberDao.insertAgreement(memberId, code.name(), agreed, termsVersion));
+        return new SignupResponse(memberId, req.nickname(), member.getPace() == null);
     }
 
     /** 이메일 로그인 (A2). 이메일이 없는 경우와 비밀번호가 틀린 경우를 구분해서 알려 주지 않는다. */
@@ -86,6 +111,18 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AvailableResponse checkEmail(String email) {
         return new AvailableResponse(!memberDao.existsByEmail(normalizeEmail(email)));
+    }
+
+    /** 받은 약관을 코드별로 모은다. 필수 약관에 동의하지 않았으면 막는다. */
+    private static Map<AgreementCode, Boolean> requireAgreements(List<AgreementRequest> requests) {
+        Map<AgreementCode, Boolean> agreements = new EnumMap<>(AgreementCode.class);
+        for (AgreementRequest a : requests) agreements.put(a.code(), a.agreed());
+        for (AgreementCode code : AgreementCode.values()) {
+            if (code.required() && !Boolean.TRUE.equals(agreements.get(code))) {
+                throw new ApiException(ErrorCode.REQUIRED_AGREEMENT_MISSING);
+            }
+        }
+        return agreements;
     }
 
     static String normalizeEmail(String email) {

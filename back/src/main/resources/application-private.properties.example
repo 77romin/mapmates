@@ -7,3 +7,12 @@ mapmates.jwt.secret=
 #spring.datasource.password=
 # 배포 프론트 주소
 #mapmates.cors.allowed-origins=
+#mapmates.front-url=
+# 소셜 로그인. 비워 두면 그 로그인은 꺼진다
+#mapmates.oauth.redirect-base=
+#mapmates.oauth.google.client-id=
+#mapmates.oauth.google.client-secret=
+#mapmates.oauth.kakao.client-id=
+#mapmates.oauth.kakao.client-secret=
+# 프로필 사진을 둘 폴더 (배포 서버에서는 지워지지 않는 경로로)
+#mapmates.upload-dir=
