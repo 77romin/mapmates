@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.ReportDao">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO reports (reporter_id, reported_id, target_type, application_id, review_id, comment_id, reason, detail)
+        VALUES (#{reporterId}, #{reportedId}, #{targetType}, #{applicationId}, #{reviewId}, #{commentId}, #{reason}, #{detail})
+    </insert>
+
+    <select id="findReviewWriter" resultType="int">
+        SELECT reviewer_id FROM reviews WHERE id = #{reviewId}
+    </select>
+
+    <select id="findCommentWriter" resultType="int">
+        SELECT member_id FROM mate_post_comments WHERE id = #{commentId} AND deleted_at_utc IS NULL
+    </select>
+
+    <select id="isApplicationBetween" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM mate_applications a
+            JOIN mate_posts p ON p.id = a.post_id
+            WHERE a.id = #{applicationId}
+              AND ((a.member_id = #{a} AND p.member_id = #{b}) OR (a.member_id = #{b} AND p.member_id = #{a}))
+        )
+    </select>
+
+    <sql id="adminSelect">
+        SELECT r.id, r.target_type, r.reason, r.detail, r.status, r.application_id, r.review_id, r.comment_id,
+               c.content AS comment_content, r.admin_memo, r.handled_by, r.created_at_utc, r.handled_at_utc,
+               r.reporter_id, rp.nickname AS reporter_nickname,
+               r.reported_id, rd.nickname AS reported_nickname, rd.account_status AS reported_account_status,
+               (SELECT COUNT(*) FROM reports x WHERE x.reported_id = r.reported_id) AS reported_report_count
+        FROM reports r
+        JOIN members rp ON rp.id = r.reporter_id
+        JOIN members rd ON rd.id = r.reported_id
+        LEFT JOIN mate_post_comments c ON c.id = r.comment_id
+    </sql>
+
+    <select id="findForAdmin" resultType="com.ssafy.mapmates.dto.report.AdminReportRow">
+        <include refid="adminSelect" />
+        <where>
+            <if test="status != null">r.status = #{status}</if>
+        </where>
+        ORDER BY r.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countForAdmin" resultType="long">
+        SELECT COUNT(*) FROM reports r
+        <where>
+            <if test="status != null">r.status = #{status}</if>
+        </where>
+    </select>
+
+    <select id="findOneForAdmin" resultType="com.ssafy.mapmates.dto.report.AdminReportRow">
+        <include refid="adminSelect" />
+        WHERE r.id = #{id}
+    </select>
+
+    <!-- 접수로 되돌리면 처리자와 처리 시각을 비운다. 메모는 보냈을 때만 바꾼다. -->
+    <update id="updateStatus">
+        UPDATE reports
+        SET status = #{status},
+            handled_by = IF(#{status} = 'DONE', #{adminId}, NULL),
+            handled_at_utc = IF(#{status} = 'DONE', UTC_TIMESTAMP(), NULL)
+            <if test="memo != null">, admin_memo = #{memo}</if>
+        WHERE id = #{id}
+    </update>
+</mapper>

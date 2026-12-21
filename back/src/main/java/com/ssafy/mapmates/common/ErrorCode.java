@@ -38,7 +38,14 @@ public enum ErrorCode {
     SLOT_FULL(HttpStatus.CONFLICT, "이미 동행이 정해진 일정이 있어요"),
     COMPANION_NOT_ACCEPTED(HttpStatus.CONFLICT, "진행 중인 동행이 아니에요"),
     SCHEDULE_NOT_ENDED(HttpStatus.CONFLICT, "일정이 끝난 뒤에 완료할 수 있어요"),
-    COMPLETE_ALREADY_PRESSED(HttpStatus.CONFLICT, "이미 완료를 눌렀어요");
+    COMPLETE_ALREADY_PRESSED(HttpStatus.CONFLICT, "이미 완료를 눌렀어요"),
+
+    // 사용자 보호
+    REPORT_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 신고할 수 없어요"),
+    REPORT_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "신고할 대상을 찾을 수 없어요"),
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 신고예요"),
+    BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없어요"),
+    ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요");
 
     private final HttpStatus status;
     private final String message;
