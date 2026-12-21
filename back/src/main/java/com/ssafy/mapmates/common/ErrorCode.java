@@ -63,6 +63,11 @@ public enum ErrorCode {
     POST_HAS_APPLICATIONS(HttpStatus.CONFLICT, "동행 요청을 받은 모집글은 지울 수 없어요. 모집 종료를 써 주세요"),
     POST_HAS_REPORTED_COMMENTS(HttpStatus.CONFLICT, "신고된 댓글이 있는 글은 지울 수 없어요. 모집 종료를 써 주세요"),
 
+    // 모집글 댓글
+    COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 댓글이에요"),
+    REPLY_DEPTH_EXCEEDED(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없어요"),
+    COMMENT_DELETED(HttpStatus.CONFLICT, "삭제된 댓글에는 답글을 달 수 없어요"),
+
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),
     APPLICATION_DUPLICATED(HttpStatus.CONFLICT, "이 모집글에 이미 보낸 요청이 있어요"),
