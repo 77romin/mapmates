@@ -1,0 +1,45 @@
+package com.ssafy.mapmates.common;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 에러 응답의 code 값. 이름은 도메인_이유 대문자로 짓는다. 프론트는 이 값으로 분기한다 (D29).
+ * message 는 기본 문구이고, 던질 때 바꿀 수 있다.
+ */
+public enum ErrorCode {
+    // 공통
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 형식이 올바르지 않아요"),
+    LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요"),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없어요"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없어요"),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했어요"),
+
+    // 회원 · 인증
+    REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요"),
+    CONFIRM_TEXT_MISMATCH(HttpStatus.BAD_REQUEST, "확인 문구가 맞지 않아요"),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
+    ACCOUNT_WITHDRAWN(HttpStatus.FORBIDDEN, "탈퇴한 계정이에요"),
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 계정이에요"),
+    SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "가입을 먼저 마무리해 주세요"),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "없거나 탈퇴한 회원이에요"),
+    EMAIL_DUPLICATED(HttpStatus.CONFLICT, "이미 가입한 이메일이에요"),
+    NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임이에요"),
+    WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 동행을 먼저 정리해 주세요");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String message() {
+        return message;
+    }
+}

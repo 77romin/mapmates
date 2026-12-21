@@ -1,0 +1,9 @@
+# 이 파일을 application-private.properties 로 복사한 뒤 값을 채우세요. (git 에 올라가지 않습니다)
+# 배포 서버에서는 반드시 바꾼다
+mapmates.jwt.secret=
+# 배포 DB
+#spring.datasource.url=
+#spring.datasource.username=
+#spring.datasource.password=
+# 배포 프론트 주소
+#mapmates.cors.allowed-origins=

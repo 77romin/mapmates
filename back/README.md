@@ -1,0 +1,65 @@
+# 너랑 갈.지도 (MapMates) Backend
+
+AI 여행 동행 매칭 서비스의 REST API 서버. Java 21, Spring Boot 4, MyBatis, MySQL 8.
+
+설계 문서(기능 정의서, ERD, API 명세서)는 팀 Notion 에 있다. 이 저장소는 API 명세서 v0.4.1, ERD v5.1 을 따른다.
+
+## 로컬 실행
+
+1. DB 를 만들고 마이그레이션을 번호 순서대로 실행한다.
+
+   ```
+   mysql -u ssafy -p -e "CREATE DATABASE mapmates3 DEFAULT CHARACTER SET utf8mb4"
+   mysql -u ssafy -p mapmates3 < sql/migration/V001__init_schema.sql
+   ```
+
+2. 서버를 띄운다. (http://localhost:8080)
+
+   ```
+   ./mvnw spring-boot:run
+   ```
+
+배포 값과 개인 키는 `src/main/resources/application-private.properties` 에 둔다. 이 파일은 git 에 올리지 않는다. 항목은 같은 폴더의 `.example` 파일을 본다.
+
+## 테스트
+
+API 테스트는 로컬 MySQL 의 `mapmates3_test` 를 쓴다. 같은 마이그레이션을 이 DB 에도 실행해 둔다.
+
+```
+./mvnw test
+```
+
+## DB 변경
+
+`sql/migration/V002__설명.sql` 처럼 새 번호 파일을 추가한다. 병합된 파일은 고치지 않는다. 번호는 먼저 팀에 알리고 쓴다.
+
+## 패키지
+
+```
+com.ssafy.mapmates
+├── controller  요청 형식 검증, 서비스 호출
+├── service     비즈니스 규칙, 권한 검증, 상태 전이, 트랜잭션
+├── dao         MyBatis Mapper (SQL 은 resources/mapper)
+├── dto         요청(XxxRequest), 응답(XxxResponse), 테이블 매핑(Xxx)
+├── config      Web 설정 (CORS, 인터셉터)
+└── common      에러 코드, 공통 예외 처리, JWT, 로그인 회원 주입, 목록 응답
+```
+
+- 에러는 `{ "code": "EMAIL_DUPLICATED", "message": "..." }` 와 HTTP 상태로 답한다. 새 에러는 `common/ErrorCode` 에 추가한다.
+- 로그인이 필요한 API 는 컨트롤러 파라미터에 `@LoginMember LoginUser user` 를 받는다. 관리자 API 는 `@LoginMember(admin = true)`.
+- 목록은 `PageResponse` (items, page, size, total) 로 답한다. size 는 기본 20, 상한 50.
+
+## 구현된 API
+
+| ID | 메서드 | 경로 | 하는 일 |
+|---|---|---|---|
+| A1 | POST | /api/auth/join | 이메일 가입 |
+| A2 | POST | /api/auth/login | 이메일 로그인 |
+| A3 | POST | /api/auth/logout | 로그아웃 |
+| A4 | GET | /api/members/me | 내 정보 |
+| A5 | PUT | /api/members/me | 닉네임·자기소개 수정 |
+| A6 | DELETE | /api/members/me | 탈퇴 |
+| A7 | PUT | /api/members/me/profile | 나의 여행 성향 저장 |
+| A8 | GET | /api/members/{memberId}/profile | 여행자 공개 프로필 |
+| A12 | GET | /api/members/nickname/check | 닉네임 중복 확인 |
+| A16 | POST | /api/auth/email/check | 이메일 중복 확인 |

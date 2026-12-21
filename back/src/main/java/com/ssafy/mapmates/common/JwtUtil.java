@@ -1,0 +1,75 @@
+package com.ssafy.mapmates.common;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/** HS256 JWT 발급과 검증. payload 는 회원 ID(sub), 역할(role), 만료(exp) 만 담는다. */
+@Component
+public class JwtUtil {
+    private static final Base64.Encoder ENC = Base64.getUrlEncoder().withoutPadding();
+    private static final Base64.Decoder DEC = Base64.getUrlDecoder();
+    private static final String HEADER = ENC.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+    private static final Pattern PAYLOAD = Pattern.compile("\\{\"sub\":(\\d+),\"role\":\"([A-Z]+)\",\"exp\":(\\d+)}");
+
+    private final byte[] secret;
+    private final long expireSeconds;
+    private final Clock clock;
+
+    @Autowired
+    public JwtUtil(@Value("${mapmates.jwt.secret}") String secret,
+            @Value("${mapmates.jwt.expire-minutes}") long expireMinutes) {
+        this(secret, expireMinutes, Clock.systemUTC());
+    }
+
+    JwtUtil(String secret, long expireMinutes, Clock clock) {
+        if (secret == null || secret.isBlank()) throw new IllegalStateException("mapmates.jwt.secret 이 비어 있다");
+        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+        this.expireSeconds = expireMinutes * 60;
+        this.clock = clock;
+    }
+
+    public String create(LoginUser user) {
+        long exp = clock.instant().getEpochSecond() + expireSeconds;
+        String payload = "{\"sub\":%d,\"role\":\"%s\",\"exp\":%d}".formatted(user.id(), user.role(), exp);
+        String body = HEADER + "." + ENC.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+        return body + "." + sign(body);
+    }
+
+    /** 서명이 맞고 만료 전이면 회원 정보를, 아니면 null 을 준다. */
+    public LoginUser parse(String token) {
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length != 3) return null;
+            String body = parts[0] + "." + parts[1];
+            byte[] expected = sign(body).getBytes(StandardCharsets.UTF_8);
+            if (!MessageDigest.isEqual(expected, parts[2].getBytes(StandardCharsets.UTF_8))) return null;
+            Matcher m = PAYLOAD.matcher(new String(DEC.decode(parts[1]), StandardCharsets.UTF_8));
+            if (!m.matches()) return null;
+            if (Long.parseLong(m.group(3)) <= clock.instant().getEpochSecond()) return null;
+            return new LoginUser(Integer.parseInt(m.group(1)), m.group(2));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String sign(String data) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+            return ENC.encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
