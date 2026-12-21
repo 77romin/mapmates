@@ -94,6 +94,8 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </delete>
 
+    <!-- 아래 두 쿼리는 FOR SHARE 로 읽는다. 일반 SELECT 는 트랜잭션 처음 스냅숏을 보여서,
+         그 사이 들어온 동행 요청을 놓칠 수 있다. -->
     <!-- 진행 중이거나 끝난 동행 요청(대기·수락·완료)에 들어간 항목. 시각·장소·비용을 못 바꾼다.
          거절·취소·만료된 요청은 잠그지 않는다. -->
     <select id="findLockedItemIds" resultType="int">
@@ -103,6 +105,7 @@
         JOIN plan_items pi ON pi.id = ai.plan_item_id
         WHERE pi.plan_id = #{planId}
           AND ma.status IN ('PENDING', 'ACCEPTED', 'COMPLETED', 'NOT_COMPLETED')
+        FOR SHARE
     </select>
 
     <!-- 상태와 상관없이 동행 요청 기록이 남은 항목. 기록(FK)이 있어 지울 수 없다. -->
@@ -111,6 +114,7 @@
         FROM mate_application_items ai
         JOIN plan_items pi ON pi.id = ai.plan_item_id
         WHERE pi.plan_id = #{planId}
+        FOR SHARE
     </select>
 
     <select id="findExistingAttractionNos" resultType="int">
