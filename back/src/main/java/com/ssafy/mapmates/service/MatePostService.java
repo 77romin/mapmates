@@ -37,6 +37,7 @@ import com.ssafy.mapmates.dto.post.MatePostRequest;
 import com.ssafy.mapmates.dto.post.MatePostSearch;
 import com.ssafy.mapmates.dto.post.MyApplicationRow;
 import com.ssafy.mapmates.dto.post.PostItemRow;
+import com.ssafy.mapmates.dto.post.RegionCountsResponse;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
@@ -53,6 +54,8 @@ public class MatePostService {
     static final String DEFAULT_COVER_IMAGE = "/images/post/default.png";
     private static final Set<String> STATUSES = Set.of(OPEN, CLOSED, "ENDED");
     private static final Set<String> SORTS = Set.of("NEW", "DEADLINE", "START_DATE");
+    private static final int REGION_DEFAULT_SIZE = 5;
+    private static final int REGION_MAX_SIZE = 20;
 
     private final MatePostDao matePostDao;
     private final PlanService planService;
@@ -79,13 +82,8 @@ public class MatePostService {
     /** C2 모집글 상세. 누구나 본다. 차단 관계면 403. */
     @Transactional(readOnly = true)
     public MatePostDetailResponse get(int postId, Integer viewerId) {
-        MatePost p = findPost(postId);
+        MatePost p = requireVisiblePost(postId, viewerId);
         boolean mine = viewerId != null && viewerId == p.getMemberId();
-        // 정지·탈퇴한 회원의 글은 목록처럼 상세도 남에게 보이지 않는다
-        if (!mine && !Member.ACTIVE.equals(p.getHostAccountStatus())) throw new ApiException(ErrorCode.POST_NOT_FOUND);
-        if (viewerId != null && !mine && matePostDao.existsBlockBetween(viewerId, p.getMemberId())) {
-            throw new ApiException(ErrorCode.BLOCKED_RELATION);
-        }
         ZoneId zone = ZoneId.of(p.getTimeZone());
         List<PostItemRow> rows = publicItems(List.of(postId)).getOrDefault(postId, List.of());
         List<RouteItem> route = rows.stream()
@@ -193,8 +191,48 @@ public class MatePostService {
     }
 
     // ---------------------------------------------------------------------
+    // C13 지역별 모집 수 · 모집 자동 마감 배치
+    // ---------------------------------------------------------------------
+
+    /** C13 지역별 모집 수. 목록(C1)의 모집 중 글과 같은 기준으로 센다. 로그인했으면 차단 관계인 회원의 글은 뺀다. */
+    @Transactional(readOnly = true)
+    public RegionCountsResponse regionCounts(Integer viewerId, Integer size) {
+        int limit = size == null || size < 1 ? REGION_DEFAULT_SIZE : Math.min(size, REGION_MAX_SIZE);
+        return new RegionCountsResponse(matePostDao.countOpenByRegion(viewerId, limit));
+    }
+
+    /**
+     * 모집 자동 마감 (UC19). 마감이 지난 모집 중 글은 CLOSED, 공개 일정이 모두 끝난 글은 ENDED 로 바꾼다.
+     * 닫히는 글의 대기 요청은 모집 종료(C5)처럼 만료한다. 조건부 UPDATE 라 여러 번 돌아도 결과가 같다.
+     */
+    @Transactional
+    public AutoCloseResult autoClose() {
+        int expired = matePostDao.expirePendingOfDeadlinePassed() + matePostDao.expirePendingOfFinished();
+        int closed = matePostDao.closeDeadlinePassed();
+        int ended = matePostDao.endFinished();
+        return new AutoCloseResult(closed, ended, expired);
+    }
+
+    public record AutoCloseResult(int closed, int ended, int expiredApplications) {
+    }
+
+    // ---------------------------------------------------------------------
     // 검증과 변환
     // ---------------------------------------------------------------------
+
+    /**
+     * 남이 볼 수 있는 모집글인지 본다. 상세(C2)와 댓글(C10·C11)이 같이 쓴다.
+     * 정지·탈퇴한 회원의 글은 본인 말고는 404, 차단 관계면 403 이다.
+     */
+    MatePost requireVisiblePost(int postId, Integer viewerId) {
+        MatePost p = findPost(postId);
+        boolean mine = viewerId != null && viewerId == p.getMemberId();
+        if (!mine && !Member.ACTIVE.equals(p.getHostAccountStatus())) throw new ApiException(ErrorCode.POST_NOT_FOUND);
+        if (viewerId != null && !mine && matePostDao.existsBlockBetween(viewerId, p.getMemberId())) {
+            throw new ApiException(ErrorCode.BLOCKED_RELATION);
+        }
+        return p;
+    }
 
     private MatePost findPost(int postId) {
         MatePost post = matePostDao.findById(postId);

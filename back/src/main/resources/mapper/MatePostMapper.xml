@@ -250,4 +250,65 @@
     <delete id="delete">
         DELETE FROM mate_posts WHERE id = #{id}
     </delete>
+    <!-- C13. 목록(C1) 모집 중 글과 같은 기준: 마감 전이고 공개·모집 중 일정이 있는 글. 해외는 도시, 국내는 시·도로 묶는다 -->
+    <select id="countOpenByRegion" resultType="com.ssafy.mapmates.dto.post.RegionCount">
+        SELECT COALESCE(c.name_ko, s.sido_name) AS name,
+               COALESCE(c.country_code, 'KR') AS country_code,
+               pl.city_id,
+               CASE WHEN pl.city_id IS NULL THEN pl.area_code END AS area_code,
+               COUNT(*) AS open_count
+        <include refid="postFrom"/>
+        WHERE p.status = 'OPEN'
+          AND m.account_status = 'ACTIVE'
+          AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
+          AND (pl.city_id IS NOT NULL OR pl.area_code IS NOT NULL)
+          AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id = pl.id AND pi.is_public = 1 AND pi.is_open = 1)
+          <if test="viewerId != null">
+              AND NOT EXISTS (
+                  SELECT 1 FROM member_blocks b
+                  WHERE (b.blocker_id = #{viewerId} AND b.blocked_id = p.member_id)
+                     OR (b.blocker_id = p.member_id AND b.blocked_id = #{viewerId})
+              )
+          </if>
+        GROUP BY COALESCE(c.name_ko, s.sido_name), COALESCE(c.country_code, 'KR'), pl.city_id,
+                 CASE WHEN pl.city_id IS NULL THEN pl.area_code END
+        ORDER BY open_count DESC, name
+        LIMIT #{size}
+    </select>
+
+    <!-- 자동 마감 배치 (UC19). 요청을 먼저 만료한 뒤 글 상태를 바꾼다 -->
+    <update id="expirePendingOfDeadlinePassed">
+        UPDATE mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.status = 'PENDING' AND p.status = 'OPEN' AND p.deadline_at_utc &lt;= UTC_TIMESTAMP()
+    </update>
+
+    <update id="closeDeadlinePassed">
+        UPDATE mate_posts SET status = 'CLOSED', close_reason = NULL
+        WHERE status = 'OPEN' AND deadline_at_utc &lt;= UTC_TIMESTAMP()
+    </update>
+
+    <!-- 공개 일정이 하나 이상 있고, 그 일정이 모두 끝난 글 (끝 시각이 없으면 시작 시각으로 본다) -->
+    <sql id="finishedPost">
+        p.status IN ('OPEN', 'CLOSED')
+        AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1)
+        AND NOT EXISTS (
+            SELECT 1 FROM plan_items pi
+            WHERE pi.plan_id = p.plan_id AND pi.is_public = 1
+              AND (COALESCE(pi.end_at_utc, pi.start_at_utc) IS NULL OR COALESCE(pi.end_at_utc, pi.start_at_utc) &gt; UTC_TIMESTAMP())
+        )
+    </sql>
+
+    <update id="expirePendingOfFinished">
+        UPDATE mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.status = 'PENDING' AND <include refid="finishedPost"/>
+    </update>
+
+    <update id="endFinished">
+        UPDATE mate_posts p SET p.status = 'ENDED'
+        WHERE <include refid="finishedPost"/>
+    </update>
 </mapper>

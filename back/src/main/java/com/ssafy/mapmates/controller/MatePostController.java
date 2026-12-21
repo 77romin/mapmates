@@ -22,6 +22,7 @@ import com.ssafy.mapmates.dto.post.MatePostDetailResponse;
 import com.ssafy.mapmates.dto.post.MatePostIdResponse;
 import com.ssafy.mapmates.dto.post.MatePostRequest;
 import com.ssafy.mapmates.dto.post.MatePostSearch;
+import com.ssafy.mapmates.dto.post.RegionCountsResponse;
 import com.ssafy.mapmates.service.MatePostService;
 
 import jakarta.validation.Valid;
@@ -55,6 +56,13 @@ public class MatePostController {
         MatePostSearch q = new MatePostSearch(countryCode, cityId, areaCode, siGunGuCode, from, to, partialAvailable,
                 gender, excludeClosingSoon, purpose, maxBudgetKrw, category, status, sort, swLat, swLng, neLat, neLng, null);
         return matePostService.search(q, user == null ? null : user.id(), page, size);
+    }
+
+    /** C13 홈의 지역별 모집 수 */
+    @GetMapping("/region-counts")
+    public RegionCountsResponse regionCounts(@LoginMember(required = false) LoginUser user,
+            @RequestParam(required = false) Integer size) {
+        return matePostService.regionCounts(user == null ? null : user.id(), size);
     }
 
     /** C2 */
