@@ -25,7 +25,20 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "없거나 탈퇴한 회원이에요"),
     EMAIL_DUPLICATED(HttpStatus.CONFLICT, "이미 가입한 이메일이에요"),
     NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임이에요"),
-    WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 동행을 먼저 정리해 주세요");
+    WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 동행을 먼저 정리해 주세요"),
+
+    // 동행 요청 · 진행
+    APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),
+    BLOCKED_RELATION(HttpStatus.FORBIDDEN, "함께할 수 없는 상대예요"),
+    POST_CLOSED(HttpStatus.CONFLICT, "마감된 모집글이에요"),
+    APPLICATION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리했거나 취소된 요청이에요"),
+    COUNTERPART_INACTIVE(HttpStatus.CONFLICT, "탈퇴했거나 정지된 회원의 요청이에요"),
+    HARD_CONDITION_MISMATCH(HttpStatus.CONFLICT, "모집글의 필수 조건과 맞지 않아요"),
+    SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "이미 확정된 다른 동행과 시간이 겹쳐요"),
+    SLOT_FULL(HttpStatus.CONFLICT, "이미 동행이 정해진 일정이 있어요"),
+    COMPANION_NOT_ACCEPTED(HttpStatus.CONFLICT, "진행 중인 동행이 아니에요"),
+    SCHEDULE_NOT_ENDED(HttpStatus.CONFLICT, "일정이 끝난 뒤에 완료할 수 있어요"),
+    COMPLETE_ALREADY_PRESSED(HttpStatus.CONFLICT, "이미 완료를 눌렀어요");
 
     private final HttpStatus status;
     private final String message;

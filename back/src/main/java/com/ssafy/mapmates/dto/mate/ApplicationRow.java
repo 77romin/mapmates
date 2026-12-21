@@ -1,0 +1,35 @@
+package com.ssafy.mapmates.dto.mate;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import lombok.Data;
+
+/** 받은 요청·확정 동행 목록의 한 줄. 내부용. counterpart 는 목록을 보는 사람의 상대다. */
+@Data
+public class ApplicationRow {
+    private int applicationId;
+    private int postId;
+    private String postTitle;
+    private String status;
+    private LocalDateTime createdAtUtc;
+    private String timeZone;
+    private int hostId;
+
+    private int counterpartId;
+    private String counterpartNickname;
+    private String counterpartProfileImageKey;
+    private String counterpartGrade;
+    private String counterpartStatus;
+
+    private Integer matchResultId;
+    private BigDecimal scoreFinal;
+
+    private boolean hostDone;
+    private boolean mateDone;
+    private String openChatUrl;
+    private boolean blocked;
+    private boolean scheduleEnded;
+    private Integer reviewScore;
+    private String reviewComment;
+}
