@@ -51,7 +51,6 @@ src/
     ├── board/               BoardDetailView(상세·댓글), BoardFormView(글쓰기·수정)
     ├── admin/               AdminLayout(관리자 메뉴), AdminBatchView(배치 작업)
     ├── NotFoundView.vue     없는 주소
-    ├── NewsView.vue         여행 뉴스
     └── Login / Join / FindPassword / MyPage
 ```
 
@@ -68,7 +67,6 @@ src/
 | 핫플레이스 | 지도 클릭으로 위치 선택, 사진 업로드·미리보기, 지도 핀 |
 | 커뮤니티 | 공지·게시판 목록(`/board`)·상세(`/board/:id`)·작성(`/board/write`)·수정(`/board/:id/edit`)·삭제, 검색, 댓글 |
 | 관리자 (`/admin/batch`) | 배치 작업 카드(최근 결과, 지금 실행), 작업별 실행 이력. 실행 중이면 3초마다 새로 고침 |
-| 여행 뉴스 | 키워드별 뉴스 목록 |
 | 회원 | 로그인(아이디 저장), 회원가입, 비밀번호 찾기, 마이페이지(취향 태그, 출발지, 탈퇴) |
 | AI 길잡이 | 여행 도우미(사용한 도구 표시, 추천 장소 담기), 문서 Q&A(업로드, 문서 참고 여부·출처) |
 
