@@ -18,7 +18,10 @@ import com.ssafy.mapmates.common.PageResponse;
 import com.ssafy.mapmates.dto.plan.PlanRequest;
 import com.ssafy.mapmates.dto.plan.PlanResponse;
 import com.ssafy.mapmates.dto.plan.PlanSummaryResponse;
+import com.ssafy.mapmates.dto.route.RouteRequest;
+import com.ssafy.mapmates.dto.route.RouteResponse;
 import com.ssafy.mapmates.service.PlanService;
+import com.ssafy.mapmates.service.RouteService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PlanController {
     private final PlanService planService;
+    private final RouteService routeService;
 
     /** B1 */
     @GetMapping
@@ -61,5 +65,11 @@ public class PlanController {
     public Map<String, Boolean> delete(@LoginMember LoginUser user, @PathVariable int planId) {
         planService.delete(user.id(), planId);
         return Map.of("deleted", true);
+    }
+
+    /** B6 장소 사이 경로. 로그인한 회원만 쓴다. */
+    @PostMapping("/route")
+    public RouteResponse route(@LoginMember LoginUser user, @Valid @RequestBody RouteRequest req) {
+        return routeService.route(req);
     }
 }
