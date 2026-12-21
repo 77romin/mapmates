@@ -130,6 +130,7 @@ public class MatePostService {
     /** C4 모집글 수정. 진행 중 요청에 들어간 일정은 공개를 끌 수 없고, 확정된 일정은 다시 열지 않는다. */
     @Transactional
     public MatePostIdResponse update(int memberId, int postId, MatePostRequest req) {
+        lockForHostChange(memberId, postId);
         MatePost saved = findOwnedPost(memberId, postId);
         if ("ENDED".equals(saved.getStatus())) throw new ApiException(ErrorCode.POST_CLOSED);
         if (saved.getPlanId() != req.planId()) {
@@ -140,10 +141,10 @@ public class MatePostService {
         Set<Integer> publicIds = new LinkedHashSet<>(req.publicPlanItemIds());
         Set<Integer> openIds = new LinkedHashSet<>(req.openPlanItemIds());
         Set<Integer> accepted = new HashSet<>(matePostDao.findItemIdsInAcceptedApplications(postId));
-        checkItems(plan, publicIds, openIds, accepted);
-        if (!publicIds.containsAll(matePostDao.findItemIdsInActiveApplications(postId))) {
-            throw new ApiException(ErrorCode.POST_ITEM_IN_USE);
-        }
+        Set<Integer> inUse = new HashSet<>(matePostDao.findItemIdsInActiveApplications(postId));
+        // 확정된 일정은 openPlanItemIds 에 있어도 다시 열지 않는다. 그래서 동행이 다 찬 글도 제목 등을 고칠 수 있다.
+        checkItems(plan, publicIds, openIds, inUse);
+        if (!publicIds.containsAll(inUse)) throw new ApiException(ErrorCode.POST_ITEM_IN_USE);
 
         MatePost post = toPost(req, plan);
         post.setId(postId);
@@ -160,6 +161,7 @@ public class MatePostService {
     /** C5 모집 종료. 확정 동행은 그대로 두고, 대기 요청은 만료한다. */
     @Transactional
     public MatePostIdResponse close(int memberId, int postId) {
+        lockForHostChange(memberId, postId);
         findOwnedPost(memberId, postId);
         if (matePostDao.closeIfOpen(postId) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
         matePostDao.expirePendingApplications(postId);
@@ -172,6 +174,7 @@ public class MatePostService {
      */
     @Transactional
     public void delete(int memberId, int postId) {
+        lockForHostChange(memberId, postId);
         MatePost post = findOwnedPost(memberId, postId);
         if (matePostDao.countApplications(postId) > 0) throw new ApiException(ErrorCode.POST_HAS_APPLICATIONS);
         matePostDao.deleteReplies(postId);
@@ -198,10 +201,21 @@ public class MatePostService {
     }
 
     /**
-     * 고른 일정이 이 일정의 항목인지, 함께할 일정이 보여 줄 일정 안에 있는지,
-     * 아직 시작하지 않았는지 본다. 이미 확정된 일정(accepted)은 지난 일정이어도 그대로 둘 수 있다.
+     * 수정·종료·삭제 전에 모집자 회원 줄 → 일정 줄 순서로 잠근다.
+     * 수락(D4)은 회원 줄을, 요청(D1)과 일정 수정(B4)은 일정 줄을 잡아서 그동안 끼어들지 못한다.
+     * 잠금보다 먼저 일반 SELECT 를 하면 그 시점 스냅숏을 보게 되므로, 반드시 맨 처음에 부른다.
+     * 남의 글이면 내 회원 줄만 잠기고 뒤에서 403 이 난다.
      */
-    private void checkItems(Plan plan, Set<Integer> publicIds, Set<Integer> openIds, Set<Integer> accepted) {
+    private void lockForHostChange(int memberId, int postId) {
+        matePostDao.lockMember(memberId);
+        matePostDao.lockPlanOfPost(postId);
+    }
+
+    /**
+     * 고른 일정이 이 일정의 항목인지, 함께할 일정이 보여 줄 일정 안에 있는지,
+     * 아직 시작하지 않았는지 본다. 진행 중 요청(대기·수락)에 들어간 일정(inUse)은 지난 일정이어도 그대로 둘 수 있다.
+     */
+    private void checkItems(Plan plan, Set<Integer> publicIds, Set<Integer> openIds, Set<Integer> inUse) {
         Map<Integer, PlanItem> items = new LinkedHashMap<>();
         planService.items(plan.getId()).forEach(it -> items.put(it.getId(), it));
         if (!items.keySet().containsAll(publicIds)) throw new ApiException(ErrorCode.PLAN_ITEM_NOT_FOUND);
@@ -211,10 +225,7 @@ public class MatePostService {
         for (Integer id : publicIds) {
             PlanItem it = items.get(id);
             boolean started = it.getStartAtUtc() == null || !it.getStartAtUtc().isAfter(now);
-            if (started && !accepted.contains(id)) throw new ApiException(ErrorCode.POST_ITEM_PAST);
-        }
-        if (openIds.stream().allMatch(accepted::contains)) {
-            throw new ApiException(ErrorCode.POST_ITEM_INVALID, "아직 동행이 정해지지 않은 일정을 하나 이상 열어 주세요");
+            if (started && !inUse.contains(id)) throw new ApiException(ErrorCode.POST_ITEM_PAST);
         }
     }
 
