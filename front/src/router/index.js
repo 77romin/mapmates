@@ -15,7 +15,6 @@ const routes = [
   { path: '/board/write', name: 'board-write', component: () => import('@/views/board/BoardFormView.vue'), meta: { auth: true } },
   { path: '/board/:id(\\d+)', name: 'board-detail', component: () => import('@/views/board/BoardDetailView.vue'), props: true },
   { path: '/board/:id(\\d+)/edit', name: 'board-edit', component: () => import('@/views/board/BoardFormView.vue'), props: true, meta: { auth: true } },
-  { path: '/news', name: 'news', component: () => import('@/views/NewsView.vue') },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   { path: '/join', name: 'join', component: () => import('@/views/JoinView.vue') },
   { path: '/find-password', name: 'find-password', component: () => import('@/views/FindPasswordView.vue') },

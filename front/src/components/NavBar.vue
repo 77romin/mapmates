@@ -17,7 +17,6 @@ const menus = [
   { to: '/culture', label: '공연·행사', icon: 'bi-ticket-perforated' },
   { to: '/hotplaces', label: '핫플', icon: 'bi-camera' },
   { to: '/board', label: '커뮤니티', icon: 'bi-chat-square-text' },
-  { to: '/news', label: '뉴스', icon: 'bi-newspaper' },
 ]
 
 // 줄어드는 헤더: 조금이라도 내려가면 낮아지고 그림자가 생긴다
