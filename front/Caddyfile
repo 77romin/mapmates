@@ -1,0 +1,18 @@
+# 배포용 웹 서버 설정 (front/Dockerfile 이 이미지에 넣는다).
+# SITE_ADDRESS 가 도메인이면 HTTPS 인증서를 자동으로 받고, ":80" 이면 HTTP 로만 연다.
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# API 와 올린 프로필 사진은 백엔드로 넘긴다
+	@back path /api/* /images/profile/*
+	handle @back {
+		reverse_proxy back:8080
+	}
+
+	# 나머지는 빌드한 화면. 없는 경로는 index.html 로 보내 Vue Router 가 처리한다
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
