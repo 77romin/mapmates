@@ -16,6 +16,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PreDestroy;
@@ -30,12 +31,17 @@ public class SpringAiLlmClient implements LlmClient {
     // 가상 스레드라 기다리는 호출이 많아도 스레드를 아끼지 않아도 된다
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public SpringAiLlmClient(ChatModel chatModel) {
+    private final boolean keySet;
+
+    public SpringAiLlmClient(ChatModel chatModel, @Value("${spring.ai.openai.api-key:not-set}") String apiKey) {
         this.chatModel = chatModel;
+        this.keySet = !apiKey.isBlank() && !"not-set".equals(apiKey);
     }
 
     @Override
     public LlmReply call(String system, String user, double temperature, Duration timeout) {
+        // 키가 없으면 부르지 않는다. 조건 뽑기는 폼 안내, 이유 설명은 템플릿으로 간다
+        if (!keySet) throw new LlmException("LLM 키가 설정되지 않았어요", 0, null);
         Prompt prompt = new Prompt(List.of(new SystemMessage(system), new UserMessage(user)),
                 ChatOptions.builder().temperature(temperature).build());
         long started = System.nanoTime();
