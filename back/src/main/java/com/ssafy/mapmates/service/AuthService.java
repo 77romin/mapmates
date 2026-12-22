@@ -36,11 +36,15 @@ import lombok.RequiredArgsConstructor;
 public class AuthService {
     private final MemberDao memberDao;
     private final JwtUtil jwtUtil;
+    private final EmailVerificationService emailVerification;
 
     @Value("${mapmates.terms-version}")
     private String termsVersion;
 
-    /** 이메일 가입 (A1). 약관은 받은 것만 한 줄씩 남기고, 필수 약관이 빠지면 가입을 막는다. */
+    /**
+     * 이메일 가입 (A1). 약관은 받은 것만 한 줄씩 남기고, 필수 약관이 빠지면 가입을 막는다.
+     * 이메일은 인증(A18, A19)을 마친 것만 받는다.
+     */
     @Transactional
     public JoinResponse join(JoinRequest req) {
         Map<AgreementCode, Boolean> agreements = requireAgreements(req.agreements());
@@ -48,6 +52,7 @@ public class AuthService {
         String email = normalizeEmail(req.email());
         if (memberDao.existsByEmail(email)) throw new ApiException(ErrorCode.EMAIL_DUPLICATED);
         if (memberDao.existsByNickname(req.nickname(), null)) throw new ApiException(ErrorCode.NICKNAME_DUPLICATED);
+        if (!emailVerification.allowsJoin(email)) throw new ApiException(ErrorCode.EMAIL_NOT_VERIFIED);
 
         Member member = new Member();
         member.setEmail(email);
@@ -61,6 +66,7 @@ public class AuthService {
             throw new ApiException(isEmailKey(e) ? ErrorCode.EMAIL_DUPLICATED : ErrorCode.NICKNAME_DUPLICATED);
         }
         agreements.forEach((code, agreed) -> memberDao.insertAgreement(member.getId(), code.name(), agreed, termsVersion));
+        emailVerification.consume(email);
         return new JoinResponse(member.getId(), member.getNickname());
     }
 

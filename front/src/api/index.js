@@ -7,6 +7,8 @@ export const authApi = {
   login: (email, password) => http.post('/auth/login', { email, password }), // A2
   logout: () => http.post('/auth/logout'), // A3
   checkEmail: (email) => http.post('/auth/email/check', { email }), // A16
+  sendEmailCode: (email) => http.post('/auth/email/code', { email }), // A18
+  verifyEmail: (email, code) => http.post('/auth/email/verify', { email, code }), // A19
   /** 브라우저를 통째로 보낼 주소다. provider 는 google 또는 kakao. */
   socialLoginUrl: (provider) => `${API_BASE}/api/auth/oauth2/${provider}`, // A9
 }

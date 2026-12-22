@@ -32,6 +32,14 @@ public enum ErrorCode {
     INVALID_IMAGE(HttpStatus.BAD_REQUEST, "JPG 또는 PNG 사진을 올려 주세요"),
     IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "사진은 5MB 이하로 올려 주세요"),
 
+    // 이메일 인증
+    EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "이메일 인증을 먼저 해 주세요"),
+    EMAIL_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 맞지 않아요"),
+    EMAIL_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호가 만료됐어요. 다시 받아 주세요"),
+    EMAIL_CODE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "여러 번 틀렸어요. 인증번호를 다시 받아 주세요"),
+    EMAIL_SEND_TOO_OFTEN(HttpStatus.TOO_MANY_REQUESTS, "잠시 뒤에 다시 보낼 수 있어요"),
+    EMAIL_SEND_FAILED(HttpStatus.BAD_GATEWAY, "메일을 보내지 못했어요. 주소를 확인하고 다시 시도해 주세요"),
+
     // 소셜 로그인. 브라우저를 프론트로 돌려보낼 때 code 만 붙여 준다
     OAUTH_PROVIDER_UNSUPPORTED(HttpStatus.NOT_FOUND, "지원하지 않는 로그인 방식이에요"),
     OAUTH_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "아직 준비되지 않은 로그인 방식이에요"),
