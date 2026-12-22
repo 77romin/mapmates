@@ -158,6 +158,18 @@
         WHERE ai.application_id = #{id} AND pi.is_open = 1
     </update>
 
+    <!-- 수락으로 닫힌 일정을 고른 다른 대기 요청은 더 수락될 수 없으니 만료한다 (D4). -->
+    <update id="expireOtherPendingOnSelectedItems">
+        UPDATE mate_applications a
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.post_id = #{postId} AND a.status = 'PENDING' AND a.id &lt;&gt; #{id}
+          AND EXISTS (
+              SELECT 1 FROM mate_application_items other
+              JOIN mate_application_items mine ON mine.plan_item_id = other.plan_item_id
+              WHERE other.application_id = a.id AND mine.application_id = #{id}
+          )
+    </update>
+
     <update id="reopenSelectedItems">
         UPDATE plan_items pi
         JOIN mate_application_items ai ON ai.plan_item_id = pi.id

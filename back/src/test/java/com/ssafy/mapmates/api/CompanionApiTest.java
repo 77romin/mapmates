@@ -282,21 +282,64 @@ class CompanionApiTest {
     }
 
     @Test
-    void 이미_다른_사람과_정해진_일정이면_수락이_거절되고_요청은_대기_상태로_남는다() {
+    void 닫힌_일정을_고른_요청은_수락이_거절되고_대기_상태로_남는다() {
         User host = join();
         int postId = post(host);
         int itemId = item(postId, utcNow().plusDays(10));
-        int first = apply(postId, join(), itemId);
-        int second = apply(postId, join(), itemId);
+        int applicationId = apply(postId, join(), itemId);
         // 다른 일정이 열려 있어 모집글은 닫히지 않는다
         item(postId, utcNow().plusDays(12));
-        post("/api/mates/applications/" + first + "/accept", host);
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id = ?", itemId);
 
-        Res res = post("/api/mates/applications/" + second + "/accept", host);
+        Res res = post("/api/mates/applications/" + applicationId + "/accept", host);
 
         assertThat(res.status()).isEqualTo(409);
         assertThat(res.code()).isEqualTo("SLOT_FULL");
-        assertThat(statusOf(second)).isEqualTo("PENDING");
+        assertThat(statusOf(applicationId)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void 수락하면_같은_일정을_고른_다른_대기_요청은_만료되고_다른_일정을_고른_요청은_남는다() {
+        User host = join();
+        int postId = post(host);
+        int taken = item(postId, utcNow().plusDays(10));
+        int free = item(postId, utcNow().plusDays(12));
+        int accepted = apply(postId, join(), taken);
+        int sameItem = apply(postId, join(), taken);
+        int bothItems = apply(postId, join(), taken, free);
+        int otherItem = apply(postId, join(), free);
+        // 다른 모집글의 요청은 건드리지 않는다
+        int otherPost = post(join());
+        int elsewhere = apply(otherPost, join(), item(otherPost, utcNow().plusDays(10)));
+
+        assertThat(post("/api/mates/applications/" + accepted + "/accept", host).status()).isEqualTo(200);
+
+        assertThat(statusOf(accepted)).isEqualTo("ACCEPTED");
+        assertThat(statusOf(sameItem)).isEqualTo("EXPIRED");
+        assertThat(statusOf(bothItems)).isEqualTo("EXPIRED");
+        assertThat(statusOf(otherItem)).isEqualTo("PENDING");
+        assertThat(statusOf(elsewhere)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT is_active FROM mate_applications WHERE id = ?", Boolean.class, sameItem)).isNull();
+        // 만료된 요청은 다시 수락할 수 없고, 같은 사람이 새로 요청할 수 있게 자리가 비워진다
+        assertThat(post("/api/mates/applications/" + sameItem + "/accept", host).code()).isEqualTo("APPLICATION_NOT_PENDING");
+    }
+
+    @Test
+    void 수락이_거절되면_다른_대기_요청은_만료되지_않는다() {
+        User host = join();
+        User mate = join();
+        int postId = post(host);
+        int itemId = item(postId, utcNow().plusDays(10));
+        int rejected = apply(postId, mate, itemId);
+        int waiting = apply(postId, join(), itemId);
+        // 요청자가 같은 시간에 다른 확정 동행이 있어 수락이 SCHEDULE_CONFLICT 로 거절된다
+        companion(join(), mate, utcNow().plusDays(10));
+
+        assertThat(post("/api/mates/applications/" + rejected + "/accept", host).code()).isEqualTo("SCHEDULE_CONFLICT");
+
+        assertThat(statusOf(rejected)).isEqualTo("PENDING");
+        assertThat(statusOf(waiting)).isEqualTo("PENDING");
+        assertThat(isOpen(itemId)).isTrue();
     }
 
     @Test
@@ -395,11 +438,11 @@ class CompanionApiTest {
 
         assertThat(results).filteredOn(r -> r.status() == 200).hasSize(1);
         assertThat(results).filteredOn(r -> r.status() == 409).hasSize(applicants - 1)
-                // 먼저 수락된 요청이 글까지 닫은 뒤에 처리되면 SLOT_FULL 대신 POST_CLOSED 를 받는다
-                .allSatisfy(r -> assertThat(r.code()).isIn("SLOT_FULL", "POST_CLOSED"));
+                // 먼저 수락된 요청이 나머지를 만료시킨 뒤에 처리되므로 대기 중이 아니라는 답을 받는다
+                .allSatisfy(r -> assertThat(r.code()).isEqualTo("APPLICATION_NOT_PENDING"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'ACCEPTED'",
                 Integer.class, postId)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'PENDING'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'EXPIRED'",
                 Integer.class, postId)).isEqualTo(applicants - 1);
     }
 
