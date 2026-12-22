@@ -26,10 +26,22 @@ public class JwtUtil {
     private final long expireSeconds;
     private final Clock clock;
 
+    /** application.properties 에 들어 있는 개발용 키. 공개 저장소에 있으니 로컬 밖에서는 쓰지 않는다. */
+    static final String DEV_SECRET = "mapmates-local-dev-secret-change-me";
+
     @Autowired
     public JwtUtil(@Value("${mapmates.jwt.secret}") String secret,
-            @Value("${mapmates.jwt.expire-minutes}") long expireMinutes) {
+            @Value("${mapmates.jwt.expire-minutes}") long expireMinutes,
+            @Value("${mapmates.front-url}") String frontUrl) {
         this(secret, expireMinutes, Clock.systemUTC());
+        // 키를 아는 사람은 role 이 ADMIN 인 토큰도 만들 수 있다. 서버에서 개발용 키로 뜨지 않게 막는다
+        if (DEV_SECRET.equals(secret) && !isLocal(frontUrl)) {
+            throw new IllegalStateException("서버에서는 application-private.properties 에 mapmates.jwt.secret 을 새로 정해야 한다");
+        }
+    }
+
+    static boolean isLocal(String frontUrl) {
+        return frontUrl != null && (frontUrl.contains("://localhost") || frontUrl.contains("://127.0.0.1"));
     }
 
     JwtUtil(String secret, long expireMinutes, Clock clock) {

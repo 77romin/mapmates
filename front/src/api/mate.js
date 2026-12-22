@@ -27,3 +27,11 @@ export const applicationApi = {
 export const matchResultApi = {
   click: (resultId) => http.post(`/match/results/${resultId}/click`), // E4
 }
+
+/** LLM 을 쓰는 동행 찾기. 문장에서 조건 뽑기(E1)와 추천 이유 설명(E3). 둘 다 응답까지 몇 초 걸릴 수 있다. */
+export const matchAiApi = {
+  criteria: (queryText) =>
+    http.post('/match/criteria', { queryText, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, { timeout: 30000 }), // E1
+  explain: (runId, resultIds) =>
+    http.post(`/match/runs/${runId}/explanations`, resultIds ? { resultIds } : {}, { timeout: 30000 }), // E3
+}
