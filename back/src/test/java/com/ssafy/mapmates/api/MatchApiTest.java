@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,8 @@ class MatchApiTest {
     JdbcTemplate jdbc;
 
     RestClient client;
+    /** 이 테스트만 쓰는 나라 코드. 후보는 나라로 읽으니, 코드가 겹치지 않으면 다른 글이 섞이지 않는다 */
+    String home;
     int attractionJp;
     int attractionFr;
 
@@ -60,10 +63,11 @@ class MatchApiTest {
     @BeforeEach
     void setUp() {
         client = RestClient.create("http://localhost:" + port);
-        // 다른 테스트가 남긴 모집글이 후보로 섞이지 않게 닫아 둔다
-        jdbc.update("UPDATE mate_posts SET status = 'ENDED' WHERE status = 'OPEN'");
-        attractionJp = insert("INSERT INTO attractions (title, country_code, first_image1) VALUES ('니시키 시장', 'JP', 'https://example.com/nishiki.jpg')");
-        attractionFr = insert("INSERT INTO attractions (title, country_code) VALUES ('루브르 박물관', 'FR')");
+        // 모집 중인 글을 통째로 닫지 않는다. 같은 테스트 DB 를 쓰는 다른 실행의 글까지 닫히고,
+        // 닫은 뒤에 그쪽이 만든 글은 후보로 섞이기 때문이다. 대신 테스트마다 아무도 안 쓰는 나라 코드를 쓴다
+        home = uniqueCountryCode();
+        attractionJp = insert("INSERT INTO attractions (title, country_code, first_image1) VALUES ('니시키 시장', ?, 'https://example.com/nishiki.jpg')", home);
+        attractionFr = insert("INSERT INTO attractions (title, country_code) VALUES ('루브르 박물관', ?)", uniqueCountryCode());
     }
 
     // ---- 도우미 ----
@@ -74,6 +78,12 @@ class MatchApiTest {
         if (user != null) spec.header("Authorization", "Bearer " + user.token());
         if (body != null) spec.contentType(MediaType.APPLICATION_JSON).body(body);
         return spec.exchange((req, res) -> new Res(res.getStatusCode().value(), res.bodyTo(Map.class)));
+    }
+
+    /** 실제 나라 코드(영문 두 글자)와도, 다른 테스트와도 겹치지 않는 두 글자. 한글 두 글자라 경우가 1억 가지가 넘는다 */
+    static String uniqueCountryCode() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return new String(new char[] { (char) random.nextInt(0xAC00, 0xD7A4), (char) random.nextInt(0xAC00, 0xD7A4) });
     }
 
     int insert(String sql, Object... args) {
@@ -125,9 +135,9 @@ class MatchApiTest {
                 Integer.class, postId);
     }
 
-    static Map<String, Object> criteria() {
+    Map<String, Object> criteria() {
         Map<String, Object> c = new HashMap<>();
-        c.put("destinations", List.of(Map.of("countryCode", "JP")));
+        c.put("destinations", List.of(Map.of("countryCode", home)));
         c.put("availableWindows", List.of(Map.of("start", DAY_START, "end", DAY_END, "timeZone", "Asia/Tokyo")));
         c.put("hardConstraints", new HashMap<String, Object>());
         c.put("softPreferences", new HashMap<String, Object>());
@@ -142,7 +152,7 @@ class MatchApiTest {
     }
 
     /** 점수를 낼 만큼 선호를 채운 조건: 최대 예산 5만 원(선호 예산의 기본값이 된다)과 선호 관심사. */
-    static Map<String, Object> criteriaWith(String... interests) {
+    Map<String, Object> criteriaWith(String... interests) {
         Map<String, Object> c = criteria();
         hard(c).put("maxBudgetKrw", 50000);
         c.put("softPreferences", Map.of("preferredInterests", List.of(interests)));
@@ -200,7 +210,7 @@ class MatchApiTest {
         assertThat(run).containsEntry("member_id", me.id()).containsEntry("algorithm_code", "E3_RECIPROCAL")
                 .containsEntry("candidate_count", 2).containsEntry("eligible_count", 2).containsEntry("result_count", 2);
         assertThat(run.get("query_text")).isNull();
-        assertThat(run.get("criteria").toString()).contains("\"JP\"");
+        assertThat(run.get("criteria").toString()).contains("\"" + home + "\"");
         Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM match_results WHERE id = ?", top.get("resultId"));
         assertThat(saved).containsEntry("run_id", runId).containsEntry("post_id", closePost).containsEntry("rank_no", 1);
         assertThat(saved.get("evidence").toString()).contains("PACE_MATCH");

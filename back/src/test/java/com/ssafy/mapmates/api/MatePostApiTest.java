@@ -39,6 +39,8 @@ class MatePostApiTest {
     int museum;
     int market;
     int areaCode;
+    /** 이 실행에서 테스트들이 쓴 지역 코드 */
+    static final java.util.Set<Integer> usedAreaCodes = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     record Res(int status, Map<String, Object> body) {
         String code() {
@@ -62,6 +64,7 @@ class MatePostApiTest {
         client = RestClient.create("http://localhost:" + port);
         // 다른 테스트와 섞이지 않게 이 테스트만 쓰는 지역 코드
         areaCode = 900 + (int) (Math.random() * 90);
+        usedAreaCodes.add(areaCode);
         jdbc.update("INSERT IGNORE INTO sidos (sido_code, sido_name) VALUES (?, '테스트도')", areaCode);
         museum = insert("INSERT INTO attractions (title, area_code, first_image1, latitude, longitude) "
                 + "VALUES ('박물관', ?, 'https://example.com/m.jpg', 37.52, 126.98)", areaCode);
@@ -634,16 +637,23 @@ class MatePostApiTest {
     @Test
     @SuppressWarnings("unchecked")
     void 지역별_모집_수는_모집중_글을_지역별로_많은_순서로_센다() {
-        // 다른 테스트가 남긴 모집 중 글은 끝난 것으로 돌려 둔다 (테스트 DB)
-        jdbc.update("UPDATE mate_posts SET status = 'ENDED' WHERE status = 'OPEN'");
+        // 지역이 20개까지만 나오니 테스트용 지역(900~989)에 남은 글을 치운다. 모집 중인 글을 통째로 닫으면
+        // 같은 테스트 DB 를 쓰는 다른 실행의 글까지 닫히니, 이 실행이 쓴 지역의 글과 10분 넘게 묵은 글만 닫는다
+        usedAreaCodes.remove(areaCode);
+        if (!usedAreaCodes.isEmpty()) {
+            jdbc.update("UPDATE mate_posts p JOIN plans pl ON pl.id = p.plan_id SET p.status = 'ENDED' WHERE p.status = 'OPEN' AND pl.area_code IN ("
+                    + usedAreaCodes.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")) + ")");
+        }
+        jdbc.update("UPDATE mate_posts p JOIN plans pl ON pl.id = p.plan_id SET p.status = 'ENDED' WHERE p.status = 'OPEN' "
+                + "AND pl.area_code BETWEEN 900 AND 989 AND p.created_at_utc < UTC_TIMESTAMP() - INTERVAL 10 MINUTE");
         User host = join(true);
         createPost(host, plan(host));
         createPost(host, plan(host));
         int closed = createPost(host, plan(host));
         call(HttpMethod.POST, "/api/mates/" + closed + "/close", host, null);
 
-        Res res = call(HttpMethod.GET, "/api/mates/region-counts", null, null);
-        List<Map<String, Object>> items = res.list("items");
+        // 다른 지역이 같이 나올 수 있으니 이 테스트의 지역만 골라 본다
+        List<Map<String, Object>> items = regionCountsOfMyArea(null);
         assertThat(items).hasSize(1);
         assertThat(items.get(0)).containsEntry("areaCode", areaCode).containsEntry("cityId", null)
                 .containsEntry("countryCode", "KR").containsEntry("name", "테스트도").containsEntry("openCount", 2);
@@ -651,7 +661,12 @@ class MatePostApiTest {
         // 차단한 모집자의 글은 세지 않는다
         User viewer = join(true);
         jdbc.update("INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (?, ?)", viewer.id(), host.id());
-        assertThat(call(HttpMethod.GET, "/api/mates/region-counts", viewer, null).list("items")).isEmpty();
+        assertThat(regionCountsOfMyArea(viewer)).isEmpty();
+    }
+
+    List<Map<String, Object>> regionCountsOfMyArea(User viewer) {
+        return call(HttpMethod.GET, "/api/mates/region-counts?size=20", viewer, null).list("items").stream()
+                .filter(item -> Integer.valueOf(areaCode).equals(item.get("areaCode"))).toList();
     }
 
     // ---- 모집 자동 마감 배치 ----
