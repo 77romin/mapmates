@@ -4,9 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '@/components/AvatarImage.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { memberApi } from '@/api'
+import { passwordApi } from '@/api/account'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { GENDERS, INTERESTS, PACES, gradeLabel, socialProviderLabel } from '@/utils/codes'
+import { PASSWORD_HINT, checkNewPassword } from '@/utils/password'
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -18,6 +20,7 @@ const loadError = ref('')
 
 const info = reactive({ nickname: '', aboutMe: '', error: '', sending: false })
 const travel = reactive({ gender: '', birthYear: '', pace: 3, interests: [], preferredStartTime: '', smoking: '', error: '', sending: false })
+const pw = reactive({ current: '', password: '', again: '', error: '', sending: false })
 const withdraw = reactive({ open: false, confirmText: '', error: '', sending: false })
 const photo = reactive({ error: '', sending: false })
 const photoInput = ref(null)
@@ -142,6 +145,23 @@ async function saveTravel() {
     travel.error = e.message
   } finally {
     travel.sending = false
+  }
+}
+
+/** 비밀번호 바꾸기 (A13). 소셜로만 가입해 비밀번호가 없으면 지금 비밀번호 없이 새로 정한다. */
+async function savePassword() {
+  pw.error = me.value.hasPassword && !pw.current ? '지금 비밀번호를 넣어 주세요' : checkNewPassword(pw.password, pw.again)
+  if (pw.error) return
+  pw.sending = true
+  try {
+    await passwordApi.change(me.value.hasPassword ? pw.current : null, pw.password)
+    toast.ok(me.value.hasPassword ? '비밀번호를 바꿨어요' : '비밀번호를 정했어요. 이제 이메일로도 로그인할 수 있어요')
+    me.value = { ...me.value, hasPassword: true }
+    Object.assign(pw, { current: '', password: '', again: '' })
+  } catch (e) {
+    pw.error = e.message
+  } finally {
+    pw.sending = false
   }
 }
 
@@ -272,6 +292,34 @@ async function submitWithdraw() {
           </div>
           <p v-if="info.error" class="text-danger small" role="alert">{{ info.error }}</p>
           <button type="submit" class="btn mm-btn-quiet" :disabled="info.sending">프로필 저장</button>
+        </form>
+      </section>
+
+      <section class="mm-card p-4 mb-4" aria-labelledby="sec-password">
+        <h2 id="sec-password" class="mm-title fs-5 mb-2">비밀번호</h2>
+        <p v-if="!me.hasPassword" class="text-secondary small">
+          {{ me.socialProviders.map(socialProviderLabel).join(', ') || '소셜' }} 로그인으로 가입해서 아직 비밀번호가 없어요.
+          <template v-if="me.email">비밀번호를 정하면 이메일로도 로그인할 수 있어요.</template>
+        </p>
+        <form novalidate @submit.prevent="savePassword">
+          <input type="email" class="visually-hidden" :value="me.email || ''" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
+          <div v-if="me.hasPassword" class="mb-3">
+            <label class="form-label" for="pw-current">지금 비밀번호</label>
+            <input id="pw-current" v-model="pw.current" type="password" class="form-control" autocomplete="current-password" />
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="pw-new">새 비밀번호</label>
+              <input id="pw-new" v-model="pw.password" type="password" class="form-control" autocomplete="new-password" aria-describedby="pw-new-msg" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="pw-again">새 비밀번호 확인</label>
+              <input id="pw-again" v-model="pw.again" type="password" class="form-control" autocomplete="new-password" />
+            </div>
+          </div>
+          <div id="pw-new-msg" class="form-text mb-3">{{ PASSWORD_HINT }}</div>
+          <p v-if="pw.error" class="text-danger small" role="alert">{{ pw.error }}</p>
+          <button type="submit" class="btn mm-btn-quiet" :disabled="pw.sending">{{ me.hasPassword ? '비밀번호 바꾸기' : '비밀번호 정하기' }}</button>
         </form>
       </section>
 
