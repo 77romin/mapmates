@@ -10,6 +10,7 @@ import com.ssafy.mapmates.dto.post.MatePost;
 import com.ssafy.mapmates.dto.post.MatePostSearch;
 import com.ssafy.mapmates.dto.post.MyApplicationRow;
 import com.ssafy.mapmates.dto.post.PostItemRow;
+import com.ssafy.mapmates.dto.post.RegionCount;
 
 /** 동행 모집글(mate_posts)과 모집글에 공개한 일정. SQL 은 resources/mapper/MatePostMapper.xml 에 있다. */
 @Mapper
@@ -33,9 +34,9 @@ public interface MatePostDao {
     /** 진행 중(PENDING, ACCEPTED) 요청이 고른 일정. 공개를 끄면 안 된다. */
     Integer lockMember(@Param("memberId") int memberId);
 
-    Integer lockPlan(@Param("planId") int planId);
+    boolean existsReportedComment(@Param("postId") int postId);
 
-    int expirePendingOnClosedItems(@Param("postId") int postId);
+    int expirePendingOnClosedItems(@Param("postId") int postId, @Param("accepted") Collection<Integer> accepted);
 
     Integer lockPlanOfPost(@Param("postId") int postId);
 
@@ -80,4 +81,19 @@ public interface MatePostDao {
     int deleteMatchResults(@Param("postId") int postId);
 
     int delete(@Param("id") int id);
+
+    /** 지역별 모집 중 글 수 (C13). 많은 순. */
+    List<RegionCount> countOpenByRegion(@Param("viewerId") Integer viewerId, @Param("size") int size);
+
+    /** 마감이 지난 모집 중 글의 대기 요청을 만료한다 (자동 마감 배치). */
+    int expirePendingOfDeadlinePassed();
+
+    /** 마감이 지난 모집 중 글을 CLOSED 로 바꾼다. 직접 닫은 글처럼 다시 열리지 않는다. */
+    int closeDeadlinePassed();
+
+    /** 공개 일정이 모두 끝난 글의 대기 요청을 만료한다. */
+    int expirePendingOfFinished();
+
+    /** 공개 일정이 모두 끝난 OPEN·CLOSED 글을 ENDED 로 바꾼다. */
+    int endFinished();
 }

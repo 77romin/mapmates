@@ -14,6 +14,9 @@ import com.ssafy.mapmates.dto.plan.PlanSummaryRow;
 /** 여행 일정(plans)과 일정 항목(plan_items). SQL 은 resources/mapper/PlanMapper.xml 에 있다. */
 @Mapper
 public interface PlanDao {
+    /** 일정 줄을 잠근다 (FOR UPDATE). 없으면 null. 회원 줄과 함께 잡을 때는 회원 줄을 먼저 잡는다. */
+    Integer lockPlan(@Param("planId") int planId);
+
     /** 일정 하나. 붙은 모집글 ID(postId)도 함께 읽는다. 없으면 null. */
     Plan findById(@Param("id") int id);
 

@@ -40,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MateApplicationService {
     private final MateApplicationDao applicationDao;
+    private final MemberService memberService;
 
     /** D1 고른 일정으로 동행 요청 */
     @Transactional
@@ -51,7 +52,11 @@ public class MateApplicationService {
         if (rows.isEmpty()) throw new ApiException(ErrorCode.POST_NOT_FOUND);
         ApplyTarget post = rows.get(0);
         if (post.getHostId() == memberId) throw new ApiException(ErrorCode.FORBIDDEN, "내 모집글에는 요청할 수 없어요");
+        // 정지·탈퇴한 모집자의 글은 목록·상세에서 안 보이므로 요청도 없는 글로 본다
+        if (!Member.ACTIVE.equals(post.getHostAccountStatus())) throw new ApiException(ErrorCode.POST_NOT_FOUND);
         if (!Member.ACTIVE.equals(applicationDao.findMemberStatus(memberId))) throw new ApiException(ErrorCode.FORBIDDEN);
+        // 모집글 올리기(C3)와 같은 기준: 여행 성향이 있어야 요청할 수 있다
+        if (memberService.getMe(memberId).travelProfile() == null) throw new ApiException(ErrorCode.TRAVEL_PROFILE_REQUIRED);
         if (applicationDao.existsBlockBetween(memberId, post.getHostId())) throw new ApiException(ErrorCode.BLOCKED_RELATION);
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);

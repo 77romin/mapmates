@@ -19,6 +19,8 @@ public enum ErrorCode {
     REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요"),
     CONFIRM_TEXT_MISMATCH(HttpStatus.BAD_REQUEST, "확인 문구가 맞지 않아요"),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않아요"),
+    RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "링크가 만료됐거나 이미 썼어요. 비밀번호 찾기를 다시 해 주세요"),
     ACCOUNT_WITHDRAWN(HttpStatus.FORBIDDEN, "탈퇴한 계정이에요"),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 계정이에요"),
     SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "가입을 먼저 마무리해 주세요"),
@@ -36,6 +38,10 @@ public enum ErrorCode {
     OAUTH_CANCELLED(HttpStatus.BAD_REQUEST, "로그인을 취소했어요"),
     OAUTH_STATE_INVALID(HttpStatus.BAD_REQUEST, "로그인 요청이 만료됐어요. 다시 시도해 주세요"),
     OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요"),
+
+    // 관리자 배치
+    BATCH_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 배치예요"),
+    BATCH_ALREADY_RUNNING(HttpStatus.CONFLICT, "이 배치가 지금 돌고 있어요. 끝난 뒤 다시 눌러 주세요"),
 
     // 여행 일정
     PLAN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 일정이에요"),
@@ -61,6 +67,12 @@ public enum ErrorCode {
     POST_ALREADY_EXISTS(HttpStatus.CONFLICT, "이 일정에는 이미 모집글이 있어요"),
     POST_ITEM_IN_USE(HttpStatus.CONFLICT, "동행 요청에 들어간 일정은 모집글에서 뺄 수 없어요"),
     POST_HAS_APPLICATIONS(HttpStatus.CONFLICT, "동행 요청을 받은 모집글은 지울 수 없어요. 모집 종료를 써 주세요"),
+    POST_HAS_REPORTED_COMMENTS(HttpStatus.CONFLICT, "신고된 댓글이 있는 글은 지울 수 없어요. 모집 종료를 써 주세요"),
+
+    // 모집글 댓글
+    COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 댓글이에요"),
+    REPLY_DEPTH_EXCEEDED(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없어요"),
+    COMMENT_DELETED(HttpStatus.CONFLICT, "삭제된 댓글에는 답글을 달 수 없어요"),
 
     // 동행 요청 · 진행
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 요청이에요"),

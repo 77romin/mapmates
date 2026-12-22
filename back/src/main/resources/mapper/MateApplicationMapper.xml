@@ -14,9 +14,10 @@
 
     <select id="findTarget" resultType="com.ssafy.mapmates.dto.application.ApplyTarget">
         SELECT p.id AS post_id, p.member_id AS host_id, p.status AS post_status, p.deadline_at_utc,
-               p.preferred_gender, p.max_budget_krw,
+               p.preferred_gender, p.max_budget_krw, host.account_status AS host_account_status,
                pi.id AS plan_item_id, pi.is_open AS item_open, pi.start_at_utc
         FROM mate_posts p
+        JOIN members host ON host.id = p.member_id
         LEFT JOIN plan_items pi ON pi.plan_id = p.plan_id AND pi.is_public = 1
         WHERE p.id = #{postId}
     </select>

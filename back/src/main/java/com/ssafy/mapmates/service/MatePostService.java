@@ -37,8 +37,11 @@ import com.ssafy.mapmates.dto.post.MatePostRequest;
 import com.ssafy.mapmates.dto.post.MatePostSearch;
 import com.ssafy.mapmates.dto.post.MyApplicationRow;
 import com.ssafy.mapmates.dto.post.PostItemRow;
+import com.ssafy.mapmates.dto.post.RegionCountsResponse;
 
+import com.ssafy.mapmates.event.PlanItemsChangedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -53,6 +56,8 @@ public class MatePostService {
     static final String DEFAULT_COVER_IMAGE = "/images/post/default.png";
     private static final Set<String> STATUSES = Set.of(OPEN, CLOSED, "ENDED");
     private static final Set<String> SORTS = Set.of("NEW", "DEADLINE", "START_DATE");
+    private static final int REGION_DEFAULT_SIZE = 5;
+    private static final int REGION_MAX_SIZE = 20;
 
     private final MatePostDao matePostDao;
     private final PlanService planService;
@@ -79,11 +84,8 @@ public class MatePostService {
     /** C2 모집글 상세. 누구나 본다. 차단 관계면 403. */
     @Transactional(readOnly = true)
     public MatePostDetailResponse get(int postId, Integer viewerId) {
-        MatePost p = findPost(postId);
+        MatePost p = requireVisiblePost(postId, viewerId);
         boolean mine = viewerId != null && viewerId == p.getMemberId();
-        if (viewerId != null && !mine && matePostDao.existsBlockBetween(viewerId, p.getMemberId())) {
-            throw new ApiException(ErrorCode.BLOCKED_RELATION);
-        }
         ZoneId zone = ZoneId.of(p.getTimeZone());
         List<PostItemRow> rows = publicItems(List.of(postId)).getOrDefault(postId, List.of());
         List<RouteItem> route = rows.stream()
@@ -109,7 +111,7 @@ public class MatePostService {
     public MatePostIdResponse create(int memberId, MatePostRequest req) {
         // 수정(C4)과 같은 순서로 회원 줄 → 일정 줄을 잠가, 같은 일정의 수정(B4)과 겹치지 않게 한다
         matePostDao.lockMember(memberId);
-        matePostDao.lockPlan(req.planId());
+        planService.lockPlan(req.planId());
         if (memberService.getMe(memberId).travelProfile() == null) throw new ApiException(ErrorCode.TRAVEL_PROFILE_REQUIRED);
         Plan plan = planService.requireOwnedPlan(memberId, req.planId());
         if (matePostDao.findIdByPlanId(plan.getId()) != null) throw new ApiException(ErrorCode.POST_ALREADY_EXISTS);
@@ -153,7 +155,7 @@ public class MatePostService {
         post.setId(postId);
         if (matePostDao.update(post) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
         matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, accepted);
-        matePostDao.expirePendingOnClosedItems(postId);
+        matePostDao.expirePendingOnClosedItems(postId, accepted);
         matePostDao.closeIfNoOpenItems(postId);
         matePostDao.reopenIfOpenItems(postId);
         return new MatePostIdResponse(postId, findPost(postId).getStatus());
@@ -182,6 +184,7 @@ public class MatePostService {
         lockForHostChange(memberId, postId);
         MatePost post = findOwnedPost(memberId, postId);
         if (matePostDao.countApplications(postId) > 0) throw new ApiException(ErrorCode.POST_HAS_APPLICATIONS);
+        if (matePostDao.existsReportedComment(postId)) throw new ApiException(ErrorCode.POST_HAS_REPORTED_COMMENTS);
         matePostDao.deleteReplies(postId);
         matePostDao.deleteComments(postId);
         matePostDao.deleteMatchResults(postId);
@@ -189,9 +192,60 @@ public class MatePostService {
         matePostDao.clearItemVisibility(post.getPlanId());
     }
 
+    /**
+     * 일정 수정(B4) 뒤 모집글 상태를 맞춘다. B4 와 같은 트랜잭션에서 바로 실행된다.
+     * 열린 일정이 하나도 안 남았으면 자동 마감(FULL)으로 닫는다. 지운 항목에는 요청 기록이 없고(B4 가 막음),
+     * 진행 중 요청에 들어간 항목은 비공개로 못 바꾸므로(B4 가 막음) 만료할 요청은 없다.
+     */
+    @EventListener
+    public void onPlanItemsChanged(PlanItemsChangedEvent event) {
+        Integer postId = matePostDao.findIdByPlanId(event.planId());
+        if (postId != null) matePostDao.closeIfNoOpenItems(postId);
+    }
+
+    // ---------------------------------------------------------------------
+    // C13 지역별 모집 수 · 모집 자동 마감 배치
+    // ---------------------------------------------------------------------
+
+    /** C13 지역별 모집 수. 목록(C1)의 모집 중 글과 같은 기준으로 센다. 로그인했으면 차단 관계인 회원의 글은 뺀다. */
+    @Transactional(readOnly = true)
+    public RegionCountsResponse regionCounts(Integer viewerId, Integer size) {
+        int limit = size == null || size < 1 ? REGION_DEFAULT_SIZE : Math.min(size, REGION_MAX_SIZE);
+        return new RegionCountsResponse(matePostDao.countOpenByRegion(viewerId, limit));
+    }
+
+    /**
+     * 모집 자동 마감 (UC19). 마감이 지난 모집 중 글은 CLOSED, 공개 일정이 모두 끝난 글은 ENDED 로 바꾼다.
+     * 닫히는 글의 대기 요청은 모집 종료(C5)처럼 만료한다. 조건부 UPDATE 라 여러 번 돌아도 결과가 같다.
+     */
+    @Transactional
+    public AutoCloseResult autoClose() {
+        int expired = matePostDao.expirePendingOfDeadlinePassed() + matePostDao.expirePendingOfFinished();
+        int closed = matePostDao.closeDeadlinePassed();
+        int ended = matePostDao.endFinished();
+        return new AutoCloseResult(closed, ended, expired);
+    }
+
+    public record AutoCloseResult(int closed, int ended, int expiredApplications) {
+    }
+
     // ---------------------------------------------------------------------
     // 검증과 변환
     // ---------------------------------------------------------------------
+
+    /**
+     * 남이 볼 수 있는 모집글인지 본다. 상세(C2)와 댓글(C10·C11)이 같이 쓴다.
+     * 정지·탈퇴한 회원의 글은 본인 말고는 404, 차단 관계면 403 이다.
+     */
+    MatePost requireVisiblePost(int postId, Integer viewerId) {
+        MatePost p = findPost(postId);
+        boolean mine = viewerId != null && viewerId == p.getMemberId();
+        if (!mine && !Member.ACTIVE.equals(p.getHostAccountStatus())) throw new ApiException(ErrorCode.POST_NOT_FOUND);
+        if (viewerId != null && !mine && matePostDao.existsBlockBetween(viewerId, p.getMemberId())) {
+            throw new ApiException(ErrorCode.BLOCKED_RELATION);
+        }
+        return p;
+    }
 
     private MatePost findPost(int postId) {
         MatePost post = matePostDao.findById(postId);
@@ -291,7 +345,9 @@ public class MatePostService {
                 .map(LocalDateTime::toLocalDate).map(LocalDate::toString)
                 .distinct().toList();
         int openCount = (int) items.stream().filter(PostItemRow::isOpen).count();
-        Integer cost = "KRW".equals(p.getCurrency()) ? items.stream().mapToInt(PostItemRow::getCost).sum() : null;
+        // 예산 필터·매칭과 같은 기준: 비용을 모르는 일정이 하나라도 있으면 예상 비용도 모른다 (null → 화면 "비용 미정")
+        boolean costUnknown = items.stream().anyMatch(it -> !it.isCostKnown());
+        Integer cost = "KRW".equals(p.getCurrency()) && !costUnknown ? items.stream().mapToInt(PostItemRow::getCost).sum() : null;
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         boolean closingSoon = OPEN.equals(p.getStatus()) && p.getDeadlineAtUtc() != null
                 && p.getDeadlineAtUtc().isAfter(now) && !p.getDeadlineAtUtc().isAfter(now.plusHours(24));

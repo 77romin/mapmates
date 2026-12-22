@@ -29,6 +29,12 @@ public interface MemberDao {
 
     int updateBasicIfActive(@Param("id") int id, @Param("nickname") String nickname, @Param("aboutMe") String aboutMe);
 
+    /** 비밀번호 변경 (A13). 활동 중인 회원만 바꾼다. */
+    int updatePasswordHashIfActive(@Param("id") int id, @Param("passwordHash") String passwordHash);
+
+    /** 비밀번호 다시 정하기 (A15). 읽은 해시 그대로일 때만 바꿔 같은 링크를 두 번 쓰지 못하게 한다. */
+    int updatePasswordHashIfUnchanged(@Param("id") int id, @Param("oldHash") String oldHash, @Param("passwordHash") String passwordHash);
+
     int updateTravelProfileIfActive(@Param("id") int id, @Param("gender") String gender,
             @Param("birthYear") Integer birthYear, @Param("pace") int pace, @Param("interests") String interestsJson,
             @Param("preferredStartTime") LocalTime preferredStartTime, @Param("smoking") Boolean smoking);

@@ -60,6 +60,7 @@ async function submit() {
       </div>
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
       <button type="submit" class="btn btn-coral w-100" :disabled="sending">로그인</button>
+      <p class="text-end small mt-2 mb-0"><RouterLink to="/password/find" class="text-secondary">비밀번호를 잊었나요?</RouterLink></p>
     </form>
     <SocialButtons />
     <p class="mt-4 mb-0 text-secondary small">아직 회원이 아니라면 <RouterLink to="/join">회원가입</RouterLink></p>

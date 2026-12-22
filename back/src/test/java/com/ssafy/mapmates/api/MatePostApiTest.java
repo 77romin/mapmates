@@ -216,6 +216,133 @@ class MatePostApiTest {
                 .body()).containsEntry("total", 0);
     }
 
+    @SuppressWarnings("unchecked")
+    List<Integer> ids(String query) {
+        Res res = call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode + query, null, null);
+        return ((List<Map<String, Object>>) res.body().get("items")).stream().map(m -> (Integer) m.get("postId")).toList();
+    }
+
+    @Test
+    void 목록_필터_성별_목적_마감임박_지도범위_정렬() {
+        // a: 성별 조건 없음, 목적 SIGHTSEEING, 마감 내일 이후 (기본값)
+        User hostA = join(true);
+        int a = createPost(hostA, plan(hostA));
+        // b: 남성만, 목적 FOOD, 마감 12시간 뒤 (마감 임박)
+        User hostB = join(true);
+        PlanIds planB = plan(hostB);
+        Map<String, Object> bodyB = post(planB, List.of(planB.item1(), planB.item2()), List.of(planB.item1(), planB.item2()));
+        bodyB.put("preferredGender", "MALE");
+        bodyB.put("purpose", "FOOD");
+        int b = (Integer) call(HttpMethod.POST, "/api/mates", hostB, bodyB).body().get("postId");
+        jdbc.update("UPDATE mate_posts SET deadline_at_utc = UTC_TIMESTAMP() + INTERVAL 12 HOUR WHERE id = ?", b);
+
+        // 성별: 조건 없는 글도 "내가 지원할 수 있는 글"로 포함한다
+        assertThat(ids("&gender=FEMALE")).containsExactly(a);
+        assertThat(ids("&gender=MALE")).containsExactlyInAnyOrder(a, b);
+        // 목적
+        assertThat(ids("&purpose=FOOD")).containsExactly(b);
+        // 마감 임박 제외
+        assertThat(ids("&excludeClosingSoon=true")).containsExactly(a);
+        // 정렬: 마감 빠른 순이면 b(12시간 뒤)가 먼저, 기본은 최신 글 먼저
+        assertThat(ids("&sort=DEADLINE")).containsExactly(b, a);
+        assertThat(ids("")).containsExactly(b, a);
+        // 지도 범위: 박물관(37.52, 126.98)만 들어가는 범위
+        assertThat(ids("&swLat=37.50&swLng=126.97&neLat=37.53&neLng=126.985")).containsExactlyInAnyOrder(a, b);
+        assertThat(ids("&swLat=33.0&swLng=126.0&neLat=33.5&neLng=126.5")).isEmpty();
+    }
+
+    @Test
+    void 비용을_모르는_일정이_있으면_카드_예상_비용은_null() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        createPost(host, plan);
+        jdbc.update("UPDATE plan_items SET cost_known = 0, cost = 0 WHERE id = ?", plan.item2());
+        Map<String, Object> card = call(HttpMethod.GET, "/api/mates?areaCode=" + areaCode, null, null).list("items").get(0);
+        assertThat(card).containsEntry("estimatedCostKrw", null);
+    }
+
+    @Test
+    void 정지된_회원의_글은_목록과_상세에서_빠지고_본인은_볼_수_있다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        jdbc.update("UPDATE members SET account_status = 'SUSPENDED' WHERE id = ?", host.id());
+
+        assertThat(ids("")).isEmpty();
+        assertThat(call(HttpMethod.GET, "/api/mates/" + postId, join(true), null).code()).isEqualTo("POST_NOT_FOUND");
+        assertThat(call(HttpMethod.GET, "/api/mates/" + postId, null, null).code()).isEqualTo("POST_NOT_FOUND");
+    }
+
+    @Test
+    void 신고된_댓글이_있는_글은_지울_수_없다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User writer = join(true);
+        int commentId = insert("INSERT INTO mate_post_comments (post_id, member_id, content) VALUES (?, ?, '광고')", postId, writer.id());
+        jdbc.update("INSERT INTO reports (reporter_id, reported_id, target_type, comment_id, reason) VALUES (?, ?, 'COMMENT', ?, 'OTHER')",
+                host.id(), writer.id(), commentId);
+
+        assertThat(call(HttpMethod.DELETE, "/api/mates/" + postId, host, null).code()).isEqualTo("POST_HAS_REPORTED_COMMENTS");
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/close", host, null).status()).isEqualTo(200);
+    }
+
+    @Test
+    void 일정_수정으로_열린_일정을_모두_없애면_모집글이_자동으로_닫힌다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        Map<String, Object> saved = call(HttpMethod.GET, "/api/plans/" + plan.planId(), host, null).body();
+
+        // item1 은 지우고, item2 는 비공개로 바꾼다
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", "하루 여행");
+        body.put("areaCode", areaCode);
+        body.put("startDate", DAY.toString());
+        body.put("endDate", DAY.toString());
+        body.put("version", saved.get("version"));
+        body.put("items", List.of(Map.of("id", plan.item2(), "seq", 0, "attractionNo", market,
+                "startAt", DAY + "T14:00:00", "endAt", DAY + "T16:00:00", "cost", 20000, "costKnown", true, "isPublic", false)));
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + plan.planId(), host, body).status()).isEqualTo(200);
+
+        assertThat(jdbc.queryForObject("SELECT is_open FROM plan_items WHERE id = ?", Boolean.class, plan.item2())).isFalse();
+        assertThat(jdbc.queryForMap("SELECT status, close_reason FROM mate_posts WHERE id = ?", postId))
+                .containsEntry("status", "CLOSED").containsEntry("close_reason", "FULL");
+        assertThat(ids("")).doesNotContain(postId);
+    }
+
+    @Test
+    void 자동으로_닫힌_글도_모집자가_종료하면_다시_열리지_않게_된다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        jdbc.update("UPDATE mate_posts SET status = 'CLOSED', close_reason = 'FULL' WHERE id = ?", postId);
+
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/close", host, null).status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT status, close_reason FROM mate_posts WHERE id = ?", postId))
+                .containsEntry("status", "CLOSED").containsEntry("close_reason", null);
+        // 한 번 더 누르면 이미 닫힌 글이다
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/close", host, null).status()).isEqualTo(409);
+    }
+
+    @Test
+    void 일정_수정으로_열린_일정이_남으면_모집글은_그대로_열려_있다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        Map<String, Object> saved = call(HttpMethod.GET, "/api/plans/" + plan.planId(), host, null).body();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", "하루 여행 (수정)");
+        body.put("areaCode", areaCode);
+        body.put("startDate", DAY.toString());
+        body.put("endDate", DAY.toString());
+        body.put("version", saved.get("version"));
+        body.put("items", List.of(Map.of("id", plan.item2(), "seq", 0, "attractionNo", market,
+                "startAt", DAY + "T14:00:00", "endAt", DAY + "T16:00:00", "cost", 20000, "costKnown", true, "isPublic", true)));
+        assertThat(call(HttpMethod.PUT, "/api/plans/" + plan.planId(), host, body).status()).isEqualTo(200);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_posts WHERE id = ?", String.class, postId)).isEqualTo("OPEN");
+    }
+
     @Test
     void 차단한_상대의_글은_목록에서_빠지고_상세는_403() {
         User host = join(true);
@@ -309,6 +436,27 @@ class MatePostApiTest {
     }
 
     @Test
+    void 수락으로_닫힌_일정을_고른_대기_요청은_글을_고쳐도_만료되지_않는다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        // A 가 박물관(item1)으로 확정돼 박물관이 닫혔고, B 는 같은 박물관에 대기 중이다
+        int acc = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", acc, plan.item1());
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id = ?", plan.item1());
+        int waiting = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", waiting, plan.item1());
+
+        // 모집자가 제목만 고친다
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item2()));
+        body.put("title", "제목만 바꿔요");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
+
+        // A 가 취소하면 다시 수락할 수 있어야 하니 B 는 대기로 남는다
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, waiting)).isEqualTo("PENDING");
+    }
+
+    @Test
     void 열린_일정을_모두_닫으면_FULL로_닫히고_다시_열면_OPEN이_된다() {
         User host = join(true);
         PlanIds plan = plan(host);
@@ -395,5 +543,178 @@ class MatePostApiTest {
         int postId2 = createPost(host, plan2);
         insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId2, join(true).id());
         assertThat(call(HttpMethod.DELETE, "/api/mates/" + postId2, host, null).code()).isEqualTo("POST_HAS_APPLICATIONS");
+    }
+
+    // ---- C10~C12 댓글 ----
+
+    Res comment(User user, int postId, String content, Integer parentId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("content", content);
+        body.put("parentId", parentId);
+        return call(HttpMethod.POST, "/api/mates/" + postId + "/comments", user, body);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 댓글과_답글을_쓰고_목록은_댓글_안에_답글을_넣는다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User guest = join(true);
+
+        int c1 = (Integer) comment(guest, postId, "  기온은 몇 시쯤 가세요?  ", null).body().get("commentId");
+        int r1 = (Integer) comment(host, postId, "2시쯤이에요!", c1).body().get("commentId");
+        comment(guest, postId, "두 번째 댓글", null);
+
+        Res list = call(HttpMethod.GET, "/api/mates/" + postId + "/comments", guest, null);
+        assertThat(list.body()).containsEntry("total", 2);
+        Map<String, Object> first = list.list("items").get(0);
+        assertThat(first).containsEntry("commentId", c1).containsEntry("content", "기온은 몇 시쯤 가세요?")
+                .containsEntry("isMine", true).containsEntry("isAuthor", false).containsEntry("deleted", false);
+        List<Map<String, Object>> replies = (List<Map<String, Object>>) first.get("replies");
+        assertThat(replies).hasSize(1);
+        assertThat(replies.get(0)).containsEntry("commentId", r1).containsEntry("isAuthor", true).containsEntry("isMine", false);
+        assertThat((Map<String, Object>) replies.get(0).get("author")).containsEntry("memberId", host.id());
+
+        // 쪽 나누기는 댓글 기준이다
+        Res page2 = call(HttpMethod.GET, "/api/mates/" + postId + "/comments?page=2&size=1", null, null);
+        assertThat(page2.list("items")).hasSize(1);
+        assertThat(page2.list("items").get(0)).containsEntry("content", "두 번째 댓글").containsEntry("isMine", false);
+
+        // 목록 카드의 댓글 수
+        assertThat(call(HttpMethod.GET, "/api/mates/" + postId, null, null).body()).containsEntry("commentCount", 3);
+    }
+
+    @Test
+    void 댓글_쓰기_규칙() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User guest = join(true);
+        int c1 = (Integer) comment(guest, postId, "질문 있어요", null).body().get("commentId");
+        int r1 = (Integer) comment(host, postId, "네", c1).body().get("commentId");
+
+        assertThat(comment(null, postId, "로그인 안 함", null).status()).isEqualTo(401);
+        assertThat(comment(guest, postId, "   ", null).status()).isEqualTo(400);
+        assertThat(comment(guest, postId, "가".repeat(501), null).status()).isEqualTo(400);
+        assertThat(comment(guest, postId, "답글에 답글", r1).code()).isEqualTo("REPLY_DEPTH_EXCEEDED");
+        assertThat(comment(guest, postId, "없는 댓글", 999999999).code()).isEqualTo("COMMENT_NOT_FOUND");
+        assertThat(comment(guest, 999999999, "없는 글", null).code()).isEqualTo("POST_NOT_FOUND");
+
+        // 다른 글의 댓글에는 답글을 달 수 없다
+        int otherPost = createPost(host, plan(host));
+        assertThat(comment(guest, otherPost, "엉뚱한 답글", c1).code()).isEqualTo("COMMENT_NOT_FOUND");
+    }
+
+    @Test
+    void 댓글을_지우면_내용만_숨고_답글은_남는다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User guest = join(true);
+        int c1 = (Integer) comment(guest, postId, "지울 댓글", null).body().get("commentId");
+        comment(host, postId, "답글", c1);
+        int lonely = (Integer) comment(guest, postId, "답글 없는 댓글", null).body().get("commentId");
+        String path = "/api/mates/" + postId + "/comments/";
+
+        assertThat(call(HttpMethod.DELETE, path + c1, host, null).status()).isEqualTo(403);
+        assertThat(call(HttpMethod.DELETE, path + c1, guest, null).status()).isEqualTo(200);
+        assertThat(call(HttpMethod.DELETE, path + c1, guest, null).status()).isEqualTo(200);
+        assertThat(call(HttpMethod.DELETE, path + lonely, guest, null).status()).isEqualTo(200);
+
+        Res list = call(HttpMethod.GET, "/api/mates/" + postId + "/comments", null, null);
+        // 답글이 없는 지운 댓글은 목록에서 빠진다
+        assertThat(list.body()).containsEntry("total", 1);
+        assertThat(list.list("items").get(0)).containsEntry("commentId", c1).containsEntry("deleted", true)
+                .containsEntry("content", null);
+        assertThat(comment(host, postId, "지운 댓글에 답글", c1).code()).isEqualTo("COMMENT_DELETED");
+        assertThat(call(HttpMethod.DELETE, "/api/mates/" + postId + "/comments/999999999", guest, null).code())
+                .isEqualTo("COMMENT_NOT_FOUND");
+    }
+
+    @Test
+    void 차단_관계면_서로의_댓글이_안_보이고_답글도_못_단다() {
+        User host = join(true);
+        int postId = createPost(host, plan(host));
+        User a = join(true);
+        User b = join(true);
+        int aComment = (Integer) comment(a, postId, "A 댓글", null).body().get("commentId");
+        comment(b, postId, "B 댓글", null);
+        jdbc.update("INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (?, ?)", b.id(), a.id());
+
+        Res seenByB = call(HttpMethod.GET, "/api/mates/" + postId + "/comments", b, null);
+        assertThat(seenByB.body()).containsEntry("total", 1);
+        assertThat(seenByB.list("items").get(0)).containsEntry("content", "B 댓글");
+        assertThat(comment(b, postId, "답글", aComment).code()).isEqualTo("BLOCKED_RELATION");
+
+        // 모집자와 차단 관계면 댓글 목록도 쓰기도 막힌다
+        jdbc.update("INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (?, ?)", host.id(), b.id());
+        assertThat(call(HttpMethod.GET, "/api/mates/" + postId + "/comments", b, null).code()).isEqualTo("BLOCKED_RELATION");
+        assertThat(comment(b, postId, "또 댓글", null).code()).isEqualTo("BLOCKED_RELATION");
+    }
+
+    // ---- C13 지역별 모집 수 ----
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 지역별_모집_수는_모집중_글을_지역별로_많은_순서로_센다() {
+        // 다른 테스트가 남긴 모집 중 글은 끝난 것으로 돌려 둔다 (테스트 DB)
+        jdbc.update("UPDATE mate_posts SET status = 'ENDED' WHERE status = 'OPEN'");
+        User host = join(true);
+        createPost(host, plan(host));
+        createPost(host, plan(host));
+        int closed = createPost(host, plan(host));
+        call(HttpMethod.POST, "/api/mates/" + closed + "/close", host, null);
+
+        Res res = call(HttpMethod.GET, "/api/mates/region-counts", null, null);
+        List<Map<String, Object>> items = res.list("items");
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0)).containsEntry("areaCode", areaCode).containsEntry("cityId", null)
+                .containsEntry("countryCode", "KR").containsEntry("name", "테스트도").containsEntry("openCount", 2);
+
+        // 차단한 모집자의 글은 세지 않는다
+        User viewer = join(true);
+        jdbc.update("INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (?, ?)", viewer.id(), host.id());
+        assertThat(call(HttpMethod.GET, "/api/mates/region-counts", viewer, null).list("items")).isEmpty();
+    }
+
+    // ---- 모집 자동 마감 배치 ----
+
+    @Autowired
+    com.ssafy.mapmates.service.MatePostService matePostService;
+
+    @Test
+    void 자동_마감은_마감이_지난_글을_닫고_일정이_끝난_글을_종료한다() {
+        User host = join(true);
+        int deadlinePassed = createPost(host, plan(host));
+        int app1 = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", deadlinePassed, join(true).id());
+        jdbc.update("UPDATE mate_posts SET deadline_at_utc = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id = ?", deadlinePassed);
+
+        PlanIds finishedPlan = plan(host);
+        int finished = createPost(host, finishedPlan);
+        int app2 = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", finished, join(true).id());
+        jdbc.update("UPDATE plan_items SET start_at_utc = UTC_TIMESTAMP() - INTERVAL 3 HOUR, end_at_utc = UTC_TIMESTAMP() - INTERVAL 2 HOUR "
+                + "WHERE plan_id = ?", finishedPlan.planId());
+
+        int stillOpen = createPost(host, plan(host));
+
+        matePostService.autoClose();
+
+        assertThat(status(deadlinePassed)).isEqualTo("CLOSED");
+        assertThat(status(finished)).isEqualTo("ENDED");
+        assertThat(status(stillOpen)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, app1)).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, app2)).isEqualTo("EXPIRED");
+
+        // 다시 돌려도 같다. 닫힌 글도 일정이 끝나면 ENDED 가 된다
+        jdbc.update("UPDATE plan_items pi JOIN mate_posts p ON p.plan_id = pi.plan_id "
+                + "SET pi.start_at_utc = UTC_TIMESTAMP() - INTERVAL 3 HOUR, pi.end_at_utc = UTC_TIMESTAMP() - INTERVAL 2 HOUR WHERE p.id = ?",
+                deadlinePassed);
+        matePostService.autoClose();
+        matePostService.autoClose();
+        assertThat(status(deadlinePassed)).isEqualTo("ENDED");
+        assertThat(status(finished)).isEqualTo("ENDED");
+        assertThat(status(stillOpen)).isEqualTo("OPEN");
+    }
+
+    String status(int postId) {
+        return jdbc.queryForObject("SELECT status FROM mate_posts WHERE id = ?", String.class, postId);
     }
 }
