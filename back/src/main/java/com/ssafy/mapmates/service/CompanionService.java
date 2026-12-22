@@ -104,6 +104,8 @@ public class CompanionService {
         if (companionDao.countScheduleConflicts(applicationId, state.getHostId(), state.getApplicantId()) > 0) {
             throw new ApiException(ErrorCode.SCHEDULE_CONFLICT);
         }
+        // 같은 일정을 고른 다른 대기 요청은 더 수락될 수 없으니 만료한다. 취소(D7)로 일정이 다시 열리면 새로 요청한다.
+        companionDao.expireOtherPendingOnSelectedItems(state.getPostId(), applicationId);
         companionDao.closePostIfFull(state.getPostId());
         return new ApplicationStatusResponse(applicationId, ApplicationStatus.ACCEPTED.name());
     }
