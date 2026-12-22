@@ -32,7 +32,9 @@ import com.ssafy.mapmates.dto.plan.PlanResponse;
 import com.ssafy.mapmates.dto.plan.PlanSummaryResponse;
 import com.ssafy.mapmates.dto.plan.PlanSummaryRow;
 
+import com.ssafy.mapmates.event.PlanItemsChangedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * 여행 일정 B1~B5. 날짜와 방문 시각은 여행지 현지 기준으로 받고, 방문 시각은 UTC 로 바꿔 저장한다.
@@ -46,6 +48,7 @@ public class PlanService {
     static final String DEFAULT_CURRENCY = "KRW";
 
     private final PlanDao planDao;
+    private final ApplicationEventPublisher events;
 
     /** B1 내 일정 목록 */
     @Transactional(readOnly = true)
@@ -132,6 +135,8 @@ public class PlanService {
         }
         if (!toUpdate.isEmpty()) planDao.updateItems(toUpdate);
         if (!toInsert.isEmpty()) planDao.insertItems(toInsert);
+        // 모집글이 붙은 일정에서 열린 일정을 지우거나 비공개로 바꿨으면, 모집글이 열린 일정 없이 OPEN 으로 남지 않게 한다
+        if (saved.getPostId() != null) events.publishEvent(new PlanItemsChangedEvent(planId));
         return toResponse(planDao.findById(planId));
     }
 
