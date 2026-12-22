@@ -1,7 +1,9 @@
 package com.ssafy.mapmates.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDateTime;
@@ -16,6 +18,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +49,8 @@ class CompanionApiTest {
     int port;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    DataSource dataSource;
     @Autowired
     CompanionService companionService;
 
@@ -388,11 +395,55 @@ class CompanionApiTest {
 
         assertThat(results).filteredOn(r -> r.status() == 200).hasSize(1);
         assertThat(results).filteredOn(r -> r.status() == 409).hasSize(applicants - 1)
-                .allSatisfy(r -> assertThat(r.code()).isEqualTo("SLOT_FULL"));
+                // 먼저 수락된 요청이 글까지 닫은 뒤에 처리되면 SLOT_FULL 대신 POST_CLOSED 를 받는다
+                .allSatisfy(r -> assertThat(r.code()).isIn("SLOT_FULL", "POST_CLOSED"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'ACCEPTED'",
                 Integer.class, postId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'PENDING'",
                 Integer.class, postId)).isEqualTo(applicants - 1);
+    }
+
+    @Test
+    void 수락과_취소는_모집글의_일정_행이_잠겨_있는_동안_기다린다() throws Exception {
+        User host = join();
+        User mate = join();
+        int postId = post(host);
+        int itemId = item(postId, utcNow().plusDays(10));
+        int applicationId = apply(postId, mate, itemId);
+        int planId = jdbc.queryForObject("SELECT plan_id FROM mate_posts WHERE id = ?", Integer.class, postId);
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            // 일정 수정(B4)·모집글 수정(C4)·요청(D1)이 잡는 것과 같은 일정 행을 다른 연결에서 잡아 둔다
+            Res accepted = whilePlanLocked(planId, pool,
+                    () -> post("/api/mates/applications/" + applicationId + "/accept", host));
+            assertThat(accepted.status()).isEqualTo(200);
+            assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+
+            Res canceled = whilePlanLocked(planId, pool,
+                    () -> post("/api/mates/companions/" + applicationId + "/cancel", mate));
+            assertThat(canceled.status()).isEqualTo(200);
+            assertThat(isOpen(itemId)).isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** 일정 행을 잠근 채 호출을 보내, 잠금이 풀리기 전에는 끝나지 않는지 확인하고 푼 뒤의 응답을 돌려준다. */
+    Res whilePlanLocked(int planId, ExecutorService pool, java.util.concurrent.Callable<Res> call) throws Exception {
+        Future<Res> future;
+        try (Connection lock = dataSource.getConnection()) {
+            lock.setAutoCommit(false);
+            try (PreparedStatement ps = lock.prepareStatement("SELECT id FROM plans WHERE id = ? FOR UPDATE")) {
+                ps.setInt(1, planId);
+                ps.executeQuery();
+                future = pool.submit(call);
+                assertThatThrownBy(() -> future.get(1500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            } finally {
+                lock.rollback();
+            }
+        }
+        return future.get(30, TimeUnit.SECONDS);
     }
 
     @Test

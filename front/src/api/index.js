@@ -25,6 +25,11 @@ export const memberApi = {
   deleteProfileImage: () => http.delete('/members/me/profile-image'), // A11
   signup: (body) => http.post('/members/me/signup', body), // A17
   block: (memberId) => http.post(`/members/${memberId}/block`), // G2
+  unblock: (memberId) => http.delete(`/members/${memberId}/block`), // G3
+  blocks: (params) => http.get('/members/me/blocks', { params }), // G4
+  passport: () => http.get('/members/me/passport'), // F2
+  mileage: (params) => http.get('/members/me/mileage', { params }), // F3
+  atlas: () => http.get('/members/me/atlas'), // F4
 }
 
 export const companionApi = {
@@ -34,6 +39,7 @@ export const companionApi = {
   list: (params) => http.get('/mates/companions', { params }), // D6
   cancel: (applicationId) => http.post(`/mates/companions/${applicationId}/cancel`), // D7
   complete: (applicationId) => http.post(`/mates/companions/${applicationId}/complete`), // D8
+  review: (applicationId, body) => http.post(`/mates/companions/${applicationId}/reviews`, body), // F1
 }
 
 export const matchApi = {
@@ -47,4 +53,9 @@ export const reportApi = {
 export const adminApi = {
   reports: (params) => http.get('/admin/reports', { params }), // H1
   handleReport: (reportId, body) => http.patch(`/admin/reports/${reportId}`, body), // H2
+  reviews: (params) => http.get('/admin/reviews', { params }), // H6
+  setReviewStatus: (reviewId, status) => http.patch(`/admin/reviews/${reviewId}`, { status }), // H7
+  correctMileage: (body) => http.post('/admin/mileage/corrections', body), // H8
+  mileage: (params) => http.get('/admin/mileage', { params }), // H9
+  setMemberStatus: (memberId, body) => http.patch(`/admin/members/${memberId}/status`, body), // H10
 }

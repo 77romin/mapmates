@@ -50,7 +50,11 @@
                    JOIN plan_items pi ON pi.id = ai.plan_item_id
                    WHERE ai.application_id = a.id
                ), 0) AS schedule_ended,
-               rv.score AS review_score, rv.comment AS review_comment
+               rv.score AS review_score, rv.comment AS review_comment,
+               EXISTS (
+                   SELECT 1 FROM reviews mine WHERE mine.application_id = a.id AND mine.reviewer_id = #{memberId}
+               ) AS my_reviewed,
+               COALESCE(a.completed_at_utc &gt; UTC_TIMESTAMP() - INTERVAL 7 DAY, 0) AS review_open
         FROM mate_applications a
         JOIN mate_posts p ON p.id = a.post_id
         JOIN plans pl ON pl.id = p.plan_id
@@ -95,8 +99,9 @@
 
     <!-- ==================== 수락 때 다시 보는 조건 ==================== -->
 
-    <select id="lockMembers" resultType="int">
-        SELECT id FROM members WHERE id IN (#{first}, #{second}) ORDER BY id FOR UPDATE
+    <!-- 회원 행 잠금은 MemberMapper.lockForUpdate 를 쓴다. 순서: 회원 행 -> 일정 행 -->
+    <select id="lockPlan" resultType="int">
+        SELECT id FROM plans WHERE id = #{planId} FOR UPDATE
     </select>
 
     <select id="existsBlockBetween" resultType="boolean">

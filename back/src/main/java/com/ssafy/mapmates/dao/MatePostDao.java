@@ -33,6 +33,10 @@ public interface MatePostDao {
     /** 진행 중(PENDING, ACCEPTED) 요청이 고른 일정. 공개를 끄면 안 된다. */
     Integer lockMember(@Param("memberId") int memberId);
 
+    Integer lockPlan(@Param("planId") int planId);
+
+    int expirePendingOnClosedItems(@Param("postId") int postId);
+
     Integer lockPlanOfPost(@Param("postId") int postId);
 
     List<Integer> findItemIdsInActiveApplications(@Param("postId") int postId);
@@ -54,8 +58,11 @@ public interface MatePostDao {
     /** 모집글을 지울 때 일정 표시를 모두 끈다. */
     int clearItemVisibility(@Param("planId") int planId);
 
-    /** 열린 일정이 없으면 OPEN → CLOSED(FULL), 생기면 CLOSED(FULL) → OPEN. */
-    int syncStatusWithOpenItems(@Param("id") int id);
+    /** 열린 일정이 없으면 FULL 로 닫는다. */
+    int closeIfNoOpenItems(@Param("id") int id);
+
+    /** FULL 로 닫힌 글에 열린 일정이 다시 생기면 (마감 전이면) OPEN 으로 돌린다. */
+    int reopenIfOpenItems(@Param("id") int id);
 
     /** OPEN 이나 자동 마감(FULL)인 글만 직접 닫는다. 직접 닫은 글은 다시 열리지 않는다. */
     int closeIfOpen(@Param("id") int id);

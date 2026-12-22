@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '@/components/AvatarImage.vue'
 import BaseModal from '@/components/BaseModal.vue'
+import BlockList from '@/components/BlockList.vue'
 import { memberApi } from '@/api'
 import { passwordApi } from '@/api/account'
 import { useAuthStore } from '@/stores/auth'
@@ -322,6 +323,8 @@ async function submitWithdraw() {
           <button type="submit" class="btn mm-btn-quiet" :disabled="info.sending">프로필 저장</button>
         </form>
       </section>
+
+      <BlockList />
 
       <section class="mm-card p-4" aria-labelledby="sec-leave">
         <h2 id="sec-leave" class="mm-title fs-5 mb-2">회원 탈퇴</h2>

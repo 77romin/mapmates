@@ -92,8 +92,8 @@ const APPLICATION_STATUS = {
 const REPORT_TARGET = { MEMBER: '회원', REVIEW: '평가', COMMENT: '댓글' }
 const REPORT_STATUS = { RECEIVED: '접수', DONE: '처리 완료' }
 const ACCOUNT_STATUS = { ACTIVE: '정상', SUSPENDED: '정지', WITHDRAWN: '탈퇴' }
-// 등급 이름은 BEGINNER 만 확정됐다. 나머지는 코드 그대로 보여 준다.
-const GRADE = { BEGINNER: '새내기 여행자' }
+// 등급 이름은 BEGINNER 만 확정됐다. 나머지는 임시 이름이다.
+const GRADE = { BEGINNER: '새내기 여행자', EXPLORER: '탐험가', PATHFINDER: '길잡이', NAVIGATOR: '항해사' }
 
 const labelOf = (table) => (code) => table[code] || code || ''
 const labelIn = (list) => (code) => list.find((x) => x.code === code)?.label || code || ''

@@ -22,7 +22,10 @@ const routes = [
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { auth: true } },
   { path: '/match', name: 'match', component: () => import('@/views/MatchView.vue'), meta: { auth: true } },
   { path: '/companions', name: 'companions', component: () => import('@/views/CompanionsView.vue'), meta: { auth: true } },
+  { path: '/passport', name: 'passport', component: () => import('@/views/PassportView.vue'), meta: { auth: true } },
   { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { auth: true, admin: true } },
+  { path: '/admin/reviews', name: 'admin-reviews', component: () => import('@/views/AdminReviewsView.vue'), meta: { auth: true, admin: true } },
+  { path: '/admin/mileage', name: 'admin-mileage', component: () => import('@/views/AdminMileageView.vue'), meta: { auth: true, admin: true } },
   { path: '/admin', redirect: '/admin/reports' },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
 ]
