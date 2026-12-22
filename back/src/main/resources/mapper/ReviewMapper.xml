@@ -49,6 +49,7 @@
         SELECT COUNT(*) AS count, COALESCE(SUM(score), 0) AS sum
         FROM reviews
         WHERE reviewee_id = #{memberId} AND status = 'VISIBLE' AND published_at_utc IS NOT NULL
+        FOR SHARE
     </select>
 
     <update id="updateMemberStats">

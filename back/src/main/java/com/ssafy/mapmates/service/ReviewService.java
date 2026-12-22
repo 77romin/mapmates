@@ -14,6 +14,7 @@ import com.ssafy.mapmates.common.ErrorCode;
 import com.ssafy.mapmates.common.PageResponse;
 import com.ssafy.mapmates.common.PageResponse.Paging;
 import com.ssafy.mapmates.dao.CompanionDao;
+import com.ssafy.mapmates.dao.MemberDao;
 import com.ssafy.mapmates.dao.ReviewDao;
 import com.ssafy.mapmates.dto.mate.ApplicationState;
 import com.ssafy.mapmates.dto.mate.ApplicationStatus;
@@ -41,6 +42,7 @@ public class ReviewService {
 
     private final ReviewDao reviewDao;
     private final CompanionDao companionDao;
+    private final MemberDao memberDao;
 
     @Transactional
     public ReviewResponse create(int memberId, int applicationId, ReviewRequest req) {
@@ -71,6 +73,8 @@ public class ReviewService {
         boolean published = reviewDao.countByApplication(applicationId) >= 2;
         if (published) {
             reviewDao.publishByApplication(applicationId);
+            // 두 사람을 id 작은 순으로 한꺼번에 잡아 교착을 피한다
+            memberDao.lockForUpdate(List.of(state.getHostId(), state.getApplicantId()));
             refreshStats(state.getHostId());
             refreshStats(state.getApplicantId());
         }
@@ -85,12 +89,15 @@ public class ReviewService {
         List<Integer> reviewees = reviewDao.findDueReviewees(cutoff);
         if (reviewees.isEmpty()) return 0;
         int published = reviewDao.publishDue(cutoff);
+        memberDao.lockForUpdate(reviewees);
         reviewees.forEach(this::refreshStats);
         return published;
     }
 
     /** 공개되고 숨겨지지 않은 평가로 회원의 평가 수, 평점, 보정 점수, 등급을 다시 계산한다. */
     void refreshStats(int memberId) {
+        // 같은 사람의 평가가 다른 동행에서 동시에 공개되면 서로 덮어쓴다. 회원 줄을 잡고, 합계는 잠금 읽기로 최신 값을 센다
+        memberDao.lockForUpdate(List.of(memberId));
         ReviewTotals totals = reviewDao.totalsOf(memberId);
         BigDecimal adjusted = GradePolicy.adjusted(totals.getCount(), totals.getSum());
         reviewDao.updateMemberStats(memberId, totals.getCount(), GradePolicy.average(totals.getCount(), totals.getSum()),
