@@ -10,7 +10,7 @@ import { useToastStore } from '@/stores/toast'
 import { formatUtc } from '@/utils/trip'
 
 /**
- * 모집글 댓글 (C10~C12). 모집글 상세(S04)는 전부, 추천 팝업(S21)은 compact 로 최근 2개만 보여 준다.
+ * 모집글 댓글 (C10~C12). 모집글 상세(S04)는 전부, 추천 팝업(S21)은 compact 로 가장 최근 2개만 보여 준다.
  * 답글은 댓글 아래 한 단계만 있다. 지운 댓글은 "삭제된 댓글이에요"로 자리만 남는다.
  * 수락 전 질문은 댓글로 한다. 연락처는 동행이 확정된 뒤 오픈채팅으로 나눈다 (D27).
  */
@@ -44,8 +44,12 @@ async function load(more = false) {
   loading.value = true
   error.value = ''
   try {
+    if (props.compact) {
+      await loadLatestTwo()
+      return
+    }
     const next = more ? page.value + 1 : 1
-    const res = await commentApi.list(props.postId, props.compact ? { size: 2 } : { page: next, size: SIZE })
+    const res = await commentApi.list(props.postId, { page: next, size: SIZE })
     items.value = more ? [...items.value, ...res.items] : res.items
     total.value = res.total
     page.value = next
@@ -56,6 +60,31 @@ async function load(more = false) {
   }
 }
 onMounted(() => load())
+
+/** C10 은 오래된 순으로 주니, 추천 팝업은 마지막 쪽을 불러 가장 최근 2개를 보여 준다. */
+async function loadLatestTwo() {
+  const first = await commentApi.list(props.postId, { size: 2 })
+  total.value = first.total
+  if (first.total <= 2) {
+    items.value = first.items
+    return
+  }
+  const last = Math.ceil(first.total / 2)
+  const tail = await commentApi.list(props.postId, { page: last, size: 2 })
+  let list = tail.items
+  if (list.length < 2) {
+    const before = await commentApi.list(props.postId, { page: last - 1, size: 2 })
+    list = [...before.items.slice(-1), ...list]
+  }
+  items.value = list
+}
+
+/** 답글을 달거나 지운 뒤, "더 보기"로 펼쳐 둔 쪽까지 다시 불러와 접히지 않게 한다. */
+async function reload() {
+  const opened = page.value
+  await load()
+  while (!props.compact && page.value < opened && items.value.length < total.value) await load(true)
+}
 
 async function send(parentId = null) {
   const body = (parentId ? replyText.value : text.value).trim()
@@ -70,7 +99,7 @@ async function send(parentId = null) {
     } else {
       text.value = ''
     }
-    await load()
+    await reload()
     emit('changed', 1)
   } catch (e) {
     sendError.value = e.message
@@ -93,7 +122,7 @@ function askDelete(c) {
         await commentApi.remove(props.postId, c.commentId)
         toast.ok('댓글을 지웠어요')
         confirm.value = null
-        await load()
+        await reload()
         emit('changed', -1)
       } catch (e) {
         toast.error(e.message)

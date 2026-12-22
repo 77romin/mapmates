@@ -118,6 +118,8 @@ async function search() {
   try {
     const params = { keyword: keyword.value.trim(), size: 20 }
     if (form.kind === 'KR') params.areaCode = form.areaCode
+    // 도시가 정해진 뒤에는 그 도시 안에서만 찾는다. 다른 도시 장소를 담으면 저장할 때 PLAN_PLACE_REGION_MISMATCH 가 난다
+    else if (form.cityId) params.cityId = form.cityId
     else params.countryCode = form.countryCode
     const res = await attractionApi.search(params)
     results.value = res.items
@@ -320,14 +322,14 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
           <p v-if="searchError" class="small text-secondary mt-2 mb-0" role="status">{{ searchError }}</p>
         </form>
         <ul v-if="results.length" class="results list-unstyled m-0" aria-label="찾은 장소">
-          <li v-for="a in results" :key="a.attractionNo" class="mm-item">
+          <li v-for="a in results" :key="a.attractionNo" class="mm-item pick" @click="add(a)">
             <img v-if="a.imageUrl" :src="a.imageUrl" alt="" class="mm-thumb small-thumb" loading="lazy" />
             <span v-else class="mm-thumb small-thumb"><i class="bi bi-image" aria-hidden="true"></i></span>
             <div class="min-w-0 flex-grow-1">
               <div class="mm-item-title text-truncate">{{ a.title }}</div>
               <div class="mm-item-meta text-truncate">{{ a.address }}</div>
             </div>
-            <button type="button" class="mm-add" :aria-label="`${a.title} 담기`" @click="add(a)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            <button type="button" class="mm-add" :aria-label="`${a.title} 담기`" @click.stop="add(a)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           </li>
           <li class="text-end p-2"><button type="button" class="btn btn-link btn-sm text-secondary" @click="results = []">검색 결과 닫기</button></li>
         </ul>
@@ -411,6 +413,7 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
 .day-no { font-size: var(--mm-fs-xs); font-weight: 700; }
 .day-date { font-size: var(--mm-fs-sm); }
 .search { padding: var(--mm-sp-3) var(--mm-sp-4); }
+.results .pick { cursor: pointer; }
 .results { border-top: 1px solid var(--mm-line); border-bottom: 1px solid var(--mm-line); max-height: 320px; overflow-y: auto; }
 .small-thumb { width: 56px; height: 56px; }
 .day-head { display: flex; justify-content: space-between; align-items: baseline; padding: var(--mm-sp-3) var(--mm-sp-4) var(--mm-sp-2); color: var(--mm-ink); }

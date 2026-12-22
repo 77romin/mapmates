@@ -117,7 +117,7 @@
         WHERE id = #{id} AND status = 'PENDING'
     </update>
 
-    <!-- 배치와 수락(D5)이 겹쳐도 PENDING 조건으로 한쪽만 바뀐다 (컨벤션 3.2). -->
+    <!-- 배치와 수락(D4)이 겹쳐도 PENDING 조건으로 한쪽만 바뀐다 (컨벤션 3.2). -->
     <update id="expireStartedPending">
         UPDATE mate_applications a
         SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
