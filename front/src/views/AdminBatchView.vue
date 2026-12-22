@@ -1,6 +1,5 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import AdminTabs from '@/components/AdminTabs.vue'
 import { adminBatchApi } from '@/api/account'
 import { useToastStore } from '@/stores/toast'
 
@@ -84,8 +83,10 @@ async function run(job) {
 
 <template>
   <div class="mm-page">
-    <AdminTabs />
-    <h1 class="mm-title mb-4">배치 관리</h1>
+    <div class="d-flex flex-wrap align-items-baseline gap-3 mb-4">
+      <h1 class="mm-title m-0">배치 관리</h1>
+      <RouterLink to="/admin/reports" class="small text-secondary">신고 관리로</RouterLink>
+    </div>
 
     <section aria-labelledby="sec-jobs" class="mb-5">
       <h2 id="sec-jobs" class="visually-hidden">배치 목록</h2>
