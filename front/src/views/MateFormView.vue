@@ -27,7 +27,9 @@ const loadError = ref('')
 const saving = ref(false)
 const error = ref('')
 const needsProfile = ref(false)
-const now = new Date().toISOString().slice(0, 16)
+// 일정 시각(startAt)은 여행지 현지 시각이라, 지금 시각도 그 시간대로 맞춰 비교한다 (UTC 로 비교하면 국내는 9시간 어긋난다)
+const now = ref('')
+const nowIn = (timeZone) => new Date().toLocaleString('sv-SE', { timeZone: timeZone || 'Asia/Seoul' }).replace(' ', 'T').slice(0, 16)
 
 async function load() {
   loading.value = true
@@ -47,7 +49,8 @@ async function load() {
       toast.error('이 일정에는 이미 모집글이 있어요')
       return
     }
-    const upcoming = (it) => it.startAt > now
+    now.value = nowIn(plan.value.timeZone)
+    const upcoming = (it) => it.startAt.slice(0, 16) > now.value
     for (const it of plan.value.items) scope[it.planItemId] = it.isPublic && upcoming(it) ? 'OPEN' : 'HIDDEN'
     if (post) {
       Object.assign(form, {
@@ -69,7 +72,7 @@ async function load() {
 onMounted(load)
 
 const lockedIds = computed(() => new Set((plan.value?.items || []).filter((it) => it.locked).map((it) => it.planItemId)))
-const past = (it) => it.startAt.slice(0, 16) <= now
+const past = (it) => it.startAt.slice(0, 16) <= now.value
 const days = computed(() => {
   const by = {}
   for (const it of plan.value?.items || []) (by[it.startAt.slice(0, 10)] ||= []).push(it)
