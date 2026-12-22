@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import MemberChip from '@/components/MemberChip.vue'
 import GeoMap from '@/components/map/GeoMap.vue'
+import MateComments from '@/components/mate/MateComments.vue'
 import { imageUrl } from '@/api/http'
 import { applicationApi, mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
@@ -13,7 +14,7 @@ import { formatRange, zoneCity } from '@/utils/format'
 import { CURRENCY_BY_COUNTRY, categoryLabel, formatDay, formatMoney, formatUtc, postStatusLabel, purposeLabel } from '@/utils/trip'
 
 /**
- * 모집글 내용과 동행 요청 (C2, C5, C6, D1, D3).
+ * 모집글 내용과 동행 요청, 댓글 (C2, C5, C6, C10~C12, D1, D3).
  * 모집글 상세(S04)와 추천 결과 팝업(S21)이 같이 쓴다. 팝업에서는 compact 로 본문을 줄인다.
  * matchResultId 는 추천 결과에서 열었을 때만 넘긴다. 요청에 함께 실어 보낸다 (D1).
  */
@@ -177,7 +178,9 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
           </li>
         </ul>
       </div>
-      <p class="small text-secondary mt-2">숙소와 연락처는 동행이 확정된 뒤에 오픈채팅으로 나눠요. 궁금한 점은 댓글 {{ post.commentCount }}개를 확인해 보세요.</p>
+      <p class="small text-secondary mt-2">숙소와 연락처는 동행이 확정된 뒤에 오픈채팅으로 나눠요. 궁금한 점은 아래 댓글로 물어보세요.</p>
+
+      <MateComments :post-id="post.postId" :compact="compact" @changed="(d) => (post.commentCount += d)" />
     </div>
 
     <aside class="side" aria-label="동행 요청">
