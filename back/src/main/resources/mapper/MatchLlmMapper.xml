@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MatchLlmDao">
+
+    <insert id="insertExtractRun" useGeneratedKeys="true" keyProperty="run.id" keyColumn="id">
+        INSERT INTO match_runs (member_id, query_text, prompt_tokens, completion_tokens, llm_latency_ms, llm_success)
+        VALUES (#{run.memberId}, #{run.queryText}, #{promptTokens}, #{completionTokens}, #{latencyMs}, #{success})
+    </insert>
+
+    <update id="addUsage">
+        UPDATE match_runs
+        SET prompt_tokens = COALESCE(prompt_tokens, 0) + #{promptTokens},
+            completion_tokens = COALESCE(completion_tokens, 0) + #{completionTokens},
+            llm_latency_ms = COALESCE(llm_latency_ms, 0) + #{latencyMs},
+            llm_success = CASE WHEN llm_success IS NULL THEN #{success} ELSE (llm_success AND #{success}) END
+        WHERE id = #{runId}
+    </update>
+
+    <select id="findCity" resultType="com.ssafy.mapmates.dto.match.PlaceRow">
+        SELECT country_code, city_id, name_ko AS name, time_zone
+        FROM cities
+        WHERE (name_ko = #{name} OR LOWER(name_en) = LOWER(#{name}))
+        <if test="countryCode != null">AND country_code = #{countryCode}</if>
+        ORDER BY sort_order, city_id
+        LIMIT 1
+    </select>
+
+    <select id="findSido" resultType="com.ssafy.mapmates.dto.match.PlaceRow">
+        SELECT 'KR' AS country_code, sido_code AS area_code, sido_name AS name, 'Asia/Seoul' AS time_zone
+        FROM sidos
+        WHERE sido_name = #{name} OR sido_name LIKE CONCAT(#{name}, '%')
+        ORDER BY sido_name = #{name} DESC, CHAR_LENGTH(sido_name), sido_code
+        LIMIT 1
+    </select>
+
+    <select id="findGuguns" resultType="com.ssafy.mapmates.dto.match.PlaceRow">
+        SELECT 'KR' AS country_code, sido_code AS area_code, gugun_code AS si_gun_gu_code, gugun_name AS name, 'Asia/Seoul' AS time_zone
+        FROM guguns
+        WHERE gugun_name = #{name} OR gugun_name LIKE CONCAT(#{name}, '%')
+        ORDER BY gugun_name = #{name} DESC, sido_code, gugun_code
+        LIMIT 2
+    </select>
+
+    <select id="findResults" resultType="com.ssafy.mapmates.dto.match.ExplainResultRow">
+        SELECT id, post_id, rank_no, evidence FROM match_results WHERE run_id = #{runId} ORDER BY rank_no, id
+    </select>
+
+    <select id="findPostTitles" resultType="com.ssafy.mapmates.dto.match.PlaceRow">
+        SELECT id, title AS name FROM mate_posts WHERE id IN
+        <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

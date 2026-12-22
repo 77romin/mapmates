@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import MemberChip from '@/components/MemberChip.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
-import { matchResultApi } from '@/api/mate'
+import { matchAiApi, matchResultApi } from '@/api/mate'
 import { imageUrl } from '@/api/http'
 import { matchApi, memberApi } from '@/api'
 import { COUNTRIES, GENDERS, INTERESTS, REASONS } from '@/utils/codes'
@@ -21,6 +21,106 @@ const error = ref('')
 const needsProfile = ref(false)
 const sending = ref(false)
 const result = ref(null) // 마지막 검색 결과
+
+// ---- 말로 찾기 (E1) ----
+const queryText = ref('')
+const extracting = ref(false)
+const extractError = ref('')
+const extracted = ref(null) // 문장에서 뽑은 조건. 폼에 채우고, 폼에 없는 조건(도시·목적 등)은 검색할 때 그대로 보낸다
+const FIELD_LABELS = {
+  destinations: '여행지', dates: '날짜', declaredPurpose: '동행 목적', budget: '예산', 'hard.minSharedMinutes': '최소 동행 시간',
+  'hard.allowedPartnerGenders': '동행 성별', 'hard.allowedPartnerPurposes': '상대 목적', 'hard.requiredPartnerInterests': '꼭 맞아야 할 관심사',
+  'soft.preferredPace': '바라는 여행 속도', 'soft.preferredInterests': '바라는 관심사', 'soft.preferredStartTime': '바라는 시작 시간',
+}
+const fieldLabel = (f) => FIELD_LABELS[f] || f
+
+/** 현지 시각 "2026-12-28T00:00:00+09:00" 의 날짜. 끝 시각이 자정이면 그 전날까지다. */
+function localDate(iso, isEnd) {
+  const day = iso.slice(0, 10)
+  if (!isEnd || !iso.slice(11, 16).startsWith('00:00')) return day
+  const d = new Date(`${day}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+async function extract() {
+  extractError.value = ''
+  if (!queryText.value.trim()) {
+    extractError.value = '찾는 동행을 문장으로 적어 주세요'
+    return
+  }
+  extracting.value = true
+  // 앞 문장에서 채운 값과 숨은 조건·runId 를 먼저 버린다. 새 문장에 없는 조건이 남지 않게 한다
+  clearExtracted()
+  try {
+    const res = await matchAiApi.criteria(queryText.value.trim())
+    extracted.value = res
+    const c = res.criteria
+    const country = c.destinations[0]?.countryCode
+    if (country && COUNTRIES.some((x) => x.code === country)) fillFromAi('countryCode', country)
+    if (c.availableWindows.length) {
+      fillFromAi('from', localDate(c.availableWindows[0].start, false))
+      fillFromAi('to', localDate(c.availableWindows[c.availableWindows.length - 1].end, true))
+    }
+    if (c.hardConstraints.maxBudgetKrw != null) fillFromAi('maxBudgetKrw', c.hardConstraints.maxBudgetKrw)
+    if (c.hardConstraints.allowedPartnerGenders.length) fillFromAi('genders', [...c.hardConstraints.allowedPartnerGenders])
+    if (c.softPreferences.preferredInterests.length) fillFromAi('interests', [...c.softPreferences.preferredInterests])
+  } catch (e) {
+    extractError.value = e.code === 'LLM_UNAVAILABLE' ? '말로 찾기를 지금 못 써요. 아래에서 조건을 직접 골라 주세요.' : e.message
+  } finally {
+    extracting.value = false
+  }
+}
+
+// 말로 찾기가 폼에 채운 칸: 칸 이름 → { before: 채우기 전 값, ai: 채운 값 }
+let aiFilled = {}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+function fillFromAi(key, value) {
+  if (!(key in aiFilled)) aiFilled[key] = { before: JSON.parse(JSON.stringify(form[key])) }
+  aiFilled[key].ai = value
+  form[key] = value
+}
+
+/**
+ * 말로 찾은 조건을 버린다. 숨은 조건(도시·목적 등)과 runId 는 다음 검색부터 빠진다.
+ * 폼에 채운 칸은 채우기 전 값으로 돌린다. 그 뒤에 사용자가 직접 고친 칸은 그대로 둔다
+ */
+function clearExtracted() {
+  for (const [key, v] of Object.entries(aiFilled)) {
+    if (same(form[key], v.ai)) form[key] = v.before
+  }
+  aiFilled = {}
+  extracted.value = null
+  extractError.value = ''
+}
+// 문장을 다 지우면 그 문장에서 뽑은 조건도 같이 버린다
+watch(queryText, (text) => {
+  if (!text.trim() && extracted.value) clearExtracted()
+})
+
+// ---- 추천 이유 설명 (E3) ----
+const explanations = ref({}) // resultId → 설명
+const explaining = ref(new Set())
+const explainingTop = ref(false) // 검색 직후 상위 3개 설명을 기다리는 중. 실패하면 "추천 이유 보기" 버튼으로 바뀐다
+
+async function explain(runId, resultIds) {
+  const ids = resultIds || []
+  if (!resultIds) explainingTop.value = true
+  ids.forEach((id) => explaining.value.add(id))
+  try {
+    const res = await matchAiApi.explain(runId, resultIds)
+    const next = { ...explanations.value }
+    res.explanations.forEach((e) => { next[e.resultId] = e })
+    explanations.value = next
+  } catch {
+    // 설명이 없어도 근거 배지는 보인다
+  } finally {
+    if (!resultIds) explainingTop.value = false
+    ids.forEach((id) => explaining.value.delete(id))
+    explaining.value = new Set(explaining.value)
+  }
+}
+const POINT_ICONS = { MATCH: 'bi-check2', ADJUST: 'bi-chat-dots', UNKNOWN: 'bi-question-circle' }
 
 const today = new Date().toISOString().slice(0, 10)
 const GENDER_CHOICES = GENDERS.filter((g) => g.code !== 'OTHER')
@@ -53,11 +153,17 @@ async function search() {
     return
   }
   const country = COUNTRIES.find((c) => c.code === form.countryCode)
+  // 문장에서 뽑은 조건 가운데 폼에 없는 것(도시·목적·꼭 맞아야 할 관심사 등)은 그대로 쓴다. 나라를 바꿨으면 도시는 버린다
+  const ex = extracted.value?.criteria
+  const places = ex?.destinations.filter((d) => d.countryCode === country.code) || []
   sending.value = true
+  explanations.value = {}
   try {
     result.value = await matchApi.run({
+      runId: extracted.value?.runId,
       criteria: {
-        destinations: [{ countryCode: country.code }],
+        destinations: places.length ? places : [{ countryCode: country.code }],
+        declaredPurpose: ex?.declaredPurpose ?? null,
         availableWindows: [{
           start: zonedMidnight(form.from, country.timeZone),
           end: zonedMidnight(form.to, country.timeZone, 1),
@@ -66,12 +172,22 @@ async function search() {
         hardConstraints: {
           maxBudgetKrw: form.maxBudgetKrw === '' ? null : Number(form.maxBudgetKrw),
           allowedPartnerGenders: form.genders,
+          minSharedMinutes: ex?.hardConstraints.minSharedMinutes ?? null,
+          allowedPartnerPurposes: ex?.hardConstraints.allowedPartnerPurposes || [],
+          requiredPartnerInterests: ex?.hardConstraints.requiredPartnerInterests || [],
         },
-        softPreferences: { preferredInterests: form.interests },
+        softPreferences: {
+          preferredInterests: form.interests,
+          preferredPace: ex?.softPreferences.preferredPace ?? null,
+          preferredBudget: ex?.softPreferences.preferredBudget ?? null,
+          preferredStartTime: ex?.softPreferences.preferredStartTime ?? null,
+        },
         unresolvedFields: [],
         confirmed: true,
       },
     })
+    // 상위 3개는 바로 설명을 부른다. 기다리는 동안에도 결과는 보인다
+    if (result.value.results.length) explain(result.value.runId)
   } catch (e) {
     result.value = null
     if (e.code === 'TRAVEL_PROFILE_REQUIRED') needsProfile.value = true
@@ -104,6 +220,36 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
       <i class="bi bi-compass" aria-hidden="true"></i>
       <span>나의 여행 성향을 먼저 저장해야 검색할 수 있어요. <RouterLink :to="{ name: 'mypage', query: { setup: '1' } }">여행 성향 입력하기</RouterLink></span>
     </div>
+
+    <form class="mm-card p-4 mb-3" novalidate @submit.prevent="extract">
+      <label class="form-label" for="match-query">말로 찾기 <span class="text-secondary">(선택)</span></label>
+      <textarea id="match-query" v-model="queryText" class="form-control mb-2" rows="2" maxlength="500"
+        placeholder="예: 다음 주 토요일 교토에서 맛집 같이 돌 여자 동행 구해요. 예산은 10만 원 안으로요."></textarea>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <button type="submit" class="btn btn-outline-coral btn-sm" :disabled="extracting">{{ extracting ? '조건 읽는 중…' : '조건으로 바꾸기' }}</button>
+        <span class="small text-secondary">AI 가 문장을 조건으로 바꿔요. 아래에서 확인하고 고친 뒤 찾아 주세요.</span>
+      </div>
+      <p v-if="extractError" class="text-danger small mt-2 mb-0" role="alert">{{ extractError }}</p>
+      <div v-if="extracted" class="understood mt-3" aria-live="polite">
+        <div v-if="extracted.fieldSources.length">
+          <div class="small text-secondary mb-1">이렇게 이해했어요</div>
+          <ul class="list-unstyled m-0 d-flex flex-wrap gap-2">
+            <li v-for="s in extracted.fieldSources" :key="s.field + s.text" class="chip">“{{ s.text }}” → {{ fieldLabel(s.field) }}</li>
+          </ul>
+        </div>
+        <p v-else class="small text-secondary mb-0">문장에서 조건을 찾지 못했어요. 아래에서 골라 주세요.</p>
+        <p v-if="extracted.criteria.unresolvedFields.length" class="small text-danger mt-2 mb-0">
+          정하지 못한 조건: {{ extracted.criteria.unresolvedFields.map(fieldLabel).join(', ') }}. 아래에서 직접 정해 주세요.
+        </p>
+        <ul v-if="extracted.questions.length" class="small mt-2 mb-0 ps-3">
+          <li v-for="q in extracted.questions" :key="q">{{ q }}</li>
+        </ul>
+        <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+          <span class="small text-secondary">아래 폼에 없는 조건(도시, 목적 등)도 찾을 때 같이 들어가요. 지우면 AI 가 채운 칸도 처음 값으로 돌아가요.</span>
+          <button type="button" class="btn btn-link btn-sm p-0" @click="clearExtracted">말로 찾은 조건 지우기</button>
+        </div>
+      </div>
+    </form>
 
     <form class="mm-card p-4 mb-4" novalidate @submit.prevent="search">
       <div class="row g-3 mb-3">
@@ -198,6 +344,20 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
             </div>
             <p class="pass"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{ r.hardPassText }}</p>
 
+            <div v-if="explanations[r.resultId]" class="explain">
+              <p v-if="explanations[r.resultId].summary" class="summary">{{ explanations[r.resultId].summary }}</p>
+              <ul class="list-unstyled m-0">
+                <li v-for="(p, i) in explanations[r.resultId].points" :key="i" :class="['point', p.kind.toLowerCase()]">
+                  <i :class="['bi', POINT_ICONS[p.kind]]" aria-hidden="true"></i>
+                  <span><span v-if="p.kind === 'ADJUST'" class="visually-hidden">미리 이야기할 점: </span>{{ p.text }}</span>
+                </li>
+              </ul>
+              <div v-if="explanations[r.resultId].source === 'LLM'" class="ai-note">AI 가 근거를 바탕으로 쓴 설명이에요.</div>
+            </div>
+            <div v-else-if="r.rank <= 3 && explainingTop" class="small text-secondary mb-2">추천 이유를 쓰는 중이에요…</div>
+            <button v-else type="button" class="btn btn-link btn-sm p-0 mb-2" :disabled="explaining.has(r.resultId)"
+              @click="explain(result.runId, [r.resultId])">추천 이유 보기</button>
+
             <div v-if="score(r) == null" class="small text-secondary">서로 비교할 정보가 모자라 점수를 내지 못했어요. 예산이나 바라는 관심사를 넣으면 점수가 나와요.</div>
             <dl v-else class="reasons">
               <div v-if="reasons(r, 'A_TO_B').length">
@@ -244,4 +404,12 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
 .reason { display: inline-flex; align-items: center; gap: var(--mm-sp-1); font-size: var(--mm-fs-sm); border-radius: var(--mm-r-pill); padding: 2px var(--mm-sp-3); }
 .reason.match { background: var(--mm-success-tint); color: var(--mm-success-dark); }
 .reason.diff { background: var(--mm-surface); color: var(--mm-text); }
+.understood .chip { background: var(--mm-surface); border-radius: var(--mm-r-pill); padding: 2px var(--mm-sp-3); font-size: var(--mm-fs-sm); }
+.explain { background: var(--mm-surface); border-radius: var(--mm-r-md); padding: var(--mm-sp-3) var(--mm-sp-4); margin-bottom: var(--mm-sp-3); }
+.explain .summary { font-weight: 600; color: var(--mm-ink); margin-bottom: var(--mm-sp-2); }
+.explain .point { display: flex; gap: var(--mm-sp-2); font-size: var(--mm-fs-sm); margin-bottom: var(--mm-sp-1); }
+.explain .point.match i { color: var(--mm-success-dark); }
+.explain .point.adjust i { color: var(--mm-coral-dark); }
+.explain .point.unknown { color: var(--mm-muted); }
+.explain .ai-note { font-size: var(--mm-fs-xs); color: var(--mm-muted); margin-top: var(--mm-sp-2); }
 </style>
