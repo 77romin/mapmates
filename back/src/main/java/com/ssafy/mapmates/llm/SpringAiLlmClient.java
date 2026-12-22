@@ -14,7 +14,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -42,8 +41,10 @@ public class SpringAiLlmClient implements LlmClient {
     public LlmReply call(String system, String user, double temperature, Duration timeout) {
         // 키가 없으면 부르지 않는다. 조건 뽑기는 폼 안내, 이유 설명은 템플릿으로 간다
         if (!keySet) throw new LlmException("LLM 키가 설정되지 않았어요", 0, null);
+        // 기본 옵션(모델, reasoning-effort)에서 시작해 temperature 만 바꾼다.
+        // ChatOptions.builder() 로 새로 만들면 OpenAiChatModel 이 OpenAiChatOptions 로 바꾸다 ClassCastException 이 난다
         Prompt prompt = new Prompt(List.of(new SystemMessage(system), new UserMessage(user)),
-                ChatOptions.builder().temperature(temperature).build());
+                chatModel.getOptions().mutate().temperature(temperature).build());
         long started = System.nanoTime();
         CompletableFuture<ChatResponse> future = CompletableFuture.supplyAsync(() -> chatModel.call(prompt), executor);
         try {
