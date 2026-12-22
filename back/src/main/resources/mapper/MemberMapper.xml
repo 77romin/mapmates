@@ -87,6 +87,10 @@
         VALUES (#{memberId}, #{provider}, #{providerUserId}, #{email})
     </insert>
 
+    <select id="findAccountStatus" resultType="string">
+        SELECT account_status FROM members WHERE id = #{id}
+    </select>
+
     <select id="isSignupIncomplete" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM members WHERE id = #{id} AND nickname IS NULL AND account_status = 'ACTIVE')
     </select>

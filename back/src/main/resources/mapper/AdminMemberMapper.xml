@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.AdminMemberDao">
+    <update id="updateStatus">
+        UPDATE members SET account_status = #{status}
+        WHERE id = #{memberId} AND role &lt;&gt; 'ADMIN' AND account_status IN ('ACTIVE', 'SUSPENDED')
+    </update>
+
+    <select id="findReportedMember" resultType="int">
+        SELECT reported_id FROM reports WHERE id = #{reportId}
+    </select>
+
+    <update id="markReportDone">
+        UPDATE reports SET status = 'DONE', handled_by = #{adminId}, handled_at_utc = UTC_TIMESTAMP()
+        WHERE id = #{reportId} AND status = 'RECEIVED'
+    </update>
+</mapper>

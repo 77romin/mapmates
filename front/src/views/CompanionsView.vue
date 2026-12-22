@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import MemberChip from '@/components/MemberChip.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import ReviewModal from '@/components/ReviewModal.vue'
 import { companionApi, memberApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { applicationStatusLabel } from '@/utils/codes'
@@ -71,6 +72,13 @@ function goPage(page) {
 const busyId = ref(null)
 const confirm = ref(null) // { title, message, confirmLabel, run }
 const reportTarget = ref(null) // { member, applicationId }
+const reviewTarget = ref(null) // 평가할 동행
+
+function reviewed(res) {
+  toast.ok(res.published ? '평가를 남겼어요. 서로의 평가가 공개됐어요' : '평가를 남겼어요. 상대도 쓰면 서로 볼 수 있어요')
+  reviewTarget.value = null
+  load('companions')
+}
 
 async function run(applicationId, action, done) {
   busyId.value = applicationId
@@ -212,6 +220,9 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
         <p v-else-if="c.status === 'ACCEPTED' && otherDone(c)" class="state-line"><i class="bi bi-check2" aria-hidden="true"></i> 상대가 완료를 눌렀어요. 나도 누르면 완료돼요.</p>
         <p v-else-if="c.status === 'ACCEPTED' && !c.canComplete" class="state-line"><i class="bi bi-clock" aria-hidden="true"></i> 일정이 끝나면 완료를 누를 수 있어요.</p>
 
+        <p v-if="c.myReviewed && !c.receivedReview" class="state-line"><i class="bi bi-pencil" aria-hidden="true"></i> 평가를 남겼어요. 상대도 쓰거나 완료하고 7일이 지나면 공개돼요.</p>
+        <p v-else-if="c.canReview" class="state-line"><i class="bi bi-star" aria-hidden="true"></i> 완료하고 7일 안에 서로를 평가할 수 있어요.</p>
+
         <blockquote v-if="c.receivedReview" class="review">
           <div class="fw-bold">받은 평가 {{ c.receivedReview.score }}점</div>
           <div v-if="c.receivedReview.comment">{{ c.receivedReview.comment }}</div>
@@ -224,6 +235,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
             <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="busyId === c.applicationId" @click="askCancel(c)">동행 취소</button>
             <button v-if="c.canComplete && !myDone(c)" type="button" class="btn btn-coral btn-sm" :disabled="busyId === c.applicationId" @click="complete(c)">동행 완료</button>
           </template>
+          <button v-if="c.canReview" type="button" class="btn btn-coral btn-sm" @click="reviewTarget = c">평가하기</button>
         </div>
       </li>
     </ul>
@@ -236,6 +248,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
 
     <ConfirmModal v-if="confirm" :title="confirm.title" :message="confirm.message" :confirm-label="confirm.confirmLabel" :busy="busyId !== null"
       @close="confirm = null" @confirm="confirm.run()" />
+    <ReviewModal v-if="reviewTarget" :companion="reviewTarget" @close="reviewTarget = null" @done="reviewed" />
     <ReportModal v-if="reportTarget" :member="reportTarget.member" :application-id="reportTarget.applicationId" @close="reportTarget = null" />
   </div>
 </template>

@@ -9,7 +9,7 @@ export const imageUrl = (path) => (path && path.startsWith('/') ? API_BASE + pat
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY))
 
-/** 로그인이 풀렸을 때 부를 함수. 로그인 상태(store)가 등록한다. */
+/** 로그인이 풀렸을 때 부를 함수. 로그인 상태(store)가 등록한다. 계정이 정지돼 풀린 것이면 'ACCOUNT_SUSPENDED' 를 넘긴다. */
 let onSessionExpired = () => {}
 export const setSessionExpiredHandler = (handler) => (onSessionExpired = handler)
 
@@ -31,7 +31,8 @@ http.interceptors.response.use(
   (err) => {
     const status = err.response?.status
     const data = err.response?.data || {}
-    if (status === 401 && getToken()) onSessionExpired()
+    // 로그인한 뒤에 계정이 정지되면 서버가 모든 요청을 403 ACCOUNT_SUSPENDED 로 막는다
+    if ((status === 401 || data.code === 'ACCOUNT_SUSPENDED') && getToken()) onSessionExpired(data.code)
     const message = data.message || (err.response ? '요청을 처리하지 못했어요' : '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요')
     return Promise.reject(Object.assign(new Error(message), { status, code: data.code, data }))
   },
