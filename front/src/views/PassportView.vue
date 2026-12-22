@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { memberApi } from '@/api'
 import { COUNTRIES, gradeLabel } from '@/utils/codes'
 import { formatDate } from '@/utils/format'
 
-/** 여행 여권 (S10): 등급·평점·마일리지(F2), 마일리지 이력(F3), 탐험률(F4). 지도 그림은 지도 화면이 맡는다. */
+/** 여행 여권 (S10): 등급·평점·마일리지(F2), 마일리지 이력(F3), 탐험률(F4). 지도 그림은 여행 지도(S11, TravelMapView)가 맡는다. */
 const passport = ref(null)
 const atlas = ref(null)
 const loading = ref(true)
@@ -81,7 +82,10 @@ const ledgerLabel = (row) => (row.eventType === 'EARN' ? '동행 완료 적립' 
       </section>
 
       <section class="mm-card p-4 mb-4" aria-labelledby="sec-explore">
-        <h2 id="sec-explore" class="mm-title fs-5 mb-3">탐험 기록</h2>
+        <div class="d-flex align-items-baseline justify-content-between gap-2 mb-3">
+          <h2 id="sec-explore" class="mm-title fs-5 m-0">탐험 기록</h2>
+          <RouterLink to="/passport/map" class="small">여행 지도 보기</RouterLink>
+        </div>
         <dl class="stats">
           <div><dt>완료한 동행</dt><dd>{{ passport.stats.completedCount }}<span class="unit">번</span></dd></div>
           <div><dt>다녀온 도시</dt><dd>{{ passport.stats.cityCount }}<span class="unit">곳</span></dd></div>
