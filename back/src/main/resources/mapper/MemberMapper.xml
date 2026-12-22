@@ -103,4 +103,13 @@
     <update id="closeOpenPostsOf">
         UPDATE mate_posts SET status = 'CLOSED' WHERE member_id = #{memberId} AND status = 'OPEN'
     </update>
+    <update id="updatePasswordHashIfActive">
+        UPDATE members SET password_hash = #{passwordHash}
+        WHERE id = #{id} AND account_status = 'ACTIVE'
+    </update>
+
+    <update id="updatePasswordHashIfUnchanged">
+        UPDATE members SET password_hash = #{passwordHash}
+        WHERE id = #{id} AND account_status = 'ACTIVE' AND password_hash = #{oldHash}
+    </update>
 </mapper>

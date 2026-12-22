@@ -19,6 +19,8 @@ public enum ErrorCode {
     REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요"),
     CONFIRM_TEXT_MISMATCH(HttpStatus.BAD_REQUEST, "확인 문구가 맞지 않아요"),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
+    PASSWORD_MISMATCH(HttpStatus.UNAUTHORIZED, "지금 비밀번호가 맞지 않아요"),
+    RESET_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "링크가 만료됐거나 이미 썼어요. 비밀번호 찾기를 다시 해 주세요"),
     ACCOUNT_WITHDRAWN(HttpStatus.FORBIDDEN, "탈퇴한 계정이에요"),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 계정이에요"),
     SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "가입을 먼저 마무리해 주세요"),
@@ -88,6 +90,10 @@ public enum ErrorCode {
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 신고예요"),
     BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없어요"),
     ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요"),
+
+    // 관리자 배치
+    BATCH_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 배치예요"),
+    BATCH_ALREADY_RUNNING(HttpStatus.CONFLICT, "이 배치가 지금 돌고 있어요. 끝난 뒤 다시 눌러 주세요"),
 
     // AI 매칭
     MATCH_CRITERIA_UNCONFIRMED(HttpStatus.BAD_REQUEST, "검색 조건을 먼저 확인해 주세요"),
