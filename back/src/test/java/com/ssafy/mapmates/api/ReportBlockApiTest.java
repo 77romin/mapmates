@@ -254,6 +254,31 @@ class ReportBlockApiTest {
         assertThat(report(reporter, reportBody(reported, "MEMBER", "HARASSMENT")).status()).isEqualTo(200);
     }
 
+    @Test
+    void 같은_사람이라도_관련_동행이_다르면_따로_신고할_수_있다() {
+        User host = join();
+        User mate = join();
+        int attractionNo = insert("INSERT INTO attractions (title) VALUES ('테스트 장소')");
+        int[] applicationIds = new int[2];
+        for (int i = 0; i < 2; i++) {
+            int planId = insert("INSERT INTO plans (member_id, title) VALUES (?, '여행')", host.id());
+            insert("INSERT INTO plan_items (plan_id, attraction_no) VALUES (?, ?)", planId, attractionNo);
+            int postId = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행', 'FOOD')", planId, host.id());
+            applicationIds[i] = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", postId, mate.id());
+        }
+        Map<String, Object> first = reportBody(host, "MEMBER", "NO_SHOW");
+        first.put("applicationId", applicationIds[0]);
+        Map<String, Object> second = reportBody(host, "MEMBER", "NO_SHOW");
+        second.put("applicationId", applicationIds[1]);
+
+        assertThat(report(mate, first).status()).isEqualTo(200);
+        // 다른 동행에서 생긴 일은 따로 받고, 같은 동행을 다시 신고하면 막는다
+        assertThat(report(mate, second).status()).isEqualTo(200);
+        assertThat(report(mate, first).code()).isEqualTo("REPORT_DUPLICATED");
+        // 동행을 적지 않은 신고도 따로 받는다
+        assertThat(report(mate, reportBody(host, "MEMBER", "NO_SHOW")).status()).isEqualTo(200);
+    }
+
     // ---- G2 차단 ----
 
     @Test

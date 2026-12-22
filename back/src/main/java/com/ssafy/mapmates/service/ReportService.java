@@ -61,7 +61,8 @@ public class ReportService {
             report.setApplicationId(req.applicationId());
         }
 
-        // 같은 대상을 거듭 신고해 누적 신고 수를 부풀리지 못하게 한다. 처리가 끝난 뒤에는 다시 신고할 수 있다
+        // 같은 대상을 거듭 신고해 누적 신고 수를 부풀리지 못하게 한다. 처리가 끝난 뒤에는 다시 신고할 수 있다.
+        // 관련 동행(applicationId)이 다르면 다른 일로 보고 따로 받는다
         if (reportDao.existsUnhandledSame(report)) throw new ApiException(ErrorCode.REPORT_DUPLICATED);
         reportDao.insert(report);
         return new ReportResponse(report.getId(), ReportStatus.RECEIVED.name());
