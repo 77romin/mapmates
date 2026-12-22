@@ -181,6 +181,19 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
           <span class="badge rounded-pill flex-shrink-0" :class="statusClass(a.status)">{{ applicationStatusLabel(a.status) }}</span>
         </div>
         <div class="post-title">{{ a.postTitle }}</div>
+        <ul v-if="a.items?.length" class="schedule">
+          <li v-for="it in a.items" :key="it.planItemId">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <div class="min-w-0">
+              <div class="place">{{ it.placeName }}</div>
+              <div class="when">{{ formatRange(it.startAt, it.endAt) }} <span v-if="it.timeZone">· {{ zoneCity(it.timeZone) }} 시각</span></div>
+            </div>
+          </li>
+        </ul>
+        <blockquote v-if="a.message" class="note">
+          <div class="note-label">{{ a.counterpart.nickname }}님이 남긴 말</div>
+          <div class="note-text">{{ a.message }}</div>
+        </blockquote>
         <div class="meta">
           <span>고른 일정 {{ a.planItemIds.length }}개</span>
           <span>{{ formatDate(a.createdAt) }} 요청</span>
@@ -272,5 +285,8 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
 .place { font-weight: 600; color: var(--mm-ink); }
 .when { font-size: var(--mm-fs-sm); color: var(--mm-muted); }
 .state-line { display: flex; align-items: baseline; gap: var(--mm-sp-2); font-size: var(--mm-fs-sm); color: var(--mm-muted); margin: var(--mm-sp-2) 0 0; }
+.note { margin: var(--mm-sp-3) 0; padding: var(--mm-sp-3); border-left: 3px solid var(--mm-line); background: var(--mm-surface); border-radius: var(--mm-r-sm); font-size: var(--mm-fs-sm); }
+.note-label { color: var(--mm-muted); margin-bottom: var(--mm-sp-1); }
+.note-text { white-space: pre-line; overflow-wrap: anywhere; }
 .review { margin: var(--mm-sp-3) 0 0; padding: var(--mm-sp-3); border-left: 3px solid var(--mm-route); background: var(--mm-route-tint); border-radius: var(--mm-r-sm); font-size: var(--mm-fs-sm); }
 </style>

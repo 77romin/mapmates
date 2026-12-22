@@ -195,6 +195,13 @@ class CompanionApiTest {
         assertThat(first).containsEntry("applicationId", applicationId).containsEntry("postId", postId)
                 .containsEntry("status", "PENDING").containsEntry("postTitle", "교토 니시키 시장 동행");
         assertThat((List<Integer>) first.get("planItemIds")).containsExactly(itemId);
+        // 수락할지 정할 수 있게 요청자가 남긴 말과 고른 일정(장소, 현지 시각)을 같이 준다
+        assertThat(first).containsEntry("message", "같이 가요");
+        List<Map<String, Object>> pickedItems = (List<Map<String, Object>>) first.get("items");
+        assertThat(pickedItems).hasSize(1);
+        assertThat(pickedItems.get(0)).containsEntry("planItemId", itemId).containsEntry("timeZone", "Asia/Tokyo");
+        assertThat((String) pickedItems.get(0).get("placeName")).isNotBlank();
+        assertThat((String) pickedItems.get(0).get("startAt")).endsWith("+09:00");
         // 모집글의 현지 시각(일본, +09:00)으로 준다
         assertThat((String) first.get("createdAt")).endsWith("+09:00");
         Map<String, Object> counterpart = (Map<String, Object>) first.get("counterpart");

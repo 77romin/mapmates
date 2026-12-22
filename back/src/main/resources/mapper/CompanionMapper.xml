@@ -11,7 +11,7 @@
     </sql>
 
     <select id="findReceived" resultType="com.ssafy.mapmates.dto.mate.ApplicationRow">
-        SELECT a.id AS application_id, a.post_id, p.title AS post_title, a.status, a.created_at_utc, pl.time_zone,
+        SELECT a.id AS application_id, a.post_id, p.title AS post_title, a.status, a.message, a.created_at_utc, pl.time_zone,
                p.member_id AS host_id,
                m.id AS counterpart_id, m.nickname AS counterpart_nickname, m.profile_image_key AS counterpart_profile_image_key,
                m.grade AS counterpart_grade, m.account_status AS counterpart_status,

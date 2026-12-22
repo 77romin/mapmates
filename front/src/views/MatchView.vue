@@ -17,7 +17,7 @@ import { formatMinutes, formatRange, zoneCity, zonedMidnight } from '@/utils/for
 
 /** 동행 찾기 (S02, S03): 조건을 확인하고 검색하면 취향이 가까운 모집글부터 보여 준다 (E2). */
 const form = reactive({
-  countryCode: 'JP',
+  countryCode: 'KR',
   from: '',
   to: '',
   maxBudgetKrw: '',

@@ -12,6 +12,8 @@ public class ApplicationRow {
     private int postId;
     private String postTitle;
     private String status;
+    /** 요청자가 남긴 말. 받은 요청 목록에서만 읽는다 */
+    private String message;
     private LocalDateTime createdAtUtc;
     private String timeZone;
     private int hostId;

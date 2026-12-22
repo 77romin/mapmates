@@ -56,13 +56,16 @@ public class CompanionService {
         List<ApplicationRow> rows = companionDao.findReceived(hostId, status, postId, paging.size(), paging.offset());
         Map<Integer, List<ApplicationItemRow>> items = itemsOf(rows);
 
-        List<ReceivedApplicationResponse> result = rows.stream().map(row -> new ReceivedApplicationResponse(
-                row.getApplicationId(), row.getPostId(), row.getPostTitle(), row.getStatus(),
-                items.getOrDefault(row.getApplicationId(), List.of()).stream().map(ApplicationItemRow::getPlanItemId).toList(),
-                localTime(row.getCreatedAtUtc(), row.getTimeZone()), counterpart(row),
-                row.getMatchResultId() == null ? null
-                        : new ReceivedApplicationResponse.Match(row.getScoreFinal(), row.getMatchResultId())))
-                .toList();
+        List<ReceivedApplicationResponse> result = rows.stream().map(row -> {
+            List<ApplicationItemRow> picked = items.getOrDefault(row.getApplicationId(), List.of());
+            String message = row.getMessage() == null || row.getMessage().isBlank() ? null : row.getMessage();
+            return new ReceivedApplicationResponse(
+                    row.getApplicationId(), row.getPostId(), row.getPostTitle(), row.getStatus(),
+                    picked.stream().map(ApplicationItemRow::getPlanItemId).toList(), items(picked), message,
+                    localTime(row.getCreatedAtUtc(), row.getTimeZone()), counterpart(row),
+                    row.getMatchResultId() == null ? null
+                            : new ReceivedApplicationResponse.Match(row.getScoreFinal(), row.getMatchResultId()));
+        }).toList();
         return PageResponse.of(result, paging, companionDao.countReceived(hostId, status, postId));
     }
 
@@ -169,10 +172,7 @@ public class CompanionService {
                 ? new CompanionResponse.Review(row.getReviewScore(), row.getReviewComment()) : null;
 
         return new CompanionResponse(row.getApplicationId(), row.getPostId(), row.getPostTitle(), row.getStatus(),
-                host ? "HOST" : "MATE", counterpart(row),
-                items.stream().map(item -> new CompanionResponse.Item(item.getPlanItemId(), item.getPlaceName(),
-                        localTime(item.getStartAtUtc(), item.getTimeZone()), localTime(item.getEndAtUtc(), item.getTimeZone()),
-                        item.getTimeZone())).toList(),
+                host ? "HOST" : "MATE", counterpart(row), items(items),
                 row.isHostDone(), row.isMateDone(), canComplete, showChat ? row.getOpenChatUrl() : null, row.isBlocked(), review,
                 row.isMyReviewed(), status == ApplicationStatus.COMPLETED && row.isReviewOpen() && !row.isMyReviewed());
     }
@@ -231,6 +231,13 @@ public class CompanionService {
         ApplicationState state = requireState(applicationId);
         if (!state.isParticipant(memberId)) throw new ApiException(ErrorCode.FORBIDDEN, "이 동행의 당사자만 할 수 있어요");
         return state;
+    }
+
+    /** 고른 일정을 여행지 현지 시각으로 바꾼다. */
+    private static List<CompanionResponse.Item> items(List<ApplicationItemRow> items) {
+        return items.stream().map(item -> new CompanionResponse.Item(item.getPlanItemId(), item.getPlaceName(),
+                localTime(item.getStartAtUtc(), item.getTimeZone()), localTime(item.getEndAtUtc(), item.getTimeZone()),
+                item.getTimeZone())).toList();
     }
 
     private Map<Integer, List<ApplicationItemRow>> itemsOf(List<ApplicationRow> rows) {
