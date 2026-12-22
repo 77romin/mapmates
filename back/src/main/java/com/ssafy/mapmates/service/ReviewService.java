@@ -51,6 +51,8 @@ public class ReviewService {
         if (!state.isParticipant(memberId)) throw new ApiException(ErrorCode.FORBIDDEN, "이 동행의 당사자만 할 수 있어요");
         if (!ApplicationStatus.COMPLETED.name().equals(state.getStatus())) throw new ApiException(ErrorCode.REVIEW_NOT_ALLOWED);
         if (!reviewDao.isWithinWindow(applicationId, REVIEW_WINDOW_DAYS)) throw new ApiException(ErrorCode.REVIEW_PERIOD_OVER);
+        // 평가 줄을 건드리기 전에 두 사람을 먼저 잡는다. 잠금 순서는 늘 동행 -> 회원(id 작은 순) -> 평가
+        memberDao.lockForUpdate(List.of(state.getHostId(), state.getApplicantId()));
 
         Review review = new Review();
         review.setApplicationId(applicationId);
@@ -73,8 +75,6 @@ public class ReviewService {
         boolean published = reviewDao.countByApplication(applicationId) >= 2;
         if (published) {
             reviewDao.publishByApplication(applicationId);
-            // 두 사람을 id 작은 순으로 한꺼번에 잡아 교착을 피한다
-            memberDao.lockForUpdate(List.of(state.getHostId(), state.getApplicantId()));
             refreshStats(state.getHostId());
             refreshStats(state.getApplicantId());
         }
@@ -88,8 +88,9 @@ public class ReviewService {
         LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusDays(REVIEW_WINDOW_DAYS);
         List<Integer> reviewees = reviewDao.findDueReviewees(cutoff);
         if (reviewees.isEmpty()) return 0;
-        int published = reviewDao.publishDue(cutoff);
+        // 평가 줄을 바꾸기 전에 회원 줄부터 잡는다 (create 와 같은 순서: 회원 -> 평가)
         memberDao.lockForUpdate(reviewees);
+        int published = reviewDao.publishDue(cutoff);
         reviewees.forEach(this::refreshStats);
         return published;
     }
@@ -119,6 +120,8 @@ public class ReviewService {
     public ReviewStatusResponse changeStatus(int reviewId, ReviewStatus status) {
         AdminReviewRow row = reviewDao.findOneForAdmin(reviewId);
         if (row == null) throw new ApiException(ErrorCode.REVIEW_NOT_FOUND);
+        // 다른 곳과 같은 순서로 회원 줄을 먼저 잡고 평가 줄을 바꾼다
+        memberDao.lockForUpdate(List.of(row.getRevieweeId()));
         reviewDao.updateStatus(reviewId, status.name());
         refreshStats(row.getRevieweeId());
         return new ReviewStatusResponse(reviewId, status.name());

@@ -12,6 +12,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -390,6 +395,43 @@ class P1ApiTest {
         assertThat(call(HttpMethod.PATCH, "/api/admin/reviews/999999", admin, Map.of("status", "HIDDEN")).code()).isEqualTo("REVIEW_NOT_FOUND");
         assertThat(call(HttpMethod.PATCH, "/api/admin/reviews/" + reviewId, admin, Map.of("status", "GONE")).code()).isEqualTo("INVALID_REQUEST");
         assertThat(call(HttpMethod.PATCH, "/api/admin/reviews/" + reviewId, host, Map.of("status", "HIDDEN")).status()).isEqualTo(403);
+    }
+
+    @Test
+    void 같은_사람이_받은_평가가_동시에_공개돼도_둘_다_저장되고_평가_수가_맞다() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 5; round++) {
+                User a = join();
+                User b = join();
+                User c = join();
+                int x = completed(a, b, kyotoId, null);
+                // 같은 사람이 낀 두 동행이 겹치지 않게 x 를 하루 앞으로 옮긴다
+                jdbc.update("UPDATE plan_items pi JOIN mate_application_items ai ON ai.plan_item_id = pi.id "
+                        + "SET pi.start_at_utc = pi.start_at_utc - INTERVAL 1 DAY, pi.end_at_utc = pi.end_at_utc - INTERVAL 1 DAY "
+                        + "WHERE ai.application_id = ?", x);
+                int y = completed(c, b, kyotoId, null);
+                assertThat(review(x, a, scores(5, 5, 5, 5, 5)).status()).isEqualTo(200);
+                assertThat(review(y, c, scores(4, 4, 4, 4, 4)).status()).isEqualTo(200);
+
+                // b 가 두 동행의 평가를 동시에 써서, b 가 받은 평가 두 건이 동시에 공개된다
+                CountDownLatch go = new CountDownLatch(1);
+                Future<Res> fx = pool.submit(() -> {
+                    go.await();
+                    return review(x, b, scores(5, 5, 5, 5, 5));
+                });
+                Future<Res> fy = pool.submit(() -> {
+                    go.await();
+                    return review(y, b, scores(5, 5, 5, 5, 5));
+                });
+                go.countDown();
+                assertThat(List.of(fx.get(30, TimeUnit.SECONDS), fy.get(30, TimeUnit.SECONDS)))
+                        .allSatisfy(r -> assertThat(r.status()).isEqualTo(200));
+                assertThat(member(b.id())).containsEntry("review_count", 2);
+            }
+        } finally {
+            pool.shutdown();
+        }
     }
 
     // ---- H8, H9 관리자 마일리지 ----
