@@ -30,14 +30,12 @@ const sending = ref(false)
 const result = ref(null) // 마지막 검색 결과
 
 const restored = !!kept && Date.now() - kept.at < KEEP_MS
+const restoring = restored ? kept : null
 if (restored) {
   Object.assign(form, kept.form)
   result.value = kept.result
 }
 kept = null
-onBeforeRouteLeave((to) => {
-  kept = to.name === 'member-profile' && result.value ? { at: Date.now(), form: JSON.parse(JSON.stringify(form)), result: result.value } : null
-})
 
 // ---- 말로 찾기 (E1) ----
 const queryText = ref('')
@@ -119,6 +117,22 @@ watch(queryText, (text) => {
 const explanations = ref({}) // resultId → 설명
 const explaining = ref(new Set())
 const explainingTop = ref(false) // 검색 직후 상위 3개 설명을 기다리는 중. 실패하면 "추천 이유 보기" 버튼으로 바뀐다
+
+// 프로필을 보고 돌아오면 말로 찾기 문장·뽑은 조건·추천 이유도 되살린다
+if (restoring) {
+  queryText.value = restoring.queryText || ''
+  extracted.value = restoring.extracted || null
+  aiFilled = restoring.aiFilled || {}
+  explanations.value = restoring.explanations || {}
+}
+onBeforeRouteLeave((to) => {
+  kept = to.name === 'member-profile' && result.value
+    ? JSON.parse(JSON.stringify({
+        at: Date.now(), form, result: result.value,
+        queryText: queryText.value, extracted: extracted.value, aiFilled, explanations: explanations.value,
+      }))
+    : null
+})
 
 async function explain(runId, resultIds) {
   const ids = resultIds || []
