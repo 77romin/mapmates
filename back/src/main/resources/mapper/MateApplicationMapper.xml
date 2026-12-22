@@ -3,12 +3,13 @@
 <mapper namespace="com.ssafy.mapmates.dao.MateApplicationDao">
 
     <!-- 모집글의 일정 줄을 잠근다. 일정 수정(B4)도 같은 줄을 UPDATE 로 잡아서,
-         요청과 수정이 동시에 들어오면 하나가 끝날 때까지 다른 쪽이 기다린다. -->
+         요청과 수정이 동시에 들어오면 하나가 끝날 때까지 다른 쪽이 기다린다.
+         mate_posts 줄까지 잠그면 수락(D4)의 closePostIfFull 과 교착이 생기므로 plans 줄만 잠근다 (OF pl). -->
     <select id="lockPlanOfPost" resultType="int">
         SELECT pl.id FROM plans pl
         JOIN mate_posts p ON p.plan_id = pl.id
         WHERE p.id = #{postId}
-        FOR UPDATE
+        FOR UPDATE OF pl
     </select>
 
     <select id="findTarget" resultType="com.ssafy.mapmates.dto.application.ApplyTarget">

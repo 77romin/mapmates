@@ -36,7 +36,8 @@
             <if test="q.purpose != null">AND p.purpose = #{q.purpose}</if>
             <if test="q.category != null">AND p.category = #{q.category}</if>
             <if test="q.excludeClosingSoon">
-                AND NOT (p.deadline_at_utc &gt; UTC_TIMESTAMP() AND p.deadline_at_utc &lt;= UTC_TIMESTAMP() + INTERVAL 24 HOUR)
+                AND (p.deadline_at_utc IS NULL
+                     OR NOT (p.deadline_at_utc &gt; UTC_TIMESTAMP() AND p.deadline_at_utc &lt;= UTC_TIMESTAMP() + INTERVAL 24 HOUR))
             </if>
             AND EXISTS (
                 SELECT 1 FROM plan_items pi
@@ -124,7 +125,12 @@
         SELECT pl.id FROM plans pl
         JOIN mate_posts p ON p.plan_id = pl.id
         WHERE p.id = #{postId}
-        FOR UPDATE
+        FOR UPDATE OF pl
+    </select>
+
+    <!-- C3: 아직 모집글이 없으니 일정 줄을 바로 잠근다. -->
+    <select id="lockPlan" resultType="int">
+        SELECT id FROM plans WHERE id = #{planId} FOR UPDATE
     </select>
 
     <select id="findItemIdsInActiveApplications" resultType="int">
@@ -181,27 +187,19 @@
         UPDATE plan_items SET is_public = 0, is_open = 0 WHERE plan_id = #{planId}
     </update>
 
-    <update id="syncStatusWithOpenItems">
-        UPDATE mate_posts p
-        SET p.status = CASE
-                WHEN p.status = 'OPEN' AND NOT EXISTS (
-                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
-                THEN 'CLOSED'
-                WHEN p.status = 'CLOSED' AND p.close_reason = 'FULL' AND EXISTS (
-                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
-                    AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
-                THEN 'OPEN'
-                ELSE p.status END,
-            p.close_reason = CASE
-                WHEN p.status = 'OPEN' AND NOT EXISTS (
-                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
-                THEN 'FULL'
-                WHEN p.status = 'CLOSED' AND p.close_reason = 'FULL' AND EXISTS (
-                    SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
-                    AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
-                THEN NULL
-                ELSE p.close_reason END
-        WHERE p.id = #{id}
+    <!-- 열린 일정 수에 맞춰 상태를 맞춘다. 한 UPDATE 에서 status 와 close_reason 을 함께 CASE 로 바꾸면
+         MySQL 이 SET 을 왼쪽부터 적용해 뒤쪽 CASE 가 바뀐 값을 보므로, 두 문장으로 나눈다. -->
+    <update id="closeIfNoOpenItems">
+        UPDATE mate_posts p SET p.status = 'CLOSED', p.close_reason = 'FULL'
+        WHERE p.id = #{id} AND p.status = 'OPEN'
+          AND NOT EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
+    </update>
+
+    <update id="reopenIfOpenItems">
+        UPDATE mate_posts p SET p.status = 'OPEN', p.close_reason = NULL
+        WHERE p.id = #{id} AND p.status = 'CLOSED' AND p.close_reason = 'FULL'
+          AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
+          AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id = p.plan_id AND pi.is_public = 1 AND pi.is_open = 1)
     </update>
 
     <update id="closeIfOpen">
@@ -212,6 +210,18 @@
     <update id="expirePendingApplications">
         UPDATE mate_applications SET status = 'EXPIRED', is_active = NULL, decided_at_utc = UTC_TIMESTAMP()
         WHERE post_id = #{postId} AND status = 'PENDING'
+    </update>
+
+    <!-- C4 로 닫힌 일정을 고른 대기 요청은 더 수락될 수 없으니 만료한다. -->
+    <update id="expirePendingOnClosedItems">
+        UPDATE mate_applications a
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.post_id = #{postId} AND a.status = 'PENDING'
+          AND EXISTS (
+              SELECT 1 FROM mate_application_items ai
+              JOIN plan_items pi ON pi.id = ai.plan_item_id
+              WHERE ai.application_id = a.id AND pi.is_open = 0
+          )
     </update>
 
     <select id="countApplications" resultType="int">

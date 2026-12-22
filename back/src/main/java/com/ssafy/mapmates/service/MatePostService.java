@@ -107,6 +107,9 @@ public class MatePostService {
     /** C3 모집글 올리기 */
     @Transactional
     public MatePostIdResponse create(int memberId, MatePostRequest req) {
+        // 수정(C4)과 같은 순서로 회원 줄 → 일정 줄을 잠가, 같은 일정의 수정(B4)과 겹치지 않게 한다
+        matePostDao.lockMember(memberId);
+        matePostDao.lockPlan(req.planId());
         if (memberService.getMe(memberId).travelProfile() == null) throw new ApiException(ErrorCode.TRAVEL_PROFILE_REQUIRED);
         Plan plan = planService.requireOwnedPlan(memberId, req.planId());
         if (matePostDao.findIdByPlanId(plan.getId()) != null) throw new ApiException(ErrorCode.POST_ALREADY_EXISTS);
@@ -115,7 +118,7 @@ public class MatePostService {
         Set<Integer> openIds = new LinkedHashSet<>(req.openPlanItemIds());
         checkItems(plan, publicIds, openIds, Set.of());
 
-        MatePost post = toPost(req, plan);
+        MatePost post = toPost(req, plan, null);
         post.setMemberId(memberId);
         try {
             matePostDao.insert(post);
@@ -146,11 +149,13 @@ public class MatePostService {
         checkItems(plan, publicIds, openIds, inUse);
         if (!publicIds.containsAll(inUse)) throw new ApiException(ErrorCode.POST_ITEM_IN_USE);
 
-        MatePost post = toPost(req, plan);
+        MatePost post = toPost(req, plan, saved.getDeadlineAtUtc());
         post.setId(postId);
         if (matePostDao.update(post) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
         matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, accepted);
-        matePostDao.syncStatusWithOpenItems(postId);
+        matePostDao.expirePendingOnClosedItems(postId);
+        matePostDao.closeIfNoOpenItems(postId);
+        matePostDao.reopenIfOpenItems(postId);
         return new MatePostIdResponse(postId, findPost(postId).getStatus());
     }
 
@@ -229,8 +234,11 @@ public class MatePostService {
         }
     }
 
-    /** 요청을 mate_posts 한 줄로 바꾼다. 마감은 여행지 현지 시각으로 받아 UTC 로 저장한다. */
-    private MatePost toPost(MatePostRequest req, Plan plan) {
+    /**
+     * 요청을 mate_posts 한 줄로 바꾼다. 마감은 여행지 현지 시각으로 받아 UTC 로 저장한다.
+     * 이미 저장된 마감(savedDeadline)을 그대로 보내면 지났어도 받는다. 마감이 지난 글도 제목 등은 고칠 수 있다.
+     */
+    private MatePost toPost(MatePostRequest req, Plan plan, LocalDateTime savedDeadline) {
         MatePost post = new MatePost();
         post.setPlanId(plan.getId());
         post.setTitle(req.title().trim());
@@ -243,7 +251,7 @@ public class MatePostService {
         post.setOpenChatUrl(blankToNull(req.openChatUrl()));
         if (req.deadlineAt() != null) {
             LocalDateTime deadline = PlanService.toUtc(req.deadlineAt(), ZoneId.of(plan.getTimeZone()));
-            if (!deadline.isAfter(LocalDateTime.now(ZoneOffset.UTC))) throw new ApiException(ErrorCode.POST_DEADLINE_INVALID);
+            if (!deadline.equals(savedDeadline) && !deadline.isAfter(LocalDateTime.now(ZoneOffset.UTC))) throw new ApiException(ErrorCode.POST_DEADLINE_INVALID);
             post.setDeadlineAtUtc(deadline);
         }
         return post;
