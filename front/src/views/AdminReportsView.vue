@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import AdminTabs from '@/components/AdminTabs.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { adminApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
@@ -71,6 +72,7 @@ async function save(status) {
 
 <template>
   <div class="mm-page">
+    <AdminTabs />
     <h1 class="mm-title mb-4">신고 관리</h1>
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4" role="group" aria-label="상태로 거르기">
