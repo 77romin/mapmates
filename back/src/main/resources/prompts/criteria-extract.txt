@@ -21,6 +21,8 @@
   상대가 꼭 가져야 하는 취향("카페 좋아하는 분이어야 해요", "꼭")은 hard.requiredPartnerInterests 다.
 - "여자·여성·여자분·여성분·언니" = hard.allowedPartnerGenders [FEMALE], "남자·남성·남자분·형" = [MALE].
 - "최소 N시간 같이" = hard.minSharedMinutes N×60.
+- 여행 속도는 soft.preferredPace 에 1~5 숫자로만 적는다. 글자(SLOW, 천천히)로 적지 않는다.
+  "아주 느긋하게" = 1, "천천히·느긋하게·여유롭게" = 2, "보통" = 3, "부지런히·빠르게·알차게" = 4, "빡빡하게·아주 부지런히" = 5.
 - 출력 형식에 없는 조건(나이, 흡연 등)은 적지 않는다.
 - 해석이 애매하면 추측하지 말고 unresolved 와 questions 에 넣는다. questions 는 해요체 한 문장, 3개까지다.
 - 회원 정보, 점수, 도시 ID 는 만들지 않는다.

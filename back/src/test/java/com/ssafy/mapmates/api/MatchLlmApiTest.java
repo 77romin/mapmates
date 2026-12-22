@@ -258,6 +258,39 @@ class MatchLlmApiTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void 속도를_글자로_답해도_숫자로_바꿔_조건을_살린다() {
+        User me = traveler(3, "FOOD");
+        String date = day(7);
+        String query = date + " " + cityName + " 천천히 다닐 사람";
+        // 실제 GMS 가 "SLOW" 로 답해서 조건 전체가 503 으로 떨어졌던 경우
+        llmAnswers("""
+                {"destinations":[{"countryCode":"JP","placeName":"%s"}],"dates":[{"date":"%s"}],
+                 "soft":{"preferredPace":"SLOW","preferredInterests":[]},
+                 "fieldSources":[{"field":"destinations","text":"%s"},{"field":"dates","text":"%s"},
+                   {"field":"soft.preferredPace","text":"천천히"}],
+                 "unresolved":[],"questions":[]}""".formatted(cityName, date, cityName, date));
+
+        Res res = call("/api/match/criteria", me, Map.of("queryText", query));
+
+        assertThat(res.status()).isEqualTo(200);
+        Map<String, Object> soft = (Map<String, Object>) res.map("criteria").get("softPreferences");
+        assertThat(soft).containsEntry("preferredPace", 2);
+        assertThat(res.list("fieldSources")).extracting(s -> s.get("field")).contains("soft.preferredPace");
+        assertThat(jdbc.queryForObject("SELECT llm_success FROM match_runs WHERE id = ?", Boolean.class, res.body().get("runId"))).isTrue();
+
+        // 모르는 말이면 속도 칸만 비우고 나머지 조건은 그대로 준다
+        llmAnswers("""
+                {"destinations":[{"countryCode":"JP","placeName":"%s"}],"dates":[{"date":"%s"}],
+                 "soft":{"preferredPace":"아무렇게나"},
+                 "fieldSources":[{"field":"destinations","text":"%s"}],"unresolved":[],"questions":[]}""".formatted(cityName, date, cityName));
+        Res unknown = call("/api/match/criteria", me, Map.of("queryText", query));
+        assertThat(unknown.status()).isEqualTo(200);
+        assertThat(((Map<String, Object>) unknown.map("criteria").get("softPreferences")).get("preferredPace")).isNull();
+        assertThat((List<?>) unknown.map("criteria").get("destinations")).hasSize(1);
+    }
+
+    @Test
     void 날짜와_여행지가_없으면_비워_두고_되묻는다() {
         User me = traveler(3, "FOOD");
         llmAnswers("""
