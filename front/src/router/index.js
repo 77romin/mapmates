@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 const routes = [
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
   { path: '/mates', name: 'mates', component: () => import('@/views/MateListView.vue') },
+  { path: '/mates/map', name: 'mates-map', component: () => import('@/views/MateMapView.vue') },
   { path: '/mates/new', name: 'mate-new', component: () => import('@/views/MateFormView.vue'), meta: { auth: true } },
   { path: '/mates/:postId(\\d+)', name: 'mate-detail', component: () => import('@/views/MateDetailView.vue') },
   { path: '/mates/:postId(\\d+)/edit', name: 'mate-edit', component: () => import('@/views/MateFormView.vue'), meta: { auth: true } },

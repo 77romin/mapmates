@@ -17,7 +17,13 @@ const empty = () => ({
   countryCode: '', areaCode: '', startDate: '', endDate: '', purpose: '', maxBudgetKrw: '', category: '',
   gender: '', partialAvailable: false, excludeClosingSoon: false, closed: false, sort: 'NEW',
 })
-const f = reactive({ ...empty(), category: route.query.category || '', sort: route.query.sort || 'NEW' })
+// 홈의 지역 카드(C13)에서 오면 나라·지역이 걸려 있다. 해외 도시는 필터 칸이 없어 이름 칩으로 보여 준다
+const q = route.query
+const f = reactive({
+  ...empty(), category: q.category || '', sort: q.sort || 'NEW',
+  countryCode: q.countryCode || (q.areaCode ? 'KR' : ''), areaCode: q.areaCode ? Number(q.areaCode) : '',
+})
+const city = ref(q.cityId ? { id: Number(q.cityId), name: q.place || '고른 도시' } : null)
 const page = ref(1)
 const res = ref({ items: [], total: 0 })
 const loading = ref(true)
@@ -28,6 +34,7 @@ function params() {
   const p = { page: page.value, size: SIZE, sort: f.sort, status: f.closed ? 'CLOSED' : 'OPEN' }
   for (const k of ['countryCode', 'startDate', 'endDate', 'purpose', 'category', 'gender']) if (f[k]) p[k] = f[k]
   if (f.countryCode === 'KR' && f.areaCode) p.areaCode = f.areaCode
+  if (city.value) p.cityId = city.value.id
   if (f.maxBudgetKrw !== '') p.maxBudgetKrw = Number(f.maxBudgetKrw)
   if (f.partialAvailable) p.partialAvailable = true
   if (f.excludeClosingSoon) p.excludeClosingSoon = true
@@ -55,7 +62,12 @@ function apply() {
   page.value = 1
   load()
 }
+function clearCity() {
+  city.value = null
+  apply()
+}
 function reset() {
+  city.value = null
   Object.assign(f, empty())
   apply()
 }
@@ -79,8 +91,18 @@ function write() {
   <div class="mm-page">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
       <h1 class="mm-title mb-0">동행 모집</h1>
-      <button type="button" class="btn btn-coral" @click="write"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>모집글 쓰기</button>
+      <div class="d-flex gap-2">
+        <RouterLink :to="{ name: 'mates-map' }" class="btn mm-btn-quiet"><i class="bi bi-map me-1" aria-hidden="true"></i>지도로 찾기</RouterLink>
+        <button type="button" class="btn btn-coral" @click="write"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>모집글 쓰기</button>
+      </div>
     </div>
+
+    <p v-if="city" class="mb-3">
+      <span class="badge rounded-pill bg-ink fs-6 fw-normal">
+        <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ city.name }}
+        <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-white" :aria-label="`${city.name} 조건 빼기`" @click="clearCity"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </span>
+    </p>
 
     <RouterLink v-if="auth.isLogin" :to="{ name: 'match' }" class="guide mb-4">
       <i class="bi bi-stars" aria-hidden="true"></i>
