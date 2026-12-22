@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.MatchClickDao">
+
+    <select id="findResultOwnerId" resultType="java.lang.Integer">
+        SELECT run.member_id
+        FROM match_results r
+        JOIN match_runs run ON run.id = r.run_id
+        WHERE r.id = #{resultId}
+    </select>
+
+    <!-- 여러 번 눌러도 결과가 같다. -->
+    <update id="markClicked">
+        UPDATE match_results SET clicked = 1 WHERE id = #{resultId}
+    </update>
+</mapper>

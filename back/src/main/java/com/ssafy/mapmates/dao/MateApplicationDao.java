@@ -54,4 +54,7 @@ public interface MateApplicationDao {
     /** PENDING 일 때만 CANCELED 로 바꾼다. */
     int cancelIfPending(@Param("id") int id);
 
+
+    /** 고른 일정 가운데 하나라도 시작한 대기 요청을 만료한다 (D30). 바꾼 줄 수를 돌려준다. */
+    int expireStartedPending();
 }

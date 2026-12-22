@@ -114,4 +114,16 @@
         UPDATE mate_applications SET status = 'CANCELED', is_active = NULL, decided_at_utc = UTC_TIMESTAMP()
         WHERE id = #{id} AND status = 'PENDING'
     </update>
+
+    <!-- 배치와 수락(D5)이 겹쳐도 PENDING 조건으로 한쪽만 바뀐다 (컨벤션 3.2). -->
+    <update id="expireStartedPending">
+        UPDATE mate_applications a
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.status = 'PENDING'
+          AND EXISTS (
+              SELECT 1 FROM mate_application_items ai
+              JOIN plan_items pi ON pi.id = ai.plan_item_id
+              WHERE ai.application_id = a.id AND pi.start_at_utc &lt;= UTC_TIMESTAMP()
+          )
+    </update>
 </mapper>
