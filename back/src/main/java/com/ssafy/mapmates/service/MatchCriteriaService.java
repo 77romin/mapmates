@@ -31,7 +31,9 @@ import com.ssafy.mapmates.llm.LlmReply;
 
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 문장에서 조건 뽑기 (E1, LLM 설계 1장). LLM 이 낸 초안을 서버가 검증·변환해 확인 전 조건(confirmed=false)으로 돌려준다.
@@ -112,11 +114,33 @@ public class MatchCriteriaService {
         int end = text.lastIndexOf('}');
         if (start < 0 || end <= start) return null;
         try {
-            return json.readValue(text.substring(start, end + 1), CriteriaDraft.class);
+            JsonNode tree = json.readTree(text.substring(start, end + 1));
+            if (tree.get("soft") instanceof ObjectNode soft) fixPace(soft);
+            return json.treeToValue(tree, CriteriaDraft.class);
         } catch (JacksonException e) {
             log.warn("조건 뽑기 응답을 JSON 으로 읽지 못했어요: {}", e.getOriginalMessage());
             return null;
         }
+    }
+
+    /**
+     * 여행 속도는 1~5 숫자여야 하는데 LLM 이 "SLOW", "천천히" 같은 글자로 답할 때가 있다.
+     * 아는 말이면 숫자로 바꾸고, 모르는 말이면 그 칸만 비운다. 속도 하나 때문에 조건 전체를 버리지 않는다.
+     */
+    private static void fixPace(ObjectNode soft) {
+        JsonNode pace = soft.get("preferredPace");
+        if (pace == null || pace.isNull() || pace.isIntegralNumber()) return;
+        String word = pace.asString("").trim().toUpperCase(Locale.ROOT).replace(" ", "");
+        Integer value = switch (word) {
+            case "1", "VERY_SLOW", "VERYSLOW", "아주느긋하게", "아주여유롭게", "아주느긋", "아주여유" -> 1;
+            case "2", "SLOW", "RELAXED", "천천히", "느긋하게", "느긋", "여유롭게", "여유" -> 2;
+            case "3", "NORMAL", "MEDIUM", "MODERATE", "보통" -> 3;
+            case "4", "FAST", "ACTIVE", "부지런히", "빠르게", "알차게" -> 4;
+            case "5", "VERY_FAST", "VERYFAST", "아주부지런히", "빡빡하게", "빡세게" -> 5;
+            default -> null;
+        };
+        if (value == null) soft.putNull("preferredPace");
+        else soft.put("preferredPace", value);
     }
 
     /** 국내는 시도 → 구군 순서로, 해외는 도시 이름으로 찾는다. 나라 코드가 틀려도 이름으로 한 번 더 찾는다. */
