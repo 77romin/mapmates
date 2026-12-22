@@ -177,7 +177,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
     <ul v-else-if="tab === 'received'" class="list-unstyled m-0">
       <li v-for="a in current.items" :key="a.applicationId" class="mm-card p-4 mb-3">
         <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <MemberChip :member="a.counterpart" />
+          <MemberChip :member="a.counterpart" link />
           <span class="badge rounded-pill flex-shrink-0" :class="statusClass(a.status)">{{ applicationStatusLabel(a.status) }}</span>
         </div>
         <div class="post-title">{{ a.postTitle }}</div>
@@ -197,7 +197,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
     <ul v-else class="list-unstyled m-0">
       <li v-for="c in current.items" :key="c.applicationId" class="mm-card p-4 mb-3">
         <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <MemberChip :member="c.counterpart" />
+          <MemberChip :member="c.counterpart" link />
           <div class="d-flex flex-wrap justify-content-end gap-1 flex-shrink-0">
             <span class="badge rounded-pill badge-ink">{{ c.role === 'HOST' ? '내가 모집' : '내가 요청' }}</span>
             <span class="badge rounded-pill" :class="statusClass(c.status)">{{ applicationStatusLabel(c.status) }}</span>

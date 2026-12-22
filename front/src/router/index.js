@@ -20,6 +20,7 @@ const routes = [
   { path: '/oauth/callback', name: 'oauth-callback', component: () => import('@/views/OAuthCallbackView.vue') },
   { path: '/signup/complete', name: 'signup-complete', component: () => import('@/views/SignupCompleteView.vue'), meta: { auth: true } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { auth: true } },
+  { path: '/members/:memberId(\\d+)', name: 'member-profile', component: () => import('@/views/MemberProfileView.vue'), meta: { auth: true } },
   { path: '/match', name: 'match', component: () => import('@/views/MatchView.vue'), meta: { auth: true } },
   { path: '/companions', name: 'companions', component: () => import('@/views/CompanionsView.vue'), meta: { auth: true } },
   { path: '/passport', name: 'passport', component: () => import('@/views/PassportView.vue'), meta: { auth: true } },

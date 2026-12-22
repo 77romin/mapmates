@@ -172,7 +172,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
           <img v-if="r.coverImageUrl" :src="imageUrl(r.coverImageUrl)" alt="" class="cover" loading="lazy" />
           <div class="p-4">
             <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-              <MemberChip :member="r.host" />
+              <MemberChip :member="r.host" link />
               <div class="text-end flex-shrink-0">
                 <div class="rank">{{ r.rank }}위</div>
                 <div v-if="score(r) != null" class="score">취향 일치 {{ score(r) }}점</div>
