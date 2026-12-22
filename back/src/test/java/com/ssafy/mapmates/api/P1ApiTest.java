@@ -422,6 +422,9 @@ class P1ApiTest {
         body.put("memberId", mate.id());
         body.put("applicationId", 999999);
         assertThat(call(HttpMethod.POST, "/api/admin/mileage/corrections", admin, body).code()).isEqualTo("APPLICATION_NOT_FOUND");
+        // 이 회원이 끼지 않은 동행은 붙일 수 없다
+        body.put("applicationId", completed(join(), join(), kyotoId, null));
+        assertThat(call(HttpMethod.POST, "/api/admin/mileage/corrections", admin, body).code()).isEqualTo("INVALID_REQUEST");
         body.remove("applicationId");
         assertThat(call(HttpMethod.POST, "/api/admin/mileage/corrections", admin, body).body()).containsEntry("totalMileage", 50);
 
