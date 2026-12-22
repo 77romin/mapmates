@@ -25,6 +25,7 @@
     <sql id="searchWhere">
         <where>
             p.status = #{q.status}
+            AND m.account_status = 'ACTIVE'
             <if test="q.status == 'OPEN'">
                 AND (p.deadline_at_utc IS NULL OR p.deadline_at_utc &gt; UTC_TIMESTAMP())
             </if>
@@ -32,7 +33,8 @@
             <if test="q.cityId != null">AND pl.city_id = #{q.cityId}</if>
             <if test="q.areaCode != null">AND pl.area_code = #{q.areaCode}</if>
             <if test="q.siGunGuCode != null">AND pl.si_gun_gu_code = #{q.siGunGuCode}</if>
-            <if test="q.gender != null">AND p.preferred_gender = #{q.gender}</if>
+            <!-- 내가 지원할 수 있는 글: 성별 조건이 없는 글도 포함한다 -->
+            <if test="q.gender != null">AND (p.preferred_gender IS NULL OR p.preferred_gender = #{q.gender})</if>
             <if test="q.purpose != null">AND p.purpose = #{q.purpose}</if>
             <if test="q.category != null">AND p.category = #{q.category}</if>
             <if test="q.excludeClosingSoon">
@@ -128,10 +130,6 @@
         FOR UPDATE OF pl
     </select>
 
-    <!-- C3: 아직 모집글이 없으니 일정 줄을 바로 잠근다. -->
-    <select id="lockPlan" resultType="int">
-        SELECT id FROM plans WHERE id = #{planId} FOR UPDATE
-    </select>
 
     <select id="findItemIdsInActiveApplications" resultType="int">
         SELECT DISTINCT ai.plan_item_id
@@ -212,7 +210,8 @@
         WHERE post_id = #{postId} AND status = 'PENDING'
     </update>
 
-    <!-- C4 로 닫힌 일정을 고른 대기 요청은 더 수락될 수 없으니 만료한다. -->
+    <!-- C4 로 닫힌 일정을 고른 대기 요청은 더 수락될 수 없으니 만료한다.
+         수락(D4)으로 닫힌 일정(accepted)은 빼서 대기로 둔다. 확정 동행이 취소(D7)되면 다시 열려 수락할 수 있다. -->
     <update id="expirePendingOnClosedItems">
         UPDATE mate_applications a
         SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
@@ -221,8 +220,19 @@
               SELECT 1 FROM mate_application_items ai
               JOIN plan_items pi ON pi.id = ai.plan_item_id
               WHERE ai.application_id = a.id AND pi.is_open = 0
+              <if test="accepted != null and !accepted.isEmpty()">
+                AND pi.id NOT IN <foreach collection="accepted" item="id" open="(" separator="," close=")">#{id}</foreach>
+              </if>
           )
     </update>
+
+    <!-- 신고가 들어온 댓글이 있으면 글을 지우지 않는다 (관리자 신고 목록에서 내용이 비지 않게). -->
+    <select id="existsReportedComment" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM reports r JOIN mate_post_comments mc ON mc.id = r.comment_id
+            WHERE mc.post_id = #{postId}
+        )
+    </select>
 
     <select id="countApplications" resultType="int">
         SELECT COUNT(*) FROM mate_applications WHERE post_id = #{postId}

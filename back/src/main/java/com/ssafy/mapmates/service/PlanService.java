@@ -312,4 +312,12 @@ public class PlanService {
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
+
+    /**
+     * 일정 줄을 잠근다. 모집글·동행 요청처럼 같은 일정을 고치는 다른 기능이 쓴다.
+     * 회원 줄도 잠글 때는 회원 줄(id 작은 순) → 일정 줄 순서를 지킨다. 트랜잭션 안에서 부른다.
+     */
+    public void lockPlan(int planId) {
+        planDao.lockPlan(planId);
+    }
 }

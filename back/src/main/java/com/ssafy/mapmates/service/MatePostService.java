@@ -81,6 +81,8 @@ public class MatePostService {
     public MatePostDetailResponse get(int postId, Integer viewerId) {
         MatePost p = findPost(postId);
         boolean mine = viewerId != null && viewerId == p.getMemberId();
+        // 정지·탈퇴한 회원의 글은 목록처럼 상세도 남에게 보이지 않는다
+        if (!mine && !Member.ACTIVE.equals(p.getHostAccountStatus())) throw new ApiException(ErrorCode.POST_NOT_FOUND);
         if (viewerId != null && !mine && matePostDao.existsBlockBetween(viewerId, p.getMemberId())) {
             throw new ApiException(ErrorCode.BLOCKED_RELATION);
         }
@@ -109,7 +111,7 @@ public class MatePostService {
     public MatePostIdResponse create(int memberId, MatePostRequest req) {
         // 수정(C4)과 같은 순서로 회원 줄 → 일정 줄을 잠가, 같은 일정의 수정(B4)과 겹치지 않게 한다
         matePostDao.lockMember(memberId);
-        matePostDao.lockPlan(req.planId());
+        planService.lockPlan(req.planId());
         if (memberService.getMe(memberId).travelProfile() == null) throw new ApiException(ErrorCode.TRAVEL_PROFILE_REQUIRED);
         Plan plan = planService.requireOwnedPlan(memberId, req.planId());
         if (matePostDao.findIdByPlanId(plan.getId()) != null) throw new ApiException(ErrorCode.POST_ALREADY_EXISTS);
@@ -153,7 +155,7 @@ public class MatePostService {
         post.setId(postId);
         if (matePostDao.update(post) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
         matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, accepted);
-        matePostDao.expirePendingOnClosedItems(postId);
+        matePostDao.expirePendingOnClosedItems(postId, accepted);
         matePostDao.closeIfNoOpenItems(postId);
         matePostDao.reopenIfOpenItems(postId);
         return new MatePostIdResponse(postId, findPost(postId).getStatus());
@@ -182,6 +184,7 @@ public class MatePostService {
         lockForHostChange(memberId, postId);
         MatePost post = findOwnedPost(memberId, postId);
         if (matePostDao.countApplications(postId) > 0) throw new ApiException(ErrorCode.POST_HAS_APPLICATIONS);
+        if (matePostDao.existsReportedComment(postId)) throw new ApiException(ErrorCode.POST_HAS_REPORTED_COMMENTS);
         matePostDao.deleteReplies(postId);
         matePostDao.deleteComments(postId);
         matePostDao.deleteMatchResults(postId);
@@ -291,7 +294,9 @@ public class MatePostService {
                 .map(LocalDateTime::toLocalDate).map(LocalDate::toString)
                 .distinct().toList();
         int openCount = (int) items.stream().filter(PostItemRow::isOpen).count();
-        Integer cost = "KRW".equals(p.getCurrency()) ? items.stream().mapToInt(PostItemRow::getCost).sum() : null;
+        // 예산 필터·매칭과 같은 기준: 비용을 모르는 일정이 하나라도 있으면 예상 비용도 모른다 (null → 화면 "비용 미정")
+        boolean costUnknown = items.stream().anyMatch(it -> !it.isCostKnown());
+        Integer cost = "KRW".equals(p.getCurrency()) && !costUnknown ? items.stream().mapToInt(PostItemRow::getCost).sum() : null;
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         boolean closingSoon = OPEN.equals(p.getStatus()) && p.getDeadlineAtUtc() != null
                 && p.getDeadlineAtUtc().isAfter(now) && !p.getDeadlineAtUtc().isAfter(now.plusHours(24));

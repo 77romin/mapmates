@@ -33,9 +33,9 @@ public interface MatePostDao {
     /** 진행 중(PENDING, ACCEPTED) 요청이 고른 일정. 공개를 끄면 안 된다. */
     Integer lockMember(@Param("memberId") int memberId);
 
-    Integer lockPlan(@Param("planId") int planId);
+    boolean existsReportedComment(@Param("postId") int postId);
 
-    int expirePendingOnClosedItems(@Param("postId") int postId);
+    int expirePendingOnClosedItems(@Param("postId") int postId, @Param("accepted") Collection<Integer> accepted);
 
     Integer lockPlanOfPost(@Param("postId") int postId);
 

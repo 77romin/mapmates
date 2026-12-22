@@ -233,6 +233,21 @@ class MateApplicationApiTest {
     }
 
     @Test
+    void 여행_성향이_없거나_모집자가_정지됐으면_요청할_수_없다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+
+        User noProfile = join(false);
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/apply", noProfile, Map.of("planItemIds", List.of(plan.item1())))
+                .code()).isEqualTo("TRAVEL_PROFILE_REQUIRED");
+
+        jdbc.update("UPDATE members SET account_status = 'SUSPENDED' WHERE id = ?", host.id());
+        assertThat(call(HttpMethod.POST, "/api/mates/" + postId + "/apply", join(true), Map.of("planItemIds", List.of(plan.item1())))
+                .code()).isEqualTo("POST_NOT_FOUND");
+    }
+
+    @Test
     void 추천에서_보낸_요청은_추천_결과에_보냈다고_남긴다() {
         User host = join(true);
         PlanIds plan = plan(host);

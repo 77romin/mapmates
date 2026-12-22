@@ -13,6 +13,7 @@ public class ApplyTarget {
     private LocalDateTime deadlineAtUtc;
     private String preferredGender;
     private Integer maxBudgetKrw;
+    private String hostAccountStatus;
     private Integer planItemId;
     private boolean itemOpen;
     private LocalDateTime startAtUtc;
