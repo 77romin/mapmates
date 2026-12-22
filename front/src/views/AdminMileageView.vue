@@ -102,7 +102,8 @@ const signed = (amount) => `${amount > 0 ? '+' : ''}${amount.toLocaleString()}`
       <p>{{ list.memberId ? '이 회원의 마일리지 이력이 없어요.' : '아직 마일리지 이력이 없어요.' }}</p>
     </div>
 
-    <div v-else class="mm-card table-responsive">
+    <!-- position-relative: 표 안의 visually-hidden(absolute)이 가로 스크롤 영역 밖으로 나가 좁은 화면에서 페이지 전체가 옆으로 밀리지 않게 한다 -->
+    <div v-else class="mm-card table-responsive position-relative">
       <table class="table align-middle m-0">
         <thead>
           <tr><th scope="col">번호</th><th scope="col">회원</th><th scope="col">구분</th><th scope="col" class="text-end">마일리지</th><th scope="col">동행</th><th scope="col">이유</th><th scope="col">시각</th><th scope="col"><span class="visually-hidden">정정</span></th></tr>
