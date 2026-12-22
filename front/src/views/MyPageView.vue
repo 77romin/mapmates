@@ -44,6 +44,10 @@ async function load() {
       travel.interests = [...(t.interests || [])]
       travel.preferredStartTime = (t.preferredStartTime || '').slice(0, 5)
       travel.smoking = t.smoking == null ? '' : String(t.smoking)
+    } else {
+      // 성향을 아직 안 넣었어도 가입 때 받은 성별·출생연도는 채워 둔다. 비워 두면 저장할 때 지워진다
+      travel.gender = res.gender || ''
+      travel.birthYear = res.birthYear || ''
     }
   } catch (e) {
     loadError.value = e.message
