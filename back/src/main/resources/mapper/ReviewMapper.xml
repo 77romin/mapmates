@@ -30,18 +30,19 @@
         WHERE application_id = #{applicationId} AND published_at_utc IS NULL
     </update>
 
+    <!-- findDueReviewees 와 publishDue 는 같은 cutoff 를 받는다. 따로 지금 시각을 읽으면 그 사이에 기한이 된 평가는 공개만 되고 평점에 안 들어간다 -->
     <select id="findDueReviewees" resultType="int">
         SELECT DISTINCT r.reviewee_id
         FROM reviews r
         JOIN mate_applications a ON a.id = r.application_id
-        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= #{cutoff}
     </select>
 
     <update id="publishDue">
         UPDATE reviews r
         JOIN mate_applications a ON a.id = r.application_id
         SET r.published_at_utc = UTC_TIMESTAMP()
-        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= #{cutoff}
     </update>
 
     <select id="totalsOf" resultType="com.ssafy.mapmates.dto.review.ReviewTotals">

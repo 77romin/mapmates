@@ -1,6 +1,8 @@
 package com.ssafy.mapmates.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -78,9 +80,11 @@ public class ReviewService {
     /** 평가 공개 배치 (UC20). 여러 번 돌아도 결과가 같다. 공개한 건수를 돌려준다. */
     @Transactional
     public int publishDue() {
-        List<Integer> reviewees = reviewDao.findDueReviewees(REVIEW_WINDOW_DAYS);
+        // 두 쿼리가 같은 기준 시각을 써야 공개한 평가의 평점을 빠짐없이 다시 계산한다
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusDays(REVIEW_WINDOW_DAYS);
+        List<Integer> reviewees = reviewDao.findDueReviewees(cutoff);
         if (reviewees.isEmpty()) return 0;
-        int published = reviewDao.publishDue(REVIEW_WINDOW_DAYS);
+        int published = reviewDao.publishDue(cutoff);
         reviewees.forEach(this::refreshStats);
         return published;
     }
