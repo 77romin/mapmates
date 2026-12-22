@@ -11,9 +11,14 @@ const toast = useToastStore()
 const router = useRouter()
 
 // 토큰이 만료됐거나 계정 상태가 바뀌어 401 이 오면 로그인 화면으로 보낸다
-setSessionExpiredHandler(() => {
+setSessionExpiredHandler((code) => {
   if (!auth.isLogin) return
   auth.clear()
+  if (code === 'ACCOUNT_SUSPENDED') {
+    toast.error('정지된 계정이라 로그아웃됐어요')
+    router.push({ name: 'login' })
+    return
+  }
   toast.error('로그인이 만료됐어요. 다시 로그인해 주세요')
   router.push({ name: 'login', query: { next: router.currentRoute.value.fullPath } })
 })
