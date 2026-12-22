@@ -4,11 +4,23 @@
 
 | 컨테이너 | 하는 일 |
 |---|---|
-| `web` | 빌드한 화면을 내보내고, `/api` 와 프로필 사진 요청을 `back` 으로 넘긴다. 도메인의 HTTPS 인증서를 자동으로 받는다 (Caddy) |
+| `web` | 빌드한 화면을 내보내고, `/api` 와 `/images` 요청을 `back` 으로 넘긴다. 도메인의 HTTPS 인증서를 자동으로 받는다 (Caddy) |
 | `back` | Spring Boot API 서버 |
 | `db` | MySQL 8.4. 처음 뜰 때 `back/sql/migration` 을 번호 순서대로 실행한다 |
 
 화면과 API 가 같은 주소를 쓴다. 주소는 `.env` 의 두 값(`SITE_ADDRESS`, `PUBLIC_URL`)으로만 정한다.
+
+## 배포 전 체크리스트
+
+- [ ] 서버의 22, 80, 443 포트가 열려 있고, 도메인이 서버 IP 를 가리킨다
+- [ ] `.env` 에 주소 두 개, DB 비밀번호 두 개, `JWT_SECRET` 을 넣었다
+- [ ] `.env` 에 메일(`SPRING_MAIL_*`) 값을 넣었다. **비어 있으면 이메일 가입이 막힌다** (가입 전 이메일 인증, A18).
+      Gmail 은 계정 비밀번호가 아니라 2단계 인증을 켠 뒤 만드는 앱 비밀번호를 넣는다
+- [ ] 구글·카카오 콘솔에 콜백 주소를 등록하고 키를 `.env` 에 넣었다 (안 넣으면 소셜 로그인만 꺼진다)
+- [ ] `.env` 에 LLM 키(`SPRING_AI_OPENAI_API_KEY`)를 넣었다 (안 넣으면 말로 찾기와 추천 이유 설명만 꺼진다)
+- [ ] 관광지 데이터를 넣었다 (아래 "관광지 데이터"). 안 넣으면 장소 검색과 지도가 비어 있다
+- [ ] `.env` 에 `MAPMATES_SCHEDULING_ENABLED` 를 넣지 않았다. `false` 면 만료·자동 마감·평가 공개 배치가 멈춘다
+- [ ] 관리자 계정을 만들었다 (아래 "관리자 계정")
 
 ## 서버 준비
 
@@ -70,7 +82,6 @@ cd allfiles/deploy && docker compose up -d --build
   docker compose exec -T db sh -c 'mysql -umapmates -p"$MYSQL_PASSWORD" mapmates3' < ../../back/sql/migration/V003__설명.sql
   ```
 
-- 관광지(`attractions`) 같은 초기 데이터는 들어 있지 않다. 덤프 파일이 있으면 위와 같은 방법으로 넣는다
 - 백업
 
   ```
@@ -78,6 +89,31 @@ cd allfiles/deploy && docker compose up -d --build
   ```
 
 - DB 와 올린 사진은 Docker 볼륨에 남는다. `docker compose down` 은 지우지 않고, `docker compose down -v` 는 **전부 지운다**
+
+## 관광지 데이터
+
+마이그레이션은 테이블만 만든다. 장소 검색과 지도에 쓰는 데이터는 따로 넣는다.
+
+1. 내 PC 에서 파일을 만든다. SSAFY 가 준 `ssafy_trip` DB 가 로컬 MySQL 에 있어야 한다
+
+   ```
+   DB_USER=ssafy MYSQL_PWD=비밀번호 sh make-seed.sh      # deploy/seed-kr.sql.gz (약 3MB) 가 생긴다
+   ```
+
+2. 서버로 옮긴다. 이 파일은 git 에 올리지 않는다
+
+   ```
+   scp seed-kr.sql.gz ubuntu@서버주소:~/mapmates/allfiles/deploy/
+   ```
+
+3. 서버에서 넣는다. 두 번 넣어도 이미 있는 줄은 건너뛴다
+
+   ```
+   gunzip -c seed-kr.sql.gz | docker compose exec -T db sh -c 'mysql -umapmates -p"$MYSQL_PASSWORD" --default-character-set=utf8mb4 mapmates3'
+   ```
+
+들어가는 것은 국내 데이터다: 시도 17건, 구군 234건, 유형 8건, 장소 약 50,900건.
+해외 나라·도시(`countries`, `cities`)와 해외 장소는 들어 있지 않다.
 
 ## 관리자 계정
 

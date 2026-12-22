@@ -2,3 +2,6 @@
 chroma_data/
 __pycache__/
 *.pyc
+
+# 서버로 직접 옮기는 초기 데이터 (deploy/make-seed.sh 가 만든다)
+deploy/seed-*.sql*
