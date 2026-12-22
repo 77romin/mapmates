@@ -1,0 +1,80 @@
+<script setup>
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+
+/**
+ * 국내·해외 공통 지도 (Leaflet + OpenStreetMap). 키 없이 어느 나라든 쓸 수 있다.
+ * points: [{ id, lat, lng, label, title, tone }] tone 은 main(경로), pick(함께하는 일정), muted(비공개·혼자) 중 하나.
+ * line 이 true 면 points 순서대로 점선을 그린다. 서버 경로(B6)가 직선이라 점선으로 실제 길과 구분한다.
+ */
+const props = defineProps({
+  points: { type: Array, default: () => [] },
+  line: { type: Boolean, default: false },
+  activeId: { type: [Number, String], default: null },
+  center: { type: Array, default: () => [36.5, 127.8] }, // 점이 없을 때 (한국 가운데)
+  zoom: { type: Number, default: 7 },
+})
+const emit = defineEmits(['select'])
+
+const el = ref(null)
+let map = null
+let layer = null
+
+function icon(p) {
+  const cls = ['mm-pin', `mm-pin--${p.tone || 'main'}`, p.id === props.activeId ? 'on' : ''].join(' ')
+  return L.divIcon({ className: '', html: `<span class="${cls}">${p.label ?? ''}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] })
+}
+
+function draw() {
+  if (!map) return
+  layer.clearLayers()
+  const pts = props.points.filter((p) => p.lat != null && p.lng != null)
+  const latlngs = pts.map((p) => [Number(p.lat), Number(p.lng)])
+  if (props.line && latlngs.length > 1) {
+    L.polyline(latlngs, { className: 'mm-route-line', weight: 3, dashArray: '6 8', opacity: 0.9 }).addTo(layer)
+  }
+  pts.forEach((p, i) => {
+    const m = L.marker(latlngs[i], { icon: icon(p), title: p.title || '', keyboard: true, riseOnHover: true }).addTo(layer)
+    m.on('click', () => emit('select', p.id))
+  })
+  if (latlngs.length === 1) map.setView(latlngs[0], 14)
+  else if (latlngs.length > 1) map.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40], maxZoom: 15 })
+}
+
+onMounted(() => {
+  // 확대 버튼은 오른쪽 아래에 둔다. 왼쪽 위는 떠 있는 패널이 가린다
+  map = L.map(el.value, { zoomControl: false, attributionControl: true }).setView(props.center, props.zoom)
+  L.control.zoom({ position: 'bottomright' }).addTo(map)
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(map)
+  layer = L.layerGroup().addTo(map)
+  draw()
+  // 부모 크기가 늦게 정해지는 경우(탭, 모달) 다시 맞춘다
+  setTimeout(() => map && map.invalidateSize(), 200)
+})
+onBeforeUnmount(() => {
+  map?.remove()
+  map = null
+})
+watch(() => [props.points, props.line, props.activeId], draw, { deep: true })
+</script>
+
+<template>
+  <div ref="el" class="geo-map" role="region" aria-label="지도"></div>
+</template>
+
+<style scoped>
+.geo-map { width: 100%; height: 100%; min-height: 240px; background: var(--mm-surface); }
+.geo-map :deep(.leaflet-tile-pane) { filter: saturate(0.55); }
+.geo-map :deep(.mm-route-line) { stroke: var(--mm-route); }
+.geo-map :deep(.mm-pin) { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: var(--mm-fs-xs); font-weight: 700; background: #fff; border: 3px solid var(--mm-route); color: var(--mm-ink);
+  box-shadow: var(--mm-shadow-1); transition: transform 0.15s; }
+.geo-map :deep(.mm-pin--pick) { border-color: var(--mm-coral); background: var(--mm-coral-dark); color: #fff; }
+.geo-map :deep(.mm-pin--muted) { border-color: var(--mm-placeholder); color: var(--mm-muted); }
+.geo-map :deep(.mm-pin.on) { transform: scale(1.25); }
+@media (prefers-reduced-motion: reduce) { .geo-map :deep(.mm-pin) { transition: none; } }
+</style>

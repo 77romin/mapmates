@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import MemberChip from '@/components/MemberChip.vue'
 import ReportModal from '@/components/ReportModal.vue'
@@ -8,13 +9,15 @@ import { companionApi, memberApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { applicationStatusLabel } from '@/utils/codes'
 import { formatDate, formatRange, zoneCity } from '@/utils/format'
+import SentApplications from '@/components/mate/SentApplications.vue'
 
-/** 동행 관리 (S07): 받은 요청(D4, D5)과 확정 동행(D6~D8). */
+/** 동행 관리 (S07): 받은 요청(D4, D5), 보낸 요청(D2, D3), 확정 동행(D6~D8). */
 const toast = useToastStore()
 
-const tab = ref('received')
+const tab = ref(useRoute().query.tab === 'sent' ? 'sent' : 'received')
 const TABS = [
   { key: 'received', label: '받은 요청' },
+  { key: 'sent', label: '보낸 요청' },
   { key: 'companions', label: '확정 동행' },
 ]
 const FILTERS = {
@@ -56,7 +59,7 @@ onMounted(() => {
   load('received')
   load('companions')
 })
-watch(tab, () => load())
+watch(tab, () => tab.value !== 'sent' && load())
 
 function setFilter(value) {
   current.value.status = value
@@ -143,6 +146,8 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
       </button>
     </div>
 
+    <SentApplications v-if="tab === 'sent'" />
+    <template v-else>
     <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="상태로 거르기">
       <button v-for="f in FILTERS[tab]" :key="f.value" type="button" class="btn btn-sm rounded-pill"
         :class="current.status === f.value ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="current.status === f.value" @click="setFilter(f.value)">
@@ -245,6 +250,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
       <span class="small text-secondary">{{ current.page }} / {{ pageCount }}</span>
       <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="current.page >= pageCount" @click="goPage(current.page + 1)">다음</button>
     </nav>
+    </template>
 
     <ConfirmModal v-if="confirm" :title="confirm.title" :message="confirm.message" :confirm-label="confirm.confirmLabel" :busy="busyId !== null"
       @close="confirm = null" @confirm="confirm.run()" />

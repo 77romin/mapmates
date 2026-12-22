@@ -10,6 +10,8 @@ const route = useRoute()
 
 const menus = computed(() => [
   { to: '/', label: '홈', icon: 'bi-house-door', show: true },
+  { to: '/mates', label: '동행 모집', icon: 'bi-signpost-2', show: true },
+  { to: '/plans', label: '내 일정', icon: 'bi-calendar2-week', show: auth.isLogin && !auth.needsSignup },
   { to: '/match', label: '동행 찾기', icon: 'bi-search-heart', show: auth.isLogin && !auth.needsSignup },
   { to: '/companions', label: '동행 관리', icon: 'bi-people', show: auth.isLogin && !auth.needsSignup },
   { to: '/passport', label: '여행 여권', icon: 'bi-passport', show: auth.isLogin && !auth.needsSignup },
