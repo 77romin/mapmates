@@ -1,5 +1,12 @@
+<script>
+// 추천 결과에서 여행자 프로필(S12)을 보고 돌아오면 조건과 결과를 되살린다. 다른 화면으로 떠나면 버린다.
+let kept = null
+const KEEP_MS = 10 * 60 * 1000
+</script>
+
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import MemberChip from '@/components/MemberChip.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
 import { matchResultApi } from '@/api/mate'
@@ -22,6 +29,16 @@ const needsProfile = ref(false)
 const sending = ref(false)
 const result = ref(null) // 마지막 검색 결과
 
+const restored = !!kept && Date.now() - kept.at < KEEP_MS
+if (restored) {
+  Object.assign(form, kept.form)
+  result.value = kept.result
+}
+kept = null
+onBeforeRouteLeave((to) => {
+  kept = to.name === 'member-profile' && result.value ? { at: Date.now(), form: JSON.parse(JSON.stringify(form)), result: result.value } : null
+})
+
 const today = new Date().toISOString().slice(0, 10)
 const GENDER_CHOICES = GENDERS.filter((g) => g.code !== 'OTHER')
 
@@ -30,7 +47,7 @@ onMounted(async () => {
   try {
     const me = await memberApi.me()
     needsProfile.value = me.needsTravelProfile
-    form.interests = [...(me.travelProfile?.interests || [])]
+    if (!restored) form.interests = [...(me.travelProfile?.interests || [])]
   } catch {
     // 못 불러와도 검색은 할 수 있다
   }
