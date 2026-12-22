@@ -84,7 +84,7 @@ const APPLICATION_STATUS = {
   ACCEPTED: '확정',
   REJECTED: '거절함',
   CANCELED: '취소됨',
-  EXPIRED: '기한 지남',
+  EXPIRED: '마감됨',
   COMPLETED: '완료',
   NOT_COMPLETED: '완료 안 됨',
 }

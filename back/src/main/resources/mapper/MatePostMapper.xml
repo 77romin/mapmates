@@ -211,7 +211,7 @@
     </update>
 
     <!-- C4 로 닫힌 일정을 고른 대기 요청은 더 수락될 수 없으니 만료한다.
-         수락(D4)으로 닫힌 일정(accepted)은 빼서 대기로 둔다. 확정 동행이 취소(D7)되면 다시 열려 수락할 수 있다. -->
+         수락(D4)으로 닫힌 일정의 대기 요청은 수락할 때 이미 만료된다 (CompanionMapper.expireOtherPendingOnSelectedItems). -->
     <update id="expirePendingOnClosedItems">
         UPDATE mate_applications a
         SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
@@ -220,9 +220,6 @@
               SELECT 1 FROM mate_application_items ai
               JOIN plan_items pi ON pi.id = ai.plan_item_id
               WHERE ai.application_id = a.id AND pi.is_open = 0
-              <if test="accepted != null and !accepted.isEmpty()">
-                AND pi.id NOT IN <foreach collection="accepted" item="id" open="(" separator="," close=")">#{id}</foreach>
-              </if>
           )
     </update>
 
