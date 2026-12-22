@@ -124,7 +124,10 @@ class PasswordBatchApiTest {
     void 지금_비밀번호를_맞게_넣으면_바뀐다() {
         User u = join();
         Map<String, Object> wrong = new HashMap<>(Map.of("currentPassword", "Wrong123!", "newPassword", NEW_PASSWORD));
-        assertThat(call(HttpMethod.PUT, "/api/members/me/password", u.token(), wrong).code()).isEqualTo("PASSWORD_MISMATCH");
+        // 401 이면 화면이 로그인이 풀린 줄 알고 로그아웃시키므로 400 이다
+        Res mismatch = call(HttpMethod.PUT, "/api/members/me/password", u.token(), wrong);
+        assertThat(mismatch.status()).isEqualTo(400);
+        assertThat(mismatch.code()).isEqualTo("PASSWORD_MISMATCH");
         assertThat(call(HttpMethod.PUT, "/api/members/me/password", u.token(),
                 Map.of("currentPassword", PASSWORD, "newPassword", "short")).status()).isEqualTo(400);
         assertThat(call(HttpMethod.PUT, "/api/members/me/password", null,
@@ -172,7 +175,7 @@ class PasswordBatchApiTest {
     }
 
     @Test
-    void 없는_이메일도_같은_답을_주고_잘못된_토큰은_401() {
+    void 없는_이메일도_같은_답을_주고_잘못된_토큰은_400() {
         String nobody = "nobody-" + UUID.randomUUID() + "@example.com";
         assertThat(call(HttpMethod.POST, "/api/auth/password/reset-request", null, Map.of("email", nobody)).body()).containsEntry("sent", true);
         assertThat(mailsTo(nobody)).isEmpty();
