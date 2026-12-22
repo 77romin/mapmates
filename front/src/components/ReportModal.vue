@@ -5,10 +5,11 @@ import { reportApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { REPORT_REASONS } from '@/utils/codes'
 
-/** 회원 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지 함께 남긴다. */
+/** 회원·댓글 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지, commentId 를 주면 어느 댓글인지 함께 남긴다. */
 const props = defineProps({
   member: { type: Object, required: true },
   applicationId: { type: Number, default: null },
+  commentId: { type: Number, default: null },
 })
 const emit = defineEmits(['close'])
 const toast = useToastStore()
@@ -28,8 +29,9 @@ async function submit() {
   try {
     await reportApi.create({
       reportedId: props.member.memberId,
-      targetType: 'MEMBER',
+      targetType: props.commentId ? 'COMMENT' : 'MEMBER',
       applicationId: props.applicationId,
+      commentId: props.commentId,
       reason: reason.value,
       detail: detail.value,
     })
@@ -44,7 +46,7 @@ async function submit() {
 </script>
 
 <template>
-  <BaseModal :title="`${member.nickname}님 신고`" @close="emit('close')">
+  <BaseModal :title="commentId ? '댓글 신고' : `${member.nickname}님 신고`" @close="emit('close')">
     <form novalidate @submit.prevent="submit">
       <fieldset class="mb-3">
         <legend class="form-label fs-6">어떤 문제가 있었나요?</legend>

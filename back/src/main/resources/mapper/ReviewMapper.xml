@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.ReviewDao">
+
+    <select id="lockApplication" resultType="int">
+        SELECT id FROM mate_applications WHERE id = #{applicationId} FOR UPDATE
+    </select>
+
+    <select id="isWithinWindow" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM mate_applications
+            WHERE id = #{applicationId} AND status = 'COMPLETED'
+              AND completed_at_utc &gt; UTC_TIMESTAMP() - INTERVAL #{days} DAY
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO reviews (application_id, reviewer_id, reviewee_id, promise_score, manner_score, comm_score,
+                             engagement_score, again_score, score, comment)
+        VALUES (#{applicationId}, #{reviewerId}, #{revieweeId}, #{promiseScore}, #{mannerScore}, #{commScore},
+                #{engagementScore}, #{againScore}, #{score}, #{comment})
+    </insert>
+
+    <select id="countByApplication" resultType="int">
+        SELECT COUNT(*) FROM reviews WHERE application_id = #{applicationId}
+    </select>
+
+    <update id="publishByApplication">
+        UPDATE reviews SET published_at_utc = UTC_TIMESTAMP()
+        WHERE application_id = #{applicationId} AND published_at_utc IS NULL
+    </update>
+
+    <select id="findDueReviewees" resultType="int">
+        SELECT DISTINCT r.reviewee_id
+        FROM reviews r
+        JOIN mate_applications a ON a.id = r.application_id
+        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+    </select>
+
+    <update id="publishDue">
+        UPDATE reviews r
+        JOIN mate_applications a ON a.id = r.application_id
+        SET r.published_at_utc = UTC_TIMESTAMP()
+        WHERE r.published_at_utc IS NULL AND a.completed_at_utc &lt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+    </update>
+
+    <select id="totalsOf" resultType="com.ssafy.mapmates.dto.review.ReviewTotals">
+        SELECT COUNT(*) AS count, COALESCE(SUM(score), 0) AS sum
+        FROM reviews
+        WHERE reviewee_id = #{memberId} AND status = 'VISIBLE' AND published_at_utc IS NOT NULL
+    </select>
+
+    <update id="updateMemberStats">
+        UPDATE members
+        SET review_count = #{count}, avg_score = #{avg}, adjusted_score = #{adjusted}, grade = #{grade}
+        WHERE id = #{memberId}
+    </update>
+
+    <sql id="adminColumns">
+        SELECT r.id AS review_id, r.application_id, r.reviewer_id, rm.nickname AS reviewer_nickname,
+               r.reviewee_id, em.nickname AS reviewee_nickname,
+               r.promise_score, r.manner_score, r.comm_score, r.engagement_score, r.again_score, r.score,
+               r.comment, r.status, r.published_at_utc, r.created_at_utc,
+               (SELECT COUNT(*) FROM reports rp WHERE rp.review_id = r.id) AS report_count
+        FROM reviews r
+        JOIN members rm ON rm.id = r.reviewer_id
+        JOIN members em ON em.id = r.reviewee_id
+    </sql>
+
+    <select id="findForAdmin" resultType="com.ssafy.mapmates.dto.review.AdminReviewRow">
+        <include refid="adminColumns"/>
+        <where>
+            <if test="flagged">EXISTS (SELECT 1 FROM reports rp WHERE rp.review_id = r.id)</if>
+        </where>
+        ORDER BY r.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countForAdmin" resultType="long">
+        SELECT COUNT(*) FROM reviews r
+        <where>
+            <if test="flagged">EXISTS (SELECT 1 FROM reports rp WHERE rp.review_id = r.id)</if>
+        </where>
+    </select>
+
+    <select id="findOneForAdmin" resultType="com.ssafy.mapmates.dto.review.AdminReviewRow">
+        <include refid="adminColumns"/>
+        WHERE r.id = #{id}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE reviews SET status = #{status} WHERE id = #{id}
+    </update>
+</mapper>

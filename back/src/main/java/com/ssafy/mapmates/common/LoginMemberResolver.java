@@ -9,6 +9,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 import com.ssafy.mapmates.dao.MemberDao;
+import com.ssafy.mapmates.dto.member.Member;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +32,11 @@ public class LoginMemberResolver implements HandlerMethodArgumentResolver {
         if (user == null) {
             if (rule.required() || rule.admin()) throw new ApiException(ErrorCode.LOGIN_REQUIRED);
             return null;
+        }
+        // 토큰은 만료 전까지 유효하므로, 발급한 뒤에 정지된 계정을 요청마다 걸러 낸다 (탈퇴한 계정은 각 서비스가 다룬다)
+        if (Member.SUSPENDED.equals(memberDao.findAccountStatus(user.id()))) {
+            if (!rule.required() && !rule.admin()) return null;
+            throw new ApiException(ErrorCode.ACCOUNT_SUSPENDED);
         }
         if (rule.admin() && !user.isAdmin()) throw new ApiException(ErrorCode.FORBIDDEN);
         // 가입 마무리 전에 받은 토큰일 때만 DB 를 본다. 마무리한 뒤에는 같은 토큰으로 그대로 쓸 수 있다.

@@ -1,6 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import MemberChip from '@/components/MemberChip.vue'
+import MatePostPopup from '@/components/mate/MatePostPopup.vue'
+import { matchResultApi } from '@/api/mate'
+import { imageUrl } from '@/api/http'
 import { matchApi, memberApi } from '@/api'
 import { COUNTRIES, GENDERS, INTERESTS, REASONS } from '@/utils/codes'
 import { formatMinutes, formatRange, zoneCity, zonedMidnight } from '@/utils/format'
@@ -83,6 +86,12 @@ function reasons(r, direction) {
   return r.evidence.filter((e) => e.direction === direction && REASONS[e.reasonCode]).map((e) => REASONS[e.reasonCode])
 }
 const score = (r) => (r.scoreFinal == null ? null : Math.round(r.scoreFinal * 100))
+// 추천 모집글 팝업 (S21). 연 것을 클릭으로 기록한다 (E4). 기록이 실패해도 팝업은 연다.
+const opened = ref(null)
+function openPost(r) {
+  opened.value = r
+  matchResultApi.click(r.resultId).catch(() => {})
+}
 const rejected = computed(() => (result.value ? result.value.candidateCount - result.value.eligibleCount : 0))
 </script>
 
@@ -160,7 +169,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
 
       <ol v-else class="list-unstyled m-0">
         <li v-for="r in result.results" :key="r.resultId" class="mm-card mb-3 overflow-hidden">
-          <img v-if="r.coverImageUrl" :src="r.coverImageUrl" alt="" class="cover" loading="lazy" />
+          <img v-if="r.coverImageUrl" :src="imageUrl(r.coverImageUrl)" alt="" class="cover" loading="lazy" />
           <div class="p-4">
             <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
               <MemberChip :member="r.host" />
@@ -202,10 +211,15 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
                   <i :class="['bi', x.kind === 'match' ? 'bi-check2' : 'bi-arrow-left-right']" aria-hidden="true"></i>{{ x.label }}</span></dd>
               </div>
             </dl>
+            <div class="text-end mt-3">
+              <button type="button" class="btn btn-outline-coral btn-sm" @click="openPost(r)">모집글 보기</button>
+            </div>
           </div>
         </li>
       </ol>
     </section>
+
+    <MatePostPopup v-if="opened" :post-id="opened.postId" :match-result-id="opened.resultId" @close="opened = null" />
   </div>
 </template>
 

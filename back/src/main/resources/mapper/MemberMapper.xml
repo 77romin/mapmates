@@ -97,6 +97,10 @@
         VALUES (#{memberId}, #{provider}, #{providerUserId}, #{email})
     </insert>
 
+    <select id="findAccountStatus" resultType="string">
+        SELECT account_status FROM members WHERE id = #{id}
+    </select>
+
     <select id="isSignupIncomplete" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM members WHERE id = #{id} AND nickname IS NULL AND account_status = 'ACTIVE')
     </select>
@@ -113,4 +117,11 @@
     <update id="closeOpenPostsOf">
         UPDATE mate_posts SET status = 'CLOSED' WHERE member_id = #{memberId} AND status = 'OPEN'
     </update>
+
+    <!-- 교착을 피하려고 항상 id 작은 순으로 잠근다. -->
+    <select id="lockForUpdate" resultType="int">
+        SELECT id FROM members WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+    </select>
 </mapper>

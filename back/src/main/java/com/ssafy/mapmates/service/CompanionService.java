@@ -17,6 +17,7 @@ import com.ssafy.mapmates.common.ErrorCode;
 import com.ssafy.mapmates.common.PageResponse;
 import com.ssafy.mapmates.common.PageResponse.Paging;
 import com.ssafy.mapmates.dao.CompanionDao;
+import com.ssafy.mapmates.dao.MemberDao;
 import com.ssafy.mapmates.dto.mate.ApplicationItemRow;
 import com.ssafy.mapmates.dto.mate.ApplicationRow;
 import com.ssafy.mapmates.dto.mate.ApplicationState;
@@ -41,6 +42,8 @@ public class CompanionService {
     private static final String KRW = "KRW";
 
     private final CompanionDao companionDao;
+    private final MemberDao memberDao;
+    private final MileageService mileageService;
 
     // ---- D4 받은 요청 ----
 
@@ -82,7 +85,7 @@ public class CompanionService {
     public ApplicationStatusResponse accept(int hostId, int applicationId) {
         ApplicationState before = requireHost(hostId, applicationId);
         // 같은 사람이 낀 수락은 두 회원을 잠가 차례로 처리하고, 잠근 뒤의 상태로 판단한다
-        companionDao.lockMembers(before.getHostId(), before.getApplicantId());
+        lockParticipantsAndPlan(before);
         ApplicationState state = requireState(applicationId);
 
         if (companionDao.acceptIfPending(applicationId) == 0) throw new ApiException(ErrorCode.APPLICATION_NOT_PENDING);
@@ -117,6 +120,16 @@ public class CompanionService {
         if (cost.getUnknownCount() > 0 || cost.getTotalCost() > state.getMaxBudgetKrw()) {
             throw new ApiException(ErrorCode.HARD_CONDITION_MISMATCH);
         }
+    }
+
+    /**
+     * 잠금 순서는 항상 회원 행(id 작은 순) -> 일정 행이다.
+     * 회원 행은 한 사람이 여러 모집글에서 겹치는 일을, 일정 행은 같은 모집글 안에서 겹치는 일
+     * (일정 수정 B4, 모집글 수정·종료·삭제 C4~C6, 요청 D1)을 차례로 처리하게 한다.
+     */
+    private void lockParticipantsAndPlan(ApplicationState state) {
+        memberDao.lockForUpdate(List.of(state.getHostId(), state.getApplicantId()));
+        companionDao.lockPlan(state.getPlanId());
     }
 
     private ApplicationState requireHost(int hostId, int applicationId) {
@@ -156,7 +169,8 @@ public class CompanionService {
                 items.stream().map(item -> new CompanionResponse.Item(item.getPlanItemId(), item.getPlaceName(),
                         localTime(item.getStartAtUtc(), item.getTimeZone()), localTime(item.getEndAtUtc(), item.getTimeZone()),
                         item.getTimeZone())).toList(),
-                row.isHostDone(), row.isMateDone(), canComplete, showChat ? row.getOpenChatUrl() : null, row.isBlocked(), review);
+                row.isHostDone(), row.isMateDone(), canComplete, showChat ? row.getOpenChatUrl() : null, row.isBlocked(), review,
+                row.isMyReviewed(), status == ApplicationStatus.COMPLETED && row.isReviewOpen() && !row.isMyReviewed());
     }
 
     // ---- D7 확정 동행 취소 ----
@@ -164,6 +178,8 @@ public class CompanionService {
     @Transactional
     public ApplicationStatusResponse cancel(int memberId, int applicationId) {
         ApplicationState state = requireParticipant(memberId, applicationId);
+        // 일정을 다시 여는 동안 모집글 수정(C4)·종료(C5)가 끼어들지 못하게 수락과 같은 순서로 잠근다
+        lockParticipantsAndPlan(state);
         if (companionDao.cancelIfAccepted(applicationId) == 0) throw new ApiException(ErrorCode.COMPANION_NOT_ACCEPTED);
         companionDao.reopenSelectedItems(applicationId);
         companionDao.reopenPostIfAutoClosed(state.getPostId());
@@ -184,7 +200,10 @@ public class CompanionService {
             boolean stillAccepted = ApplicationStatus.ACCEPTED.name().equals(requireState(applicationId).getStatus());
             throw new ApiException(stillAccepted ? ErrorCode.COMPLETE_ALREADY_PRESSED : ErrorCode.COMPANION_NOT_ACCEPTED);
         }
-        companionDao.completeIfBothDone(applicationId);
+        // 두 사람이 모두 눌러 완료가 되면 그 자리에서 마일리지를 적립한다 (UC21)
+        if (companionDao.completeIfBothDone(applicationId) == 1) {
+            mileageService.earnForCompletion(applicationId, state.getHostId(), state.getApplicantId());
+        }
 
         ApplicationState after = requireState(applicationId);
         return new CompleteResponse(applicationId, after.getStatus(), after.isHostDone(), after.isMateDone());

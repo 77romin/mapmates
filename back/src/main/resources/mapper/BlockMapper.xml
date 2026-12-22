@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.mapmates.dao.BlockDao">
-
     <insert id="insert">
         INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (#{blockerId}, #{blockedId})
     </insert>
+
+    <delete id="delete">
+        DELETE FROM member_blocks WHERE blocker_id = #{blockerId} AND blocked_id = #{blockedId}
+    </delete>
+
+    <select id="findByBlocker" resultType="com.ssafy.mapmates.dto.member.BlockedRow">
+        SELECT m.id AS member_id, m.nickname, m.profile_image_key, m.grade, m.account_status, b.created_at_utc
+        FROM member_blocks b
+        JOIN members m ON m.id = b.blocked_id
+        WHERE b.blocker_id = #{blockerId}
+        ORDER BY b.created_at_utc DESC, m.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByBlocker" resultType="long">
+        SELECT COUNT(*) FROM member_blocks WHERE blocker_id = #{blockerId}
+    </select>
 </mapper>

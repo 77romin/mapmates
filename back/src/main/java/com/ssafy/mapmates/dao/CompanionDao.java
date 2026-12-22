@@ -29,8 +29,11 @@ public interface CompanionDao {
     ApplicationState findState(@Param("id") int id);
 
     // ---- 수락 때 다시 보는 조건 ----
-    /** 두 회원의 행을 잠가 같은 사람이 낀 수락이 동시에 진행되지 않게 한다. */
-    List<Integer> lockMembers(@Param("first") int first, @Param("second") int second);
+    /**
+     * 모집글의 일정 행을 잠근다. 같은 모집글에서 겹치는 일(일정 수정, 모집글 수정·종료·삭제, 요청)이 끝날 때까지 기다린다.
+     * 회원 행(MemberDao.lockForUpdate)을 잠근 뒤에 부른다. PlanDao.lockPlan 이 생기면 그것으로 바꾼다.
+     */
+    Integer lockPlan(@Param("planId") int planId);
 
     boolean existsBlockBetween(@Param("a") int a, @Param("b") int b);
 
