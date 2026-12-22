@@ -1,0 +1,69 @@
+# 서버 한 대에 DB, 백엔드, 웹(화면 + HTTPS)을 함께 띄운다.
+# 값은 같은 폴더의 .env 에서 읽는다 (.env.example 을 복사해 채운다). 절차는 README.md 를 본다.
+# back, front 저장소는 allfiles 와 같은 폴더에 나란히 있어야 한다 (GitHub 저장소는 이미 그 구조다).
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mapmates3
+      MYSQL_USER: mapmates
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 를 .env 에 넣는다}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD 를 .env 에 넣는다}
+    command: --character-set-server=utf8mb4
+    volumes:
+      - db-data:/var/lib/mysql
+      # DB 를 처음 만들 때만 번호 순서대로 실행된다. 그 뒤에 생긴 마이그레이션은 손으로 실행한다 (README)
+      - ${BACK_DIR:-../../back}/sql/migration:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -umapmates -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  back:
+    build: ${BACK_DIR:-../../back}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # 소셜 로그인, 메일, LLM 키처럼 골라 넣는 값은 .env 에 스프링 설정 이름 그대로 적는다
+    env_file: .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/mapmates3?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: mapmates
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      MAPMATES_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 을 .env 에 넣는다}
+      MAPMATES_CORS_ALLOWED_ORIGINS: ${PUBLIC_URL:?PUBLIC_URL 을 .env 에 넣는다}
+      MAPMATES_FRONT_URL: ${PUBLIC_URL}
+      MAPMATES_OAUTH_REDIRECT_BASE: ${PUBLIC_URL}
+      MAPMATES_UPLOAD_DIR: /app/uploads
+      LOGGING_LEVEL_COM_SSAFY_MAPMATES: info
+    volumes:
+      - uploads:/app/uploads
+
+  web:
+    build:
+      context: ${FRONT_DIR:-../../front}
+      args:
+        VITE_API_BASE: ${PUBLIC_URL}
+    restart: unless-stopped
+    depends_on:
+      - back
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS 를 .env 에 넣는다}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      # 받은 인증서를 남겨 둔다. 지우면 다시 받는데, 자주 받으면 발급이 막힌다
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

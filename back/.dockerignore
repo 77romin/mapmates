@@ -1,0 +1,7 @@
+.git
+.idea
+.vscode
+target
+uploads
+# 개인 키가 이미지에 들어가지 않게 한다
+src/main/resources/application-private.properties
