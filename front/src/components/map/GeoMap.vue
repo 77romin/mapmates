@@ -7,6 +7,7 @@ import 'leaflet/dist/leaflet.css'
  * 국내·해외 공통 지도 (Leaflet + OpenStreetMap). 키 없이 어느 나라든 쓸 수 있다.
  * points: [{ id, lat, lng, label, title, tone }] tone 은 main(경로), pick(함께하는 일정), muted(비공개·혼자) 중 하나.
  * line 이 true 면 points 순서대로 점선을 그린다. 서버 경로(B6)가 직선이라 점선으로 실제 길과 구분한다.
+ * autoFit 이 false 면 점이 바뀌어도 화면을 옮기지 않는다 (지도 탐색 S19). 지도를 옮기면 moved 로 보이는 범위를 알린다.
  */
 const props = defineProps({
   points: { type: Array, default: () => [] },
@@ -14,8 +15,9 @@ const props = defineProps({
   activeId: { type: [Number, String], default: null },
   center: { type: Array, default: () => [36.5, 127.8] }, // 점이 없을 때 (한국 가운데)
   zoom: { type: Number, default: 7 },
+  autoFit: { type: Boolean, default: true },
 })
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'moved'])
 
 const el = ref(null)
 let map = null
@@ -38,6 +40,7 @@ function draw() {
     const m = L.marker(latlngs[i], { icon: icon(p), title: p.title || '', keyboard: true, riseOnHover: true }).addTo(layer)
     m.on('click', () => emit('select', p.id))
   })
+  if (!props.autoFit) return
   if (latlngs.length === 1) map.setView(latlngs[0], 14)
   else if (latlngs.length > 1) map.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40], maxZoom: 15 })
 }
@@ -51,10 +54,20 @@ onMounted(() => {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map)
   layer = L.layerGroup().addTo(map)
+  map.on('moveend', () => emit('moved', bounds()))
   draw()
+  emit('moved', bounds())
   // 부모 크기가 늦게 정해지는 경우(탭, 모달) 다시 맞춘다
   setTimeout(() => map && map.invalidateSize(), 200)
 })
+/** 보이는 범위. 서버 조건(C1 swLat·swLng·neLat·neLng) 이름을 그대로 쓴다. */
+function bounds() {
+  const b = map.getBounds()
+  const r = (v) => Math.round(v * 1e6) / 1e6
+  return { swLat: r(b.getSouth()), swLng: r(b.getWest()), neLat: r(b.getNorth()), neLng: r(b.getEast()) }
+}
+defineExpose({ bounds: () => (map ? bounds() : null) })
+
 onBeforeUnmount(() => {
   map?.remove()
   map = null
