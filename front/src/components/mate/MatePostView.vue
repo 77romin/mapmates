@@ -72,6 +72,10 @@ const pickedItems = computed(() => (post.value?.route || []).filter((it) => pick
 const pickedCost = computed(() => pickedItems.value.filter((it) => it.costKnown).reduce((s, it) => s + it.cost, 0))
 const mine = computed(() => post.value?.mine)
 const myApp = computed(() => post.value?.myApplication)
+/** 모바일에서는 요청 칸이 댓글 아래에 있어서, 아래에 고정한 줄로 바로 가게 한다 (M03) */
+function toRequest() {
+  document.getElementById(`apply-${post.value.postId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 const canApply = computed(() => post.value?.status === 'OPEN' && !mine.value && (!myApp.value || !['PENDING', 'ACCEPTED'].includes(myApp.value.status)))
 
 function toggle(it) {
@@ -183,7 +187,7 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
       <MateComments :post-id="post.postId" :compact="compact" @changed="(d) => (post.commentCount += d)" />
     </div>
 
-    <aside class="side" aria-label="동행 요청">
+    <aside :id="`apply-${post.postId}`" class="side" aria-label="동행 요청">
       <div class="mm-card p-4">
         <template v-if="mine">
           <h3 class="sub mb-2">내 모집글</h3>
@@ -233,6 +237,11 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
       <slot name="side-extra" />
     </aside>
 
+    <div v-if="!compact && canApply" class="apply-bar">
+      <span class="small">{{ pickedItems.length ? `고른 일정 ${pickedItems.length}개` : '함께할 일정을 골라 주세요' }}</span>
+      <button type="button" class="btn btn-coral btn-sm" @click="toRequest">요청하러 가기</button>
+    </div>
+
     <ConfirmModal v-if="confirm" :title="confirm.title" :message="confirm.message" :confirm-label="confirm.confirmLabel" :busy="busy"
       @close="confirm = null" @confirm="confirm.run()" />
   </div>
@@ -240,6 +249,12 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
 
 <style scoped>
 .post { display: grid; gap: var(--mm-sp-5); }
+.apply-bar { display: none; }
+@media (max-width: 991.98px) {
+  .post:not(.compact) { padding-bottom: 64px; }
+  .apply-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1020; align-items: center; justify-content: space-between; gap: var(--mm-sp-3);
+    background: var(--mm-bg); border-top: 1px solid var(--mm-line); padding: var(--mm-sp-3) var(--mm-sp-4) calc(var(--mm-sp-3) + env(safe-area-inset-bottom)); }
+}
 @media (min-width: 992px) { .post:not(.compact) { grid-template-columns: minmax(0, 1fr) 320px; } .post:not(.compact) .side { position: sticky; top: calc(var(--mm-nav-h) + var(--mm-sp-4)); align-self: start; } }
 .cover { border-radius: var(--mm-r-md); overflow: hidden; aspect-ratio: 16 / 7; background: var(--mm-surface); margin-bottom: var(--mm-sp-4); }
 .cover img { width: 100%; height: 100%; object-fit: cover; }

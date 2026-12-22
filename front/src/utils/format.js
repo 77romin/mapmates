@@ -61,6 +61,12 @@ export function formatMinutes(minutes) {
 }
 
 /** 시간대 이름에서 도시만 보여 준다. Asia/Tokyo → Tokyo */
+// 시간대 이름(Asia/Tokyo)은 도시와 달라 헷갈려서(교토 일정에 "Tokyo") 나라 이름으로 보여 준다
+const ZONE_LABELS = {
+  'Asia/Seoul': '한국', 'Asia/Tokyo': '일본', 'Asia/Shanghai': '중국', 'Asia/Taipei': '대만', 'Asia/Hong_Kong': '홍콩',
+  'Asia/Bangkok': '태국', 'Asia/Ho_Chi_Minh': '베트남', 'Asia/Singapore': '싱가포르', 'Asia/Manila': '필리핀',
+  'Europe/Paris': '프랑스', 'Europe/London': '영국', 'Europe/Rome': '이탈리아', 'Europe/Madrid': '스페인', 'America/New_York': '미국 동부',
+}
 export function zoneCity(timeZone) {
-  return (timeZone || '').split('/').pop().replaceAll('_', ' ')
+  return ZONE_LABELS[timeZone] || (timeZone || '').split('/').pop().replaceAll('_', ' ')
 }
