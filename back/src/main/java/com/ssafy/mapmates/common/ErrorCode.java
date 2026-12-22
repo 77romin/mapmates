@@ -39,6 +39,10 @@ public enum ErrorCode {
     OAUTH_STATE_INVALID(HttpStatus.BAD_REQUEST, "로그인 요청이 만료됐어요. 다시 시도해 주세요"),
     OAUTH_FAILED(HttpStatus.BAD_GATEWAY, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요"),
 
+    // 관리자 배치
+    BATCH_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 배치예요"),
+    BATCH_ALREADY_RUNNING(HttpStatus.CONFLICT, "이 배치가 지금 돌고 있어요. 끝난 뒤 다시 눌러 주세요"),
+
     // 여행 일정
     PLAN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 일정이에요"),
     PLAN_REGION_INVALID(HttpStatus.BAD_REQUEST, "여행지는 해외 도시나 국내 지역 하나만 골라 주세요"),
@@ -90,10 +94,6 @@ public enum ErrorCode {
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 신고예요"),
     BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없어요"),
     ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요"),
-
-    // 관리자 배치
-    BATCH_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 배치예요"),
-    BATCH_ALREADY_RUNNING(HttpStatus.CONFLICT, "이 배치가 지금 돌고 있어요. 끝난 뒤 다시 눌러 주세요"),
 
     // AI 매칭
     MATCH_CRITERIA_UNCONFIRMED(HttpStatus.BAD_REQUEST, "검색 조건을 먼저 확인해 주세요"),
