@@ -43,6 +43,7 @@ public class CompanionService {
 
     private final CompanionDao companionDao;
     private final MemberDao memberDao;
+    private final MileageService mileageService;
 
     // ---- D4 받은 요청 ----
 
@@ -168,7 +169,8 @@ public class CompanionService {
                 items.stream().map(item -> new CompanionResponse.Item(item.getPlanItemId(), item.getPlaceName(),
                         localTime(item.getStartAtUtc(), item.getTimeZone()), localTime(item.getEndAtUtc(), item.getTimeZone()),
                         item.getTimeZone())).toList(),
-                row.isHostDone(), row.isMateDone(), canComplete, showChat ? row.getOpenChatUrl() : null, row.isBlocked(), review);
+                row.isHostDone(), row.isMateDone(), canComplete, showChat ? row.getOpenChatUrl() : null, row.isBlocked(), review,
+                row.isMyReviewed(), status == ApplicationStatus.COMPLETED && row.isReviewOpen() && !row.isMyReviewed());
     }
 
     // ---- D7 확정 동행 취소 ----
@@ -198,7 +200,10 @@ public class CompanionService {
             boolean stillAccepted = ApplicationStatus.ACCEPTED.name().equals(requireState(applicationId).getStatus());
             throw new ApiException(stillAccepted ? ErrorCode.COMPLETE_ALREADY_PRESSED : ErrorCode.COMPANION_NOT_ACCEPTED);
         }
-        companionDao.completeIfBothDone(applicationId);
+        // 두 사람이 모두 눌러 완료가 되면 그 자리에서 마일리지를 적립한다 (UC21)
+        if (companionDao.completeIfBothDone(applicationId) == 1) {
+            mileageService.earnForCompletion(applicationId, state.getHostId(), state.getApplicantId());
+        }
 
         ApplicationState after = requireState(applicationId);
         return new CompleteResponse(applicationId, after.getStatus(), after.isHostDone(), after.isMateDone());

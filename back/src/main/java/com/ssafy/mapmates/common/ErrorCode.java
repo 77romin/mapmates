@@ -83,6 +83,14 @@ public enum ErrorCode {
     BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없어요"),
     ALREADY_BLOCKED(HttpStatus.CONFLICT, "이미 차단한 회원이에요"),
 
+    // 평가·마일리지·계정 관리 (F, H6~H10)
+    REVIEW_NOT_ALLOWED(HttpStatus.CONFLICT, "완료한 동행만 평가할 수 있어요"),
+    REVIEW_PERIOD_OVER(HttpStatus.CONFLICT, "평가할 수 있는 기간이 지났어요"),
+    REVIEW_ALREADY_WRITTEN(HttpStatus.CONFLICT, "이미 평가했어요"),
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "평가를 찾을 수 없어요"),
+    MILEAGE_INSUFFICIENT(HttpStatus.CONFLICT, "가진 마일리지보다 많이 뺄 수 없어요"),
+    MEMBER_STATUS_UNCHANGEABLE(HttpStatus.CONFLICT, "상태를 바꿀 수 없는 계정이에요"),
+
     // AI 매칭
     MATCH_CRITERIA_UNCONFIRMED(HttpStatus.BAD_REQUEST, "검색 조건을 먼저 확인해 주세요"),
     MATCH_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 검색이에요"),

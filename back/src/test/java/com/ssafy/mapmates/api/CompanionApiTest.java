@@ -395,7 +395,8 @@ class CompanionApiTest {
 
         assertThat(results).filteredOn(r -> r.status() == 200).hasSize(1);
         assertThat(results).filteredOn(r -> r.status() == 409).hasSize(applicants - 1)
-                .allSatisfy(r -> assertThat(r.code()).isEqualTo("SLOT_FULL"));
+                // 먼저 수락된 요청이 글까지 닫은 뒤에 처리되면 SLOT_FULL 대신 POST_CLOSED 를 받는다
+                .allSatisfy(r -> assertThat(r.code()).isIn("SLOT_FULL", "POST_CLOSED"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'ACCEPTED'",
                 Integer.class, postId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'PENDING'",

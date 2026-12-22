@@ -49,6 +49,9 @@ public interface MemberDao {
     int insertSocialAccount(@Param("memberId") int memberId, @Param("provider") String provider,
             @Param("providerUserId") String providerUserId, @Param("email") String email);
 
+    /** 계정 상태(ACTIVE, SUSPENDED, WITHDRAWN). 없는 회원이면 null. 로그인한 요청마다 정지 여부를 확인하는 데 쓴다. */
+    String findAccountStatus(@Param("id") int id);
+
     /** 닉네임이 아직 없는 ACTIVE 회원인지. 소셜 가입 마무리 전 상태다. */
     boolean isSignupIncomplete(@Param("id") int id);
 
