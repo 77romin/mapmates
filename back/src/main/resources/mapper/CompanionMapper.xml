@@ -99,8 +99,9 @@
 
     <!-- ==================== 수락 때 다시 보는 조건 ==================== -->
 
-    <select id="lockMembers" resultType="int">
-        SELECT id FROM members WHERE id IN (#{first}, #{second}) ORDER BY id FOR UPDATE
+    <!-- 회원 행 잠금은 MemberMapper.lockForUpdate 를 쓴다. 순서: 회원 행 -> 일정 행 -->
+    <select id="lockPlan" resultType="int">
+        SELECT id FROM plans WHERE id = #{planId} FOR UPDATE
     </select>
 
     <select id="existsBlockBetween" resultType="boolean">

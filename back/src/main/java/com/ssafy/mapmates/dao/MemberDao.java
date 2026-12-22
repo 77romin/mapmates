@@ -1,6 +1,7 @@
 package com.ssafy.mapmates.dao;
 
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -59,4 +60,10 @@ public interface MemberDao {
             @Param("gender") String gender, @Param("birthYear") Integer birthYear);
 
     int updateProfileImageIfActive(@Param("id") int id, @Param("key") String key);
+
+    /**
+     * 회원 행을 id 작은 순으로 잠근다. 한 사람이 낀 일(수락, 모집글 수정·종료·삭제)이 동시에 진행되지 않게 한다.
+     * 잠금 순서는 항상 회원 행 -> 일정 행이다. 트랜잭션에서 다른 조회보다 먼저 부른다.
+     */
+    List<Integer> lockForUpdate(@Param("ids") Collection<Integer> ids);
 }
