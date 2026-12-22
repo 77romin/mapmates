@@ -230,7 +230,85 @@ class ReportBlockApiTest {
                 .isEqualTo(applicationId);
     }
 
+    @Test
+    void 처리되지_않은_같은_신고가_있으면_다시_신고할_수_없다() {
+        User admin = admin();
+        User reporter = join();
+        User reported = join();
+        int reportId = (Integer) report(reporter, reportBody(reported, "MEMBER", "HARASSMENT")).body().get("reportId");
+
+        Res again = report(reporter, reportBody(reported, "MEMBER", "OTHER"));
+        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.code()).isEqualTo("REPORT_DUPLICATED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reports WHERE reported_id = ?", Integer.class, reported.id())).isEqualTo(1);
+
+        // 다른 사람의 신고와 다른 대상(댓글)에 대한 신고는 따로 받는다
+        assertThat(report(join(), reportBody(reported, "MEMBER", "HARASSMENT")).status()).isEqualTo(200);
+        Map<String, Object> commentReport = reportBody(reported, "COMMENT", "HARASSMENT");
+        commentReport.put("commentId", comment(join(), reported, "댓글"));
+        assertThat(report(reporter, commentReport).status()).isEqualTo(200);
+        assertThat(report(reporter, commentReport).code()).isEqualTo("REPORT_DUPLICATED");
+
+        // 처리가 끝난 뒤에는 다시 신고할 수 있다
+        assertThat(call(HttpMethod.PATCH, "/api/admin/reports/" + reportId, admin, Map.of("status", "DONE")).status()).isEqualTo(200);
+        assertThat(report(reporter, reportBody(reported, "MEMBER", "HARASSMENT")).status()).isEqualTo(200);
+    }
+
+    @Test
+    void 같은_사람이라도_관련_동행이_다르면_따로_신고할_수_있다() {
+        User host = join();
+        User mate = join();
+        int attractionNo = insert("INSERT INTO attractions (title) VALUES ('테스트 장소')");
+        int[] applicationIds = new int[2];
+        for (int i = 0; i < 2; i++) {
+            int planId = insert("INSERT INTO plans (member_id, title) VALUES (?, '여행')", host.id());
+            insert("INSERT INTO plan_items (plan_id, attraction_no) VALUES (?, ?)", planId, attractionNo);
+            int postId = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행', 'FOOD')", planId, host.id());
+            applicationIds[i] = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", postId, mate.id());
+        }
+        Map<String, Object> first = reportBody(host, "MEMBER", "NO_SHOW");
+        first.put("applicationId", applicationIds[0]);
+        Map<String, Object> second = reportBody(host, "MEMBER", "NO_SHOW");
+        second.put("applicationId", applicationIds[1]);
+
+        assertThat(report(mate, first).status()).isEqualTo(200);
+        // 다른 동행에서 생긴 일은 따로 받고, 같은 동행을 다시 신고하면 막는다
+        assertThat(report(mate, second).status()).isEqualTo(200);
+        assertThat(report(mate, first).code()).isEqualTo("REPORT_DUPLICATED");
+        // 동행을 적지 않은 신고도 따로 받는다
+        assertThat(report(mate, reportBody(host, "MEMBER", "NO_SHOW")).status()).isEqualTo(200);
+    }
+
     // ---- G2 차단 ----
+
+    @Test
+    void 차단하면_두_사람_사이의_대기_요청은_만료되고_확정_동행과_남의_요청은_남는다() {
+        User me = join();
+        User other = join();
+        User third = join();
+        int attractionNo = insert("INSERT INTO attractions (title) VALUES ('테스트 장소')");
+        int myPlan = insert("INSERT INTO plans (member_id, title) VALUES (?, '여행')", me.id());
+        insert("INSERT INTO plan_items (plan_id, attraction_no) VALUES (?, ?)", myPlan, attractionNo);
+        int myPost = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행', 'FOOD')", myPlan, me.id());
+        int otherPlan = insert("INSERT INTO plans (member_id, title) VALUES (?, '여행')", other.id());
+        insert("INSERT INTO plan_items (plan_id, attraction_no) VALUES (?, ?)", otherPlan, attractionNo);
+        int otherPost = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행', 'FOOD')", otherPlan, other.id());
+        int received = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", myPost, other.id());
+        int sent = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", otherPost, me.id());
+        int fromThird = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", myPost, third.id());
+        int thirdPlan = insert("INSERT INTO plans (member_id, title) VALUES (?, '여행')", third.id());
+        int thirdPost = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행', 'FOOD')", thirdPlan, third.id());
+        int unrelated = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", thirdPost, other.id());
+
+        assertThat(call(HttpMethod.POST, "/api/members/" + other.id() + "/block", me, null).status()).isEqualTo(200);
+
+        String status = "SELECT status FROM mate_applications WHERE id = ?";
+        assertThat(jdbc.queryForObject(status, String.class, received)).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject(status, String.class, sent)).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT is_active FROM mate_applications WHERE id = ?", Integer.class, sent)).isNull();
+        assertThat(jdbc.queryForObject(status, String.class, fromThird)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(status, String.class, unrelated)).isEqualTo("PENDING");
+    }
 
     @Test
     void 차단하면_저장되고_같은_회원을_또_차단하면_409다() {

@@ -5,6 +5,14 @@
         INSERT INTO member_blocks (blocker_id, blocked_id) VALUES (#{blockerId}, #{blockedId})
     </insert>
 
+    <update id="expirePendingBetween">
+        UPDATE mate_applications a
+        JOIN mate_posts p ON p.id = a.post_id
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.status = 'PENDING'
+          AND ((a.member_id = #{a} AND p.member_id = #{b}) OR (a.member_id = #{b} AND p.member_id = #{a}))
+    </update>
+
     <delete id="delete">
         DELETE FROM member_blocks WHERE blocker_id = #{blockerId} AND blocked_id = #{blockedId}
     </delete>

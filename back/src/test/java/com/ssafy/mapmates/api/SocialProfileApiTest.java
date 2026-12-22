@@ -228,6 +228,10 @@ class SocialProfileApiTest {
                 .isEqualTo(4);
         assertThat(jdbc.queryForMap("SELECT gender, birth_year FROM members WHERE id = ?", memberId))
                 .containsEntry("gender", "FEMALE");
+        // 여행 성향을 넣기 전에도 가입 때 받은 성별·출생연도를 내려준다 (화면이 폼에 채워 두어야 저장할 때 지워지지 않는다)
+        Map<String, Object> meBeforeTravel = call(HttpMethod.GET, "/api/members/me", token, null).body();
+        assertThat(meBeforeTravel).containsEntry("gender", "FEMALE").containsEntry("birthYear", 1998);
+        assertThat(meBeforeTravel.get("travelProfile")).isNull();
 
         // 같은 토큰으로 이어서 쓸 수 있고, 두 번 마무리할 수는 없다
         assertThat(call(HttpMethod.PUT, "/api/members/me/profile", token, travel).status()).isEqualTo(200);
@@ -354,6 +358,20 @@ class SocialProfileApiTest {
         // 사진이 없어도 지우기는 성공이고, 기본 이미지는 서버가 준다
         assertThat(call(HttpMethod.DELETE, "/api/members/me/profile-image", token, null).status()).isEqualTo(200);
         assertThat(get("/images/profile/default.png", null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void 탈퇴하면_올린_프로필_사진_파일도_지운다() throws Exception {
+        String token = (String) joinAndLogin(unique()).get("token");
+        String url = (String) upload(token, "image", "me.png", image("png")).body().get("profileImageUrl");
+        assertThat(Files.exists(fileOf(url))).isTrue();
+
+        // 탈퇴에 실패하면 파일은 남는다
+        assertThat(call(HttpMethod.DELETE, "/api/members/me", token, Map.of("confirmText", "아니오")).status()).isEqualTo(400);
+        assertThat(Files.exists(fileOf(url))).isTrue();
+
+        assertThat(call(HttpMethod.DELETE, "/api/members/me", token, Map.of("confirmText", "탈퇴")).status()).isEqualTo(200);
+        assertThat(Files.exists(fileOf(url))).isFalse();
     }
 
     @Test

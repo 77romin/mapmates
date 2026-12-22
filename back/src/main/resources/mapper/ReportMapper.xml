@@ -7,6 +7,15 @@
         VALUES (#{reporterId}, #{reportedId}, #{targetType}, #{applicationId}, #{reviewId}, #{commentId}, #{reason}, #{detail})
     </insert>
 
+    <select id="existsUnhandledSame" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM reports
+            WHERE reporter_id = #{reporterId} AND reported_id = #{reportedId} AND target_type = #{targetType}
+              AND application_id &lt;=&gt; #{applicationId}
+              AND review_id &lt;=&gt; #{reviewId} AND comment_id &lt;=&gt; #{commentId} AND status = 'RECEIVED'
+        )
+    </select>
+
     <select id="findReviewWriter" resultType="int">
         SELECT reviewer_id FROM reviews WHERE id = #{reviewId}
     </select>

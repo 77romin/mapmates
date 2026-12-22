@@ -343,6 +343,23 @@ class CompanionApiTest {
     }
 
     @Test
+    void 이미_시작한_일정이_담긴_요청은_수락할_수_없다() {
+        User host = join();
+        int postId = post(host);
+        int startedItemId = item(postId, utcNow().plusDays(10));
+        int applicationId = apply(postId, join(), startedItemId, item(postId, utcNow().plusDays(12)));
+        jdbc.update("UPDATE plan_items SET start_at_utc = ?, end_at_utc = ? WHERE id = ?",
+                utcNow().minusMinutes(10), utcNow().plusHours(2), startedItemId);
+
+        Res res = post("/api/mates/applications/" + applicationId + "/accept", host);
+
+        assertThat(res.status()).isEqualTo(409);
+        assertThat(res.code()).isEqualTo("PLAN_ITEM_STARTED");
+        assertThat(statusOf(applicationId)).isEqualTo("PENDING");
+        assertThat(isOpen(startedItemId)).isTrue();
+    }
+
+    @Test
     void 요청자의_다른_확정_동행과_시간이_겹치면_수락할_수_없다() {
         User mate = join();
         LocalDateTime start = utcNow().plusDays(10);

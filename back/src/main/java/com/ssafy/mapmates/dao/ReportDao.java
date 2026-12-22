@@ -12,6 +12,9 @@ import com.ssafy.mapmates.dto.report.Report;
 public interface ReportDao {
     int insert(Report report);
 
+    /** 같은 신고자가 같은 대상에 낸, 아직 처리되지 않은 신고가 있는지. */
+    boolean existsUnhandledSame(Report report);
+
     /** 평가를 쓴 회원. 없는 평가면 null. */
     Integer findReviewWriter(@Param("reviewId") int reviewId);
 

@@ -35,6 +35,9 @@ public interface CompanionDao {
      */
     Integer lockPlan(@Param("planId") int planId);
 
+    /** 고른 일정 가운데 이미 시작한 것의 수. */
+    int countStartedItems(@Param("id") int id);
+
     boolean existsBlockBetween(@Param("a") int a, @Param("b") int b);
 
     SelectedCost sumSelectedCost(@Param("id") int id);

@@ -135,6 +135,13 @@
           AND mine.start_at_utc &lt; theirs.end_at_utc
     </select>
 
+    <select id="countStartedItems" resultType="int">
+        SELECT COUNT(*)
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE ai.application_id = #{id} AND pi.start_at_utc &lt;= UTC_TIMESTAMP()
+    </select>
+
     <select id="countSelectedItems" resultType="int">
         SELECT COUNT(*) FROM mate_application_items WHERE application_id = #{id}
     </select>
