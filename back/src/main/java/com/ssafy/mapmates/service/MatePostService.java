@@ -39,7 +39,9 @@ import com.ssafy.mapmates.dto.post.MyApplicationRow;
 import com.ssafy.mapmates.dto.post.PostItemRow;
 import com.ssafy.mapmates.dto.post.RegionCountsResponse;
 
+import com.ssafy.mapmates.event.PlanItemsChangedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -188,6 +190,17 @@ public class MatePostService {
         matePostDao.deleteMatchResults(postId);
         matePostDao.delete(postId);
         matePostDao.clearItemVisibility(post.getPlanId());
+    }
+
+    /**
+     * 일정 수정(B4) 뒤 모집글 상태를 맞춘다. B4 와 같은 트랜잭션에서 바로 실행된다.
+     * 열린 일정이 하나도 안 남았으면 자동 마감(FULL)으로 닫는다. 지운 항목에는 요청 기록이 없고(B4 가 막음),
+     * 진행 중 요청에 들어간 항목은 비공개로 못 바꾸므로(B4 가 막음) 만료할 요청은 없다.
+     */
+    @EventListener
+    public void onPlanItemsChanged(PlanItemsChangedEvent event) {
+        Integer postId = matePostDao.findIdByPlanId(event.planId());
+        if (postId != null) matePostDao.closeIfNoOpenItems(postId);
     }
 
     // ---------------------------------------------------------------------
