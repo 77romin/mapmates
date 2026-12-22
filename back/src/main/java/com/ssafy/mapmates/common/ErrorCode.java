@@ -116,6 +116,7 @@ public enum ErrorCode {
     // AI 매칭
     MATCH_CRITERIA_UNCONFIRMED(HttpStatus.BAD_REQUEST, "검색 조건을 먼저 확인해 주세요"),
     MATCH_RUN_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 검색이에요"),
+    LLM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "말로 찾기를 지금 못 써요. 조건을 직접 골라 주세요"),
     TRAVEL_PROFILE_REQUIRED(HttpStatus.CONFLICT, "나의 여행 성향을 먼저 알려 주세요");
 
     private final HttpStatus status;

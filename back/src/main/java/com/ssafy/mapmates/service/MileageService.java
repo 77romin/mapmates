@@ -13,6 +13,7 @@ import com.ssafy.mapmates.common.PageResponse.Paging;
 import com.ssafy.mapmates.dao.CompanionDao;
 import com.ssafy.mapmates.dao.MemberDao;
 import com.ssafy.mapmates.dao.MileageDao;
+import com.ssafy.mapmates.dto.mate.ApplicationState;
 import com.ssafy.mapmates.dto.member.Member;
 import com.ssafy.mapmates.dto.mileage.AdminMileageItemResponse;
 import com.ssafy.mapmates.dto.mileage.MileageCorrectionRequest;
@@ -75,8 +76,13 @@ public class MileageService {
         if (req.amount() == 0) throw new ApiException(ErrorCode.INVALID_REQUEST, "정정할 마일리지는 0 이 아니어야 해요");
         Member member = memberDao.findById(req.memberId());
         if (member == null || Member.WITHDRAWN.equals(member.getAccountStatus())) throw new ApiException(ErrorCode.MEMBER_NOT_FOUND);
-        if (req.applicationId() != null && companionDao.findState(req.applicationId()) == null) {
-            throw new ApiException(ErrorCode.APPLICATION_NOT_FOUND);
+        if (req.applicationId() != null) {
+            ApplicationState state = companionDao.findState(req.applicationId());
+            if (state == null) throw new ApiException(ErrorCode.APPLICATION_NOT_FOUND);
+            // 정정 이력에 남의 동행이 붙지 않게, 그 회원이 낀 동행만 받는다
+            if (!state.isParticipant(req.memberId())) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST, "이 회원이 참여한 동행이 아니에요");
+            }
         }
         if (mileageDao.addToTotal(req.memberId(), req.amount()) == 0) throw new ApiException(ErrorCode.MILEAGE_INSUFFICIENT);
 

@@ -1,6 +1,7 @@
 package com.ssafy.mapmates.dao;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -26,9 +27,9 @@ public interface ReviewDao {
     int publishByApplication(@Param("applicationId") int applicationId);
 
     /** 완료하고 days 일이 지났는데 아직 공개되지 않은 평가를 받은 회원들. */
-    List<Integer> findDueReviewees(@Param("days") int days);
+    List<Integer> findDueReviewees(@Param("cutoff") LocalDateTime cutoff);
 
-    int publishDue(@Param("days") int days);
+    int publishDue(@Param("cutoff") LocalDateTime cutoff);
 
     ReviewTotals totalsOf(@Param("memberId") int memberId);
 
