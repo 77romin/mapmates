@@ -1,5 +1,5 @@
 # 프론트 이미지. 화면을 빌드해서 Caddy 가 내보낸다.
-# Caddy 는 /api 와 프로필 사진 요청을 백엔드로 넘기고, 도메인을 주면 HTTPS 인증서를 알아서 받는다.
+# Caddy 는 /api 와 /images 요청을 백엔드로 넘기고, 도메인을 주면 HTTPS 인증서를 알아서 받는다.
 
 FROM node:22-alpine AS build
 WORKDIR /app

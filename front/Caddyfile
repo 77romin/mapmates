@@ -3,8 +3,8 @@
 {$SITE_ADDRESS} {
 	encode gzip
 
-	# API 와 올린 프로필 사진은 백엔드로 넘긴다
-	@back path /api/* /images/profile/*
+	# API 와 사진(/images/profile, /images/post 등)은 백엔드로 넘긴다. 화면 쪽에는 /images 로 시작하는 파일이 없다
+	@back path /api/* /images/*
 	handle @back {
 		reverse_proxy back:8080
 	}
