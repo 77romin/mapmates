@@ -4,6 +4,7 @@ const TABS = [
   { to: '/admin/reports', label: '신고' },
   { to: '/admin/reviews', label: '평가' },
   { to: '/admin/mileage', label: '마일리지' },
+  { to: '/admin/batch', label: '배치' },
 ]
 </script>
 
