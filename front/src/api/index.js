@@ -18,6 +18,7 @@ export const memberApi = {
   updateMe: (body) => http.put('/members/me', body), // A5
   withdraw: (confirmText) => http.delete('/members/me', { data: { confirmText } }), // A6
   saveTravelProfile: (body) => http.put('/members/me/profile', body), // A7
+  publicProfile: (memberId) => http.get(`/members/${memberId}/profile`), // A8
   checkNickname: (nickname) => http.get('/members/nickname/check', { params: { nickname } }), // A12
   uploadProfileImage: (file) => {
     const form = new FormData()

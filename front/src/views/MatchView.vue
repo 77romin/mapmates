@@ -1,5 +1,12 @@
+<script>
+// 추천 결과에서 여행자 프로필(S12)을 보고 돌아오면 조건과 결과를 되살린다. 다른 화면으로 떠나면 버린다.
+let kept = null
+const KEEP_MS = 10 * 60 * 1000
+</script>
+
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import MemberChip from '@/components/MemberChip.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
 import { matchAiApi, matchResultApi } from '@/api/mate'
@@ -21,6 +28,16 @@ const error = ref('')
 const needsProfile = ref(false)
 const sending = ref(false)
 const result = ref(null) // 마지막 검색 결과
+
+const restored = !!kept && Date.now() - kept.at < KEEP_MS
+if (restored) {
+  Object.assign(form, kept.form)
+  result.value = kept.result
+}
+kept = null
+onBeforeRouteLeave((to) => {
+  kept = to.name === 'member-profile' && result.value ? { at: Date.now(), form: JSON.parse(JSON.stringify(form)), result: result.value } : null
+})
 
 // ---- 말로 찾기 (E1) ----
 const queryText = ref('')
@@ -130,7 +147,7 @@ onMounted(async () => {
   try {
     const me = await memberApi.me()
     needsProfile.value = me.needsTravelProfile
-    form.interests = [...(me.travelProfile?.interests || [])]
+    if (!restored) form.interests = [...(me.travelProfile?.interests || [])]
   } catch {
     // 못 불러와도 검색은 할 수 있다
   }
@@ -318,7 +335,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
           <img v-if="r.coverImageUrl" :src="imageUrl(r.coverImageUrl)" alt="" class="cover" loading="lazy" />
           <div class="p-4">
             <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-              <MemberChip :member="r.host" />
+              <MemberChip :member="r.host" link />
               <div class="text-end flex-shrink-0">
                 <div class="rank">{{ r.rank }}위</div>
                 <div v-if="score(r) != null" class="score">취향 일치 {{ score(r) }}점</div>
