@@ -87,7 +87,7 @@ watch(() => [props.visited, props.activeCode], () => layer?.setStyle(style), { d
 
 <style scoped>
 .atlas-wrap { position: relative; }
-.atlas-map { width: 100%; height: 420px; background: var(--mm-route-tint); border-radius: var(--mm-r-md); }
+.atlas-map { width: 100%; height: 420px; background: var(--mm-route-tint); border-radius: var(--mm-r-md); isolation: isolate; }
 .atlas-map :deep(.leaflet-interactive) { cursor: default; }
 .atlas-fail { position: absolute; inset: auto 0 var(--mm-sp-3); text-align: center; color: var(--mm-danger); margin: 0; }
 @media (max-width: 576px) { .atlas-map { height: 320px; } }

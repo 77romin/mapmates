@@ -80,7 +80,8 @@ watch(() => [props.points, props.line, props.activeId], draw, { deep: true })
 </template>
 
 <style scoped>
-.geo-map { width: 100%; height: 100%; min-height: 240px; background: var(--mm-surface); }
+/* isolation: Leaflet 의 pane(z-index 200~700)이 지도 밖으로 나와 위에 뜬 패널을 덮지 않게 지도 안에 가둔다 */
+.geo-map { width: 100%; height: 100%; min-height: 240px; background: var(--mm-surface); isolation: isolate; }
 .geo-map :deep(.leaflet-tile-pane) { filter: saturate(0.55); }
 .geo-map :deep(.mm-route-line) { stroke: var(--mm-route); }
 .geo-map :deep(.mm-pin) { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
