@@ -249,6 +249,8 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
 
 <style scoped>
 .post { display: grid; gap: var(--mm-sp-5); }
+/* 요청하러 가기로 내려왔을 때 고정된 위 메뉴에 제목이 가리지 않게 */
+.side { scroll-margin-top: calc(var(--mm-nav-h) + var(--mm-sp-3)); }
 .apply-bar { display: none; }
 @media (max-width: 991.98px) {
   .post:not(.compact) { padding-bottom: 64px; }
