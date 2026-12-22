@@ -378,6 +378,27 @@ class MatePostApiTest {
     }
 
     @Test
+    void 수락으로_닫힌_일정을_고른_대기_요청은_글을_고쳐도_만료되지_않는다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        int postId = createPost(host, plan);
+        // A 가 박물관(item1)으로 확정돼 박물관이 닫혔고, B 는 같은 박물관에 대기 중이다
+        int acc = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", acc, plan.item1());
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id = ?", plan.item1());
+        int waiting = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, join(true).id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", waiting, plan.item1());
+
+        // 모집자가 제목만 고친다
+        Map<String, Object> body = post(plan, List.of(plan.item1(), plan.item2()), List.of(plan.item2()));
+        body.put("title", "제목만 바꿔요");
+        assertThat(call(HttpMethod.PUT, "/api/mates/" + postId, host, body).status()).isEqualTo(200);
+
+        // A 가 취소하면 다시 수락할 수 있어야 하니 B 는 대기로 남는다
+        assertThat(jdbc.queryForObject("SELECT status FROM mate_applications WHERE id = ?", String.class, waiting)).isEqualTo("PENDING");
+    }
+
+    @Test
     void 열린_일정을_모두_닫으면_FULL로_닫히고_다시_열면_OPEN이_된다() {
         User host = join(true);
         PlanIds plan = plan(host);

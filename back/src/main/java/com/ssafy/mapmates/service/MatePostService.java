@@ -155,7 +155,7 @@ public class MatePostService {
         post.setId(postId);
         if (matePostDao.update(post) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
         matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, accepted);
-        matePostDao.expirePendingOnClosedItems(postId);
+        matePostDao.expirePendingOnClosedItems(postId, accepted);
         matePostDao.closeIfNoOpenItems(postId);
         matePostDao.reopenIfOpenItems(postId);
         return new MatePostIdResponse(postId, findPost(postId).getStatus());

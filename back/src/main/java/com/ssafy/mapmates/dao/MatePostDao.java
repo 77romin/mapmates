@@ -35,7 +35,7 @@ public interface MatePostDao {
 
     boolean existsReportedComment(@Param("postId") int postId);
 
-    int expirePendingOnClosedItems(@Param("postId") int postId);
+    int expirePendingOnClosedItems(@Param("postId") int postId, @Param("accepted") Collection<Integer> accepted);
 
     Integer lockPlanOfPost(@Param("postId") int postId);
 
