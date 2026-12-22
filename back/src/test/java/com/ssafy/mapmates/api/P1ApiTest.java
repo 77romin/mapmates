@@ -457,6 +457,13 @@ class P1ApiTest {
                 .containsEntry("status", "DONE").containsEntry("handled_by", admin.id());
         Res login = call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", target.email(), "password", PASSWORD));
         assertThat(login.code()).isEqualTo("ACCOUNT_SUSPENDED");
+        // 정지 전에 받은 토큰도 바로 막힌다. 로그인 없이 볼 수 있는 곳은 비로그인으로 다룬다
+        Res withOldToken = call(HttpMethod.GET, "/api/members/me", target, null);
+        assertThat(withOldToken.status()).isEqualTo(403);
+        assertThat(withOldToken.code()).isEqualTo("ACCOUNT_SUSPENDED");
+        assertThat(call(HttpMethod.POST, "/api/reports", target,
+                Map.of("reportedId", reporter.id(), "targetType", "MEMBER", "reason", "HARASSMENT")).code()).isEqualTo("ACCOUNT_SUSPENDED");
+        assertThat(call(HttpMethod.GET, "/api/members/nickname/check?nickname=" + target.nickname() + "x", target, null).status()).isEqualTo(200);
 
         assertThat(call(HttpMethod.PATCH, path, admin, Map.of("status", "ACTIVE")).body()).containsEntry("accountStatus", "ACTIVE");
         assertThat(call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", target.email(), "password", PASSWORD)).status())

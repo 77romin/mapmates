@@ -13,7 +13,7 @@ import com.ssafy.mapmates.dto.member.Member;
 
 import lombok.RequiredArgsConstructor;
 
-/** 계정 정지·해제 (H10). 정지된 회원은 로그인할 수 없다. */
+/** 계정 정지·해제 (H10). 정지된 회원은 로그인할 수 없고, 이미 받은 토큰도 다음 요청부터 막힌다 (LoginMemberResolver). */
 @Service
 @RequiredArgsConstructor
 public class AdminMemberService {
