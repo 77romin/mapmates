@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import MemberChip from '@/components/MemberChip.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
 import { matchAiApi, matchResultApi } from '@/api/mate'
@@ -71,12 +71,24 @@ async function extract() {
   }
 }
 
+/** 말로 찾은 조건을 버린다. 폼에 채운 값은 그대로 두고, 폼에 없는 조건(도시·목적 등)은 다음 검색부터 빠진다 */
+function clearExtracted() {
+  extracted.value = null
+  extractError.value = ''
+}
+// 문장을 다 지우면 그 문장에서 뽑은 조건도 같이 버린다
+watch(queryText, (text) => {
+  if (!text.trim() && extracted.value) clearExtracted()
+})
+
 // ---- 추천 이유 설명 (E3) ----
 const explanations = ref({}) // resultId → 설명
 const explaining = ref(new Set())
+const explainingTop = ref(false) // 검색 직후 상위 3개 설명을 기다리는 중. 실패하면 "추천 이유 보기" 버튼으로 바뀐다
 
 async function explain(runId, resultIds) {
   const ids = resultIds || []
+  if (!resultIds) explainingTop.value = true
   ids.forEach((id) => explaining.value.add(id))
   try {
     const res = await matchAiApi.explain(runId, resultIds)
@@ -86,6 +98,7 @@ async function explain(runId, resultIds) {
   } catch {
     // 설명이 없어도 근거 배지는 보인다
   } finally {
+    if (!resultIds) explainingTop.value = false
     ids.forEach((id) => explaining.value.delete(id))
     explaining.value = new Set(explaining.value)
   }
@@ -214,6 +227,10 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
         <ul v-if="extracted.questions.length" class="small mt-2 mb-0 ps-3">
           <li v-for="q in extracted.questions" :key="q">{{ q }}</li>
         </ul>
+        <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+          <span class="small text-secondary">아래 폼에 없는 조건(도시, 목적 등)도 찾을 때 같이 들어가요.</span>
+          <button type="button" class="btn btn-link btn-sm p-0" @click="clearExtracted">말로 찾은 조건 지우기</button>
+        </div>
       </div>
     </form>
 
@@ -320,7 +337,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
               </ul>
               <div v-if="explanations[r.resultId].source === 'LLM'" class="ai-note">AI 가 근거를 바탕으로 쓴 설명이에요.</div>
             </div>
-            <div v-else-if="r.rank <= 3 && result.results.length" class="small text-secondary mb-2">추천 이유를 쓰는 중이에요…</div>
+            <div v-else-if="r.rank <= 3 && explainingTop" class="small text-secondary mb-2">추천 이유를 쓰는 중이에요…</div>
             <button v-else type="button" class="btn btn-link btn-sm p-0 mb-2" :disabled="explaining.has(r.resultId)"
               @click="explain(result.runId, [r.resultId])">추천 이유 보기</button>
 
