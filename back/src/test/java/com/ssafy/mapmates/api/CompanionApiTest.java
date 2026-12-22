@@ -282,21 +282,59 @@ class CompanionApiTest {
     }
 
     @Test
-    void 이미_다른_사람과_정해진_일정이면_수락이_거절되고_요청은_대기_상태로_남는다() {
+    void 닫힌_일정을_고른_요청은_수락이_거절되고_대기_상태로_남는다() {
         User host = join();
         int postId = post(host);
         int itemId = item(postId, utcNow().plusDays(10));
-        int first = apply(postId, join(), itemId);
-        int second = apply(postId, join(), itemId);
+        int applicationId = apply(postId, join(), itemId);
         // 다른 일정이 열려 있어 모집글은 닫히지 않는다
         item(postId, utcNow().plusDays(12));
-        post("/api/mates/applications/" + first + "/accept", host);
+        jdbc.update("UPDATE plan_items SET is_open = 0 WHERE id = ?", itemId);
 
-        Res res = post("/api/mates/applications/" + second + "/accept", host);
+        Res res = post("/api/mates/applications/" + applicationId + "/accept", host);
 
         assertThat(res.status()).isEqualTo(409);
         assertThat(res.code()).isEqualTo("SLOT_FULL");
-        assertThat(statusOf(second)).isEqualTo("PENDING");
+        assertThat(statusOf(applicationId)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void 수락하면_같은_일정을_고른_다른_대기_요청은_만료되고_다른_일정을_고른_요청은_남는다() {
+        User host = join();
+        int postId = post(host);
+        int itemId = item(postId, utcNow().plusDays(10));
+        int otherItemId = item(postId, utcNow().plusDays(12));
+        int first = apply(postId, join(), itemId);
+        int sameItem = apply(postId, join(), itemId);
+        int bothItems = apply(postId, join(), itemId, otherItemId);
+        int otherItem = apply(postId, join(), otherItemId);
+
+        assertThat(post("/api/mates/applications/" + first + "/accept", host).status()).isEqualTo(200);
+
+        assertThat(statusOf(sameItem)).isEqualTo("EXPIRED");
+        assertThat(statusOf(bothItems)).isEqualTo("EXPIRED");
+        assertThat(statusOf(otherItem)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT is_active FROM mate_applications WHERE id = ?", Integer.class, sameItem)).isNull();
+        // 만료된 요청은 수락할 수 없고, 남은 요청은 수락된다
+        assertThat(post("/api/mates/applications/" + sameItem + "/accept", host).code()).isEqualTo("APPLICATION_NOT_PENDING");
+        assertThat(post("/api/mates/applications/" + otherItem + "/accept", host).status()).isEqualTo(200);
+    }
+
+    @Test
+    void 이미_시작한_일정이_담긴_요청은_수락할_수_없다() {
+        User host = join();
+        int postId = post(host);
+        int startedItemId = item(postId, utcNow().plusDays(10));
+        int applicationId = apply(postId, join(), startedItemId, item(postId, utcNow().plusDays(12)));
+        jdbc.update("UPDATE plan_items SET start_at_utc = ?, end_at_utc = ? WHERE id = ?",
+                utcNow().minusMinutes(10), utcNow().plusHours(2), startedItemId);
+
+        Res res = post("/api/mates/applications/" + applicationId + "/accept", host);
+
+        assertThat(res.status()).isEqualTo(409);
+        assertThat(res.code()).isEqualTo("PLAN_ITEM_STARTED");
+        assertThat(statusOf(applicationId)).isEqualTo("PENDING");
+        assertThat(isOpen(startedItemId)).isTrue();
     }
 
     @Test
@@ -395,11 +433,11 @@ class CompanionApiTest {
 
         assertThat(results).filteredOn(r -> r.status() == 200).hasSize(1);
         assertThat(results).filteredOn(r -> r.status() == 409).hasSize(applicants - 1)
-                // 먼저 수락된 요청이 글까지 닫은 뒤에 처리되면 SLOT_FULL 대신 POST_CLOSED 를 받는다
-                .allSatisfy(r -> assertThat(r.code()).isIn("SLOT_FULL", "POST_CLOSED"));
+                // 먼저 끝난 수락이 같은 일정을 고른 나머지 요청을 만료하므로, 진 쪽은 대기 중인 요청이 아니라는 답을 받는다
+                .allSatisfy(r -> assertThat(r.code()).isEqualTo("APPLICATION_NOT_PENDING"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'ACCEPTED'",
                 Integer.class, postId)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'PENDING'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mate_applications WHERE post_id = ? AND status = 'EXPIRED'",
                 Integer.class, postId)).isEqualTo(applicants - 1);
     }
 

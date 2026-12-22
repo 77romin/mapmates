@@ -135,6 +135,13 @@
           AND mine.start_at_utc &lt; theirs.end_at_utc
     </select>
 
+    <select id="countStartedItems" resultType="int">
+        SELECT COUNT(*)
+        FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE ai.application_id = #{id} AND pi.start_at_utc &lt;= UTC_TIMESTAMP()
+    </select>
+
     <select id="countSelectedItems" resultType="int">
         SELECT COUNT(*) FROM mate_application_items WHERE application_id = #{id}
     </select>
@@ -156,6 +163,18 @@
         JOIN mate_application_items ai ON ai.plan_item_id = pi.id
         SET pi.is_open = 0
         WHERE ai.application_id = #{id} AND pi.is_open = 1
+    </update>
+
+    <update id="expirePendingOnSameItems">
+        UPDATE mate_applications a
+        SET a.status = 'EXPIRED', a.is_active = NULL, a.decided_at_utc = UTC_TIMESTAMP()
+        WHERE a.post_id = #{postId} AND a.status = 'PENDING' AND a.id != #{id}
+          AND EXISTS (
+              SELECT 1
+              FROM mate_application_items theirs
+              JOIN mate_application_items mine ON mine.plan_item_id = theirs.plan_item_id
+              WHERE theirs.application_id = a.id AND mine.application_id = #{id}
+          )
     </update>
 
     <update id="reopenSelectedItems">

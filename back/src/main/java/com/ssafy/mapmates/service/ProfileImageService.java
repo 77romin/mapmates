@@ -14,6 +14,8 @@ import javax.imageio.ImageIO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ssafy.mapmates.common.ApiException;
@@ -89,6 +91,21 @@ public class ProfileImageService {
         if (m == null || Member.WITHDRAWN.equals(m.getAccountStatus())) throw new ApiException(ErrorCode.MEMBER_NOT_FOUND);
         if (Member.SUSPENDED.equals(m.getAccountStatus())) throw new ApiException(ErrorCode.ACCOUNT_SUSPENDED);
         return m;
+    }
+
+    /** 지금 트랜잭션이 커밋된 뒤에 파일을 지운다. 되돌려지면 파일은 남는다. 트랜잭션 밖이면 바로 지운다. */
+    public void deleteFileAfterCommit(String key) {
+        if (key == null) return;
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteFile(key);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteFile(key);
+            }
+        });
     }
 
     private void deleteFile(String key) {

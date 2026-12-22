@@ -35,6 +35,12 @@ public interface CompanionDao {
      */
     Integer lockPlan(@Param("planId") int planId);
 
+    /** 고른 일정 가운데 이미 시작한 것의 수. */
+    int countStartedItems(@Param("id") int id);
+
+    /** 이 요청이 고른 일정을 하나라도 같이 고른, 같은 모집글의 다른 대기 요청을 EXPIRED 로 바꾼다. 바뀐 건수를 준다. */
+    int expirePendingOnSameItems(@Param("id") int id, @Param("postId") int postId);
+
     boolean existsBlockBetween(@Param("a") int a, @Param("b") int b);
 
     SelectedCost sumSelectedCost(@Param("id") int id);

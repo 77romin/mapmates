@@ -31,6 +31,7 @@ public class MemberService {
     private static final int MIN_REVIEWS_FOR_SCORE = 5;
 
     private final MemberDao memberDao;
+    private final ProfileImageService profileImageService;
 
     /** 내 정보 (A4). */
     @Transactional(readOnly = true)
@@ -40,7 +41,7 @@ public class MemberService {
                 MemberMapping.profileImageUrl(m.getProfileImageKey()), m.getAboutMe(), m.getRole(),
                 memberDao.findSocialProviders(memberId), m.getPasswordHash() != null,
                 MemberMapping.travelProfile(m), m.getNickname() == null, m.getPace() == null,
-                m.getGrade(), m.getReviewCount(), m.getTotalMileage());
+                m.getGrade(), m.getReviewCount(), m.getTotalMileage(), m.getGender(), m.getBirthYear());
     }
 
     /** 닉네임·자기소개 수정 (A5). */
@@ -66,7 +67,7 @@ public class MemberService {
         if (req == null || !WITHDRAW_CONFIRM_TEXT.equals(req.confirmText())) {
             throw new ApiException(ErrorCode.CONFIRM_TEXT_MISMATCH);
         }
-        requireActive(memberId);
+        String profileImageKey = requireActive(memberId).getProfileImageKey();
         int accepted = memberDao.countApplicationsByStatus(memberId, "ACCEPTED");
         int pending = memberDao.countApplicationsByStatus(memberId, "PENDING");
         if (accepted > 0 || pending > 0) {
@@ -76,6 +77,8 @@ public class MemberService {
         if (memberDao.withdrawIfActive(memberId) == 0) throw new ApiException(ErrorCode.MEMBER_NOT_FOUND);
         memberDao.deleteSocialAccounts(memberId);
         memberDao.closeOpenPostsOf(memberId);
+        // 올린 프로필 사진도 개인정보라 파일까지 지운다. 탈퇴가 확정된 뒤에 지운다
+        profileImageService.deleteFileAfterCommit(profileImageKey);
     }
 
     /** 나의 여행 성향 저장 (A7). 성별·출생연도도 여기서 받는다 (D42). */

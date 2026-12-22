@@ -131,12 +131,15 @@ class P1ApiTest {
                 host.id(), cityId != null ? "Asia/Tokyo" : "Asia/Seoul", cityId, areaCode);
         int postId = insert("INSERT INTO mate_posts (plan_id, member_id, title, category) VALUES (?, ?, '동행 구해요', 'FOOD')",
                 planId, host.id());
-        LocalDateTime end = utcNow().minusHours(3);
+        // 이미 시작한 일정은 수락할 수 없어서, 앞날의 일정으로 수락한 뒤에 끝난 것으로 바꾼다
+        LocalDateTime start = utcNow().plusDays(3);
         int itemId = insert("INSERT INTO plan_items (plan_id, attraction_no, start_at_utc, end_at_utc, is_public, is_open) "
-                + "VALUES (?, ?, ?, ?, 1, 1)", planId, attractionNo, end.minusHours(2), end);
+                + "VALUES (?, ?, ?, ?, 1, 1)", planId, attractionNo, start, start.plusHours(2));
         int applicationId = insert("INSERT INTO mate_applications (post_id, member_id) VALUES (?, ?)", postId, mate.id());
         jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", applicationId, itemId);
         assertThat(call(HttpMethod.POST, "/api/mates/applications/" + applicationId + "/accept", host, null).status()).isEqualTo(200);
+        LocalDateTime end = utcNow().minusHours(3);
+        jdbc.update("UPDATE plan_items SET start_at_utc = ?, end_at_utc = ? WHERE id = ?", end.minusHours(2), end, itemId);
         return applicationId;
     }
 

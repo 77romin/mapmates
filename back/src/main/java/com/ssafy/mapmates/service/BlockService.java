@@ -19,7 +19,7 @@ import com.ssafy.mapmates.dto.member.MemberSummaryResponse;
 
 import lombok.RequiredArgsConstructor;
 
-/** 차단, 차단 해제, 차단 목록 (G2~G4). 이미 확정된 동행은 그대로 남고, 동행 목록에서 blocked 로 표시된다. */
+/** 차단, 차단 해제, 차단 목록 (G2~G4). 차단하면 두 사람 사이의 대기 요청은 만료된다. 이미 확정된 동행은 그대로 남고, 동행 목록에서 blocked 로 표시된다. */
 @Service
 @RequiredArgsConstructor
 public class BlockService {
@@ -35,6 +35,8 @@ public class BlockService {
         } catch (DuplicateKeyException e) {
             throw new ApiException(ErrorCode.ALREADY_BLOCKED);
         }
+        // 차단한 사이의 요청은 수락할 수 없으니(BLOCKED_RELATION) 대기로 남기지 않는다
+        blockDao.expirePendingBetween(blockerId, blockedId);
         return new BlockResponse(blockedId, true);
     }
 
