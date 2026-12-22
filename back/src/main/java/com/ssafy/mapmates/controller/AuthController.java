@@ -11,11 +11,15 @@ import com.ssafy.mapmates.common.LoginMember;
 import com.ssafy.mapmates.common.LoginUser;
 import com.ssafy.mapmates.dto.member.AvailableResponse;
 import com.ssafy.mapmates.dto.member.EmailCheckRequest;
+import com.ssafy.mapmates.dto.member.EmailCodeRequest;
+import com.ssafy.mapmates.dto.member.EmailCodeSentResponse;
+import com.ssafy.mapmates.dto.member.EmailVerifiedResponse;
 import com.ssafy.mapmates.dto.member.JoinRequest;
 import com.ssafy.mapmates.dto.member.JoinResponse;
 import com.ssafy.mapmates.dto.member.LoginRequest;
 import com.ssafy.mapmates.dto.member.LoginResponse;
 import com.ssafy.mapmates.service.AuthService;
+import com.ssafy.mapmates.service.EmailVerificationService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+    private final EmailVerificationService emailVerification;
 
     /** A1 */
     @PostMapping("/join")
@@ -48,5 +53,17 @@ public class AuthController {
     @PostMapping("/email/check")
     public AvailableResponse checkEmail(@Valid @RequestBody EmailCheckRequest req) {
         return authService.checkEmail(req.email());
+    }
+
+    /** A18. 가입할 이메일로 인증번호를 보낸다. */
+    @PostMapping("/email/code")
+    public EmailCodeSentResponse sendEmailCode(@Valid @RequestBody EmailCheckRequest req) {
+        return emailVerification.send(req.email());
+    }
+
+    /** A19. 메일로 받은 인증번호를 확인한다. */
+    @PostMapping("/email/verify")
+    public EmailVerifiedResponse verifyEmail(@Valid @RequestBody EmailCodeRequest req) {
+        return emailVerification.confirm(req.email(), req.code());
     }
 }

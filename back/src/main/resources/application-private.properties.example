@@ -16,7 +16,8 @@ mapmates.jwt.secret=
 #mapmates.oauth.kakao.client-secret=
 # 프로필 사진을 둘 폴더 (배포 서버에서는 지워지지 않는 경로로)
 #mapmates.upload-dir=
-# 비밀번호 찾기 메일 SMTP. host 를 비워 두면 메일을 보내지 않고 로그에 남긴다 (로컬 전용)
+# 비밀번호 찾기와 이메일 인증 메일 SMTP. host 를 비워 두면 메일을 보내지 않고 로그에 남긴다 (로컬 전용)
+# 배포 서버에서 비워 두면 인증 메일을 보낼 수 없어 이메일 가입이 막힌다. Gmail 은 2단계 인증을 켠 뒤 받은 앱 비밀번호를 쓴다
 #spring.mail.host=...
 #spring.mail.port=587
 #spring.mail.username=...

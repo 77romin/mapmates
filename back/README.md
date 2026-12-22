@@ -56,7 +56,7 @@ com.ssafy.mapmates
 
 | ID | 메서드 | 경로 | 하는 일 |
 |---|---|---|---|
-| A1 | POST | /api/auth/join | 이메일 가입 |
+| A1 | POST | /api/auth/join | 이메일 가입 (인증한 이메일만, 아니면 `EMAIL_NOT_VERIFIED`) |
 | A2 | POST | /api/auth/login | 이메일 로그인 |
 | A3 | POST | /api/auth/logout | 로그아웃 |
 | A4 | GET | /api/members/me | 내 정보 |
@@ -71,6 +71,8 @@ com.ssafy.mapmates
 | A12 | GET | /api/members/nickname/check | 닉네임 중복 확인 |
 | A16 | POST | /api/auth/email/check | 이메일 중복 확인 |
 | A17 | POST | /api/members/me/signup | 소셜 가입 마무리 (닉네임, 약관) |
+| A18 | POST | /api/auth/email/code | 가입할 이메일로 인증번호 보내기 (6자리, 5분 유효, 60초에 한 번) |
+| A19 | POST | /api/auth/email/verify | 인증번호 확인 (5번 틀리면 다시 받아야 함, 인증은 30분 유효) |
 | F1 | POST | /api/mates/companions/{applicationId}/reviews | 동행 평가 (완료하고 7일 안, 한 번만) |
 | F2 | GET | /api/members/me/passport | 여행 여권 (등급·평점·마일리지·스탬프) |
 | F3 | GET | /api/members/me/mileage | 내 마일리지 이력 |
