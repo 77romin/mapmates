@@ -1,6 +1,7 @@
 package com.ssafy.mapmates.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -49,5 +50,13 @@ class JwtUtilTest {
         String[] admin = jwt.create(new LoginUser(7, "ADMIN")).split("\\.");
         assertThat(jwt.parse(user[0] + "." + admin[1] + "." + user[2])).isNull();
         assertThat(jwt.parse("not-a-token")).isNull();
+    }
+
+    @Test
+    void 개발용_키는_로컬에서만_쓸_수_있다() {
+        new JwtUtil(JwtUtil.DEV_SECRET, 60, "http://localhost:5173");
+        new JwtUtil("server-secret", 60, "https://withyoumap.site");
+        assertThatThrownBy(() -> new JwtUtil(JwtUtil.DEV_SECRET, 60, "https://withyoumap.site"))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -1,6 +1,8 @@
 package com.ssafy.mapmates.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -12,6 +14,7 @@ import com.ssafy.mapmates.common.ErrorCode;
 import com.ssafy.mapmates.common.PageResponse;
 import com.ssafy.mapmates.common.PageResponse.Paging;
 import com.ssafy.mapmates.dao.CompanionDao;
+import com.ssafy.mapmates.dao.MemberDao;
 import com.ssafy.mapmates.dao.ReviewDao;
 import com.ssafy.mapmates.dto.mate.ApplicationState;
 import com.ssafy.mapmates.dto.mate.ApplicationStatus;
@@ -39,6 +42,7 @@ public class ReviewService {
 
     private final ReviewDao reviewDao;
     private final CompanionDao companionDao;
+    private final MemberDao memberDao;
 
     @Transactional
     public ReviewResponse create(int memberId, int applicationId, ReviewRequest req) {
@@ -47,6 +51,8 @@ public class ReviewService {
         if (!state.isParticipant(memberId)) throw new ApiException(ErrorCode.FORBIDDEN, "이 동행의 당사자만 할 수 있어요");
         if (!ApplicationStatus.COMPLETED.name().equals(state.getStatus())) throw new ApiException(ErrorCode.REVIEW_NOT_ALLOWED);
         if (!reviewDao.isWithinWindow(applicationId, REVIEW_WINDOW_DAYS)) throw new ApiException(ErrorCode.REVIEW_PERIOD_OVER);
+        // 평가 줄을 건드리기 전에 두 사람을 먼저 잡는다. 잠금 순서는 늘 동행 -> 회원(id 작은 순) -> 평가
+        memberDao.lockForUpdate(List.of(state.getHostId(), state.getApplicantId()));
 
         Review review = new Review();
         review.setApplicationId(applicationId);
@@ -78,15 +84,21 @@ public class ReviewService {
     /** 평가 공개 배치 (UC20). 여러 번 돌아도 결과가 같다. 공개한 건수를 돌려준다. */
     @Transactional
     public int publishDue() {
-        List<Integer> reviewees = reviewDao.findDueReviewees(REVIEW_WINDOW_DAYS);
+        // 두 쿼리가 같은 기준 시각을 써야 공개한 평가의 평점을 빠짐없이 다시 계산한다
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusDays(REVIEW_WINDOW_DAYS);
+        List<Integer> reviewees = reviewDao.findDueReviewees(cutoff);
         if (reviewees.isEmpty()) return 0;
-        int published = reviewDao.publishDue(REVIEW_WINDOW_DAYS);
+        // 평가 줄을 바꾸기 전에 회원 줄부터 잡는다 (create 와 같은 순서: 회원 -> 평가)
+        memberDao.lockForUpdate(reviewees);
+        int published = reviewDao.publishDue(cutoff);
         reviewees.forEach(this::refreshStats);
         return published;
     }
 
     /** 공개되고 숨겨지지 않은 평가로 회원의 평가 수, 평점, 보정 점수, 등급을 다시 계산한다. */
     void refreshStats(int memberId) {
+        // 같은 사람의 평가가 다른 동행에서 동시에 공개되면 서로 덮어쓴다. 회원 줄을 잡고, 합계는 잠금 읽기로 최신 값을 센다
+        memberDao.lockForUpdate(List.of(memberId));
         ReviewTotals totals = reviewDao.totalsOf(memberId);
         BigDecimal adjusted = GradePolicy.adjusted(totals.getCount(), totals.getSum());
         reviewDao.updateMemberStats(memberId, totals.getCount(), GradePolicy.average(totals.getCount(), totals.getSum()),
@@ -108,6 +120,8 @@ public class ReviewService {
     public ReviewStatusResponse changeStatus(int reviewId, ReviewStatus status) {
         AdminReviewRow row = reviewDao.findOneForAdmin(reviewId);
         if (row == null) throw new ApiException(ErrorCode.REVIEW_NOT_FOUND);
+        // 다른 곳과 같은 순서로 회원 줄을 먼저 잡고 평가 줄을 바꾼다
+        memberDao.lockForUpdate(List.of(row.getRevieweeId()));
         reviewDao.updateStatus(reviewId, status.name());
         refreshStats(row.getRevieweeId());
         return new ReviewStatusResponse(reviewId, status.name());
