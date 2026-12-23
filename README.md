@@ -4,6 +4,8 @@
 
 # 너랑 갈.지도 · mapmates
 
+[MapMates 노션 템플릿 열기](https://yeeunma.notion.site/Map-Mates-4337fefe963180088fd8e130d392c42c?source=copy_link) · [자료별 안내](./NOTION.md)
+
 **여행 일정으로 만나는 AI 동행 매칭**
 
 여행 일정을 짜고, 그 일정에 맞는 동행을 추천받고, 함께 다녀온 뒤 서로를 평가하는 서비스
