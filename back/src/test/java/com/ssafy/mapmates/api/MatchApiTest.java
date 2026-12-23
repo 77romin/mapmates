@@ -188,7 +188,7 @@ class MatchApiTest {
 
         Map<String, Object> top = res.results().get(0);
         assertThat(top).containsEntry("rank", 1).containsEntry("title", "니시키 시장 점심 동행")
-                .containsEntry("coverImageUrl", "https://example.com/nishiki.jpg").containsEntry("matchedMinutes", 120)
+                .containsEntry("category", "FOOD").containsEntry("coverImageUrl", "https://example.com/nishiki.jpg").containsEntry("matchedMinutes", 120)
                 .containsEntry("estimatedCostKrw", 30000).containsEntry("hardPassText", "요청한 지역·날짜·예산 조건을 모두 충족해요.");
         assertThat((List<Integer>) top.get("matchedPlanItemIds")).containsExactly(itemOf(closePost));
         assertThat((Map<String, Object>) top.get("host")).containsEntry("memberId", close.id()).containsEntry("nickname", close.nickname())
