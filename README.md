@@ -76,16 +76,7 @@
 
 ### AI 챗봇으로 동행 찾기
 
-<table>
-<tr>
-<td width="50%"><img src="allfiles/docs/screens/v3/07_chat.jpg" alt="홈 화면 오른쪽 아래의 캐리어 챗봇 대화창: 여행지와 날짜를 한 가지씩 바꿔 말하면 앞 조건을 이어서 다시 찾고, 맞는 모집글을 카드로 보여 준다" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/08_chat_popup.jpg" alt="챗봇이 찾은 모집글을 누르면 뜨는 팝업: 사진, 여행 경로 지도, 일정, 댓글" /></td>
-</tr>
-<tr>
-<td align="center">대화로 찾기</td>
-<td align="center">모집글 팝업에서 바로 요청</td>
-</tr>
-</table>
+<img src="allfiles/docs/screens/v3/10_chat_flow.gif" alt="캐리어 챗봇 흐름: 캐리어를 눌러 대화창을 열고, 문장으로 찾은 뒤 여행지와 날짜를 하나씩 바꿔 다시 찾고, 모집글 팝업에서 일정을 골라 동행을 요청한다" width="820" />
 
 화면 아래를 돌아다니는 캐리어 캐릭터를 누르면 대화창이 열립니다. 조건 칸을 채우는 대신 대화로 동행을 찾는 입구입니다.
 
