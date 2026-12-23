@@ -4,11 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '@/components/AvatarImage.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import BlockList from '@/components/BlockList.vue'
+import PaceSlider from '@/components/PaceSlider.vue'
 import { memberApi } from '@/api'
 import { passwordApi } from '@/api/account'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { GENDERS, INTERESTS, PACES, gradeLabel, socialProviderLabel } from '@/utils/codes'
+import { GENDERS, INTERESTS, gradeLabel, socialProviderLabel } from '@/utils/codes'
 import { PASSWORD_HINT, checkNewPassword } from '@/utils/password'
 
 const auth = useAuthStore()
@@ -214,11 +215,7 @@ async function submitWithdraw() {
       <section class="mm-card p-4 mb-4" aria-labelledby="sec-travel">
         <h2 id="sec-travel" class="mm-title fs-5 mb-3">여행 성향</h2>
         <form novalidate @submit.prevent="saveTravel">
-          <div class="mb-4">
-            <label class="form-label" for="travel-pace">여행 속도 <span class="pace-now">{{ PACES[travel.pace - 1].label }}</span></label>
-            <input id="travel-pace" v-model.number="travel.pace" type="range" class="form-range" min="1" max="5" step="1" />
-            <div class="d-flex justify-content-between small text-secondary"><span>여유롭게</span><span>부지런히</span></div>
-          </div>
+          <PaceSlider v-model="travel.pace" class="mb-4" />
 
           <fieldset class="mb-4">
             <legend class="form-label fs-6">관심사 <span class="text-secondary">(하나 이상)</span></legend>
@@ -362,10 +359,6 @@ async function submitWithdraw() {
 <style scoped>
 .narrow { max-width: 680px; }
 .notice { background: var(--mm-coral-tint); color: var(--mm-coral-darker); border-radius: var(--mm-r-md); padding: var(--mm-sp-3) var(--mm-sp-4); font-size: var(--mm-fs-sm); display: flex; gap: var(--mm-sp-2); }
-.pace-now { margin-left: var(--mm-sp-2); font-weight: 700; color: var(--mm-coral-dark); }
-.form-range::-webkit-slider-thumb { background: var(--mm-coral-dark); }
-.form-range::-moz-range-thumb { background: var(--mm-coral-dark); }
-.form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 0.2rem rgba(255, 107, 74, 0.3); }
 .photo { display: flex; align-items: center; gap: var(--mm-sp-4); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-sp-3); margin-bottom: var(--mm-sp-5); }
 .facts dt { font-size: var(--mm-fs-xs); font-weight: 400; color: var(--mm-muted); }
