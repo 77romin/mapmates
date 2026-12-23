@@ -49,4 +49,15 @@ router.beforeEach((to) => {
   return true
 })
 
+// 새로 배포되면 예전 화면 조각(js) 파일이 사라진다. 열려 있던 화면에서 다른 화면으로 가다 조각을 못 받으면
+// 같은 주소로 새로 열어 새 버전을 받는다. 계속 실패할 때 무한히 새로고침하지 않게 한 번만 한다.
+const RELOADED = 'mm_chunk_reload'
+router.onError((error, to) => {
+  const stale = /dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(error?.message || '')
+  if (!stale || sessionStorage.getItem(RELOADED) === to.fullPath) return
+  sessionStorage.setItem(RELOADED, to.fullPath)
+  window.location.assign(to.fullPath)
+})
+router.afterEach(() => sessionStorage.removeItem(RELOADED))
+
 export default router
