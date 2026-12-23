@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import BaseModal from '@/components/BaseModal.vue'
 import { memberApi, reportApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
@@ -19,6 +19,17 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'blocked'])
 const toast = useToastStore()
+
+/**
+ * 글(댓글·평가)을 신고할 때는 글에 맞는 사유만 보여 준다. "허위 프로필", "약속에 나오지 않음" 은 사람에 대한 사유다.
+ * 평가가 사실과 다르다는 신고는 서버 사유에 따로 없어 "기타" 로 보내고 내용은 아래 칸에 받는다.
+ */
+const reasons = computed(() => {
+  if (props.reviewId) return REPORT_REASONS.filter((r) => ['ABUSE', 'OTHER'].includes(r.code))
+    .map((r) => (r.code === 'OTHER' ? { ...r, label: '사실과 다른 내용·기타' } : r))
+  if (props.commentId) return REPORT_REASONS.filter((r) => ['HARASSMENT', 'ABUSE', 'OTHER'].includes(r.code))
+  return REPORT_REASONS
+})
 
 const reason = ref('')
 const detail = ref('')
@@ -77,7 +88,7 @@ async function submit() {
       <fieldset class="mb-3">
         <legend class="form-label fs-6">어떤 문제가 있었나요?</legend>
         <p v-if="reviewId" class="form-text mt-0">{{ member.nickname }}님이 남긴 평가를 운영자가 확인해요. 부당한 평가로 판단되면 숨기고 평점에서 빼요.</p>
-        <div v-for="r in REPORT_REASONS" :key="r.code" class="form-check">
+        <div v-for="r in reasons" :key="r.code" class="form-check">
           <input :id="`reason-${r.code}`" v-model="reason" class="form-check-input" type="radio" name="reason" :value="r.code" />
           <label class="form-check-label" :for="`reason-${r.code}`">{{ r.label }}</label>
         </div>
