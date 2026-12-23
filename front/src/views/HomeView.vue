@@ -6,17 +6,21 @@ import { mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
 import { CATEGORIES } from '@/utils/trip'
 
-/**
- * 홈 (S00): 지금 모집 중인 글을 사진 카드로 둘러보고 상세(S04)나 동행 찾기로 이어진다 (C1).
- * 오른쪽 "어디로 떠나볼까요"는 모집 중 글이 많은 지역이다 (C13). 글이 없으면 그림을 보여 준다.
- */
+// 홈에서는 모집 중인 글과 지역별 모집 수를 각각 조회한다.
 const auth = useAuthStore()
 const router = useRouter()
 
+const categories = [{ code: '', label: '전체' }, ...CATEGORIES]
+const listTitle = ref(null)
+function browse() {
+  listTitle.value?.focus({ preventScroll: true })
+  listTitle.value?.scrollIntoView({ block: 'start' })
+}
+
 const TABS = [
-  { sort: 'NEW', label: '새로 올라온' },
-  { sort: 'START_DATE', label: '곧 출발' },
-  { sort: 'DEADLINE', label: '마감 가까운' },
+  { sort: 'NEW', label: '최신순' },
+  { sort: 'START_DATE', label: '출발순' },
+  { sort: 'DEADLINE', label: '마감순' },
 ]
 const sort = ref('NEW')
 const category = ref('')
@@ -45,16 +49,18 @@ async function loadRegions() {
   }
 }
 
+let requestId = 0
 async function load() {
+  const id = ++requestId
   loading.value = true
   error.value = ''
   try {
     const res = await mateApi.search({ status: 'OPEN', sort: sort.value, size: 9, ...(category.value ? { category: category.value } : {}) })
-    posts.value = res.items
+    if (id === requestId) posts.value = res.items
   } catch (e) {
-    error.value = e.message
+    if (id === requestId) error.value = e.message
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 onMounted(() => {
@@ -69,85 +75,141 @@ function write() {
 </script>
 
 <template>
-  <div class="mm-page">
-    <section class="hero">
-      <div>
-        <h1 class="mm-title mb-3">너랑 갈 다음 여행을 지도 위에</h1>
-        <p class="lead-text">지금 모집 중인 여행을 둘러보고, 같은 일정을 함께 걸을 동행을 찾아요.</p>
-        <div class="d-flex flex-wrap gap-2">
-          <RouterLink v-if="auth.isLogin" to="/match" class="btn btn-coral">취향 맞는 동행 찾기</RouterLink>
-          <RouterLink v-else to="/join" class="btn btn-coral">회원가입</RouterLink>
-          <RouterLink to="/mates" class="btn mm-btn-quiet">모집글 둘러보기</RouterLink>
-          <button type="button" class="btn mm-btn-quiet" @click="write">내 일정으로 모집하기</button>
-        </div>
+  <div class="home">
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">혼자 떠나도,<br />한 끼는 <span>함께.<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M5 14 Q84 -3 193 10" fill="none" stroke="#ff805b" stroke-width="7" stroke-linecap="round" />
+      </svg></span></h1>
+      <p>여행 중 원하는 시간만 골라 동행을 찾아보세요.</p>
+      <div class="actions">
+        <button class="btn btn-coral browse" type="button" @click="browse">
+          동행 둘러보기 <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </button>
+        <RouterLink to="/match">말로 찾기</RouterLink>
       </div>
-      <aside v-if="regions.length" class="mm-card regions" aria-labelledby="regions-title">
-        <h2 id="regions-title" class="h6 fw-bold mb-3">어디로 떠나볼까요</h2>
-        <ol class="list-unstyled m-0">
-          <li v-for="r in regions" :key="`${r.cityId}-${r.areaCode}`">
-            <RouterLink :to="regionLink(r)" class="region">
-              <span class="min-w-0">
-                <span class="name">{{ r.name }}</span>
-                <span class="note text-truncate">{{ regionNote(r.name) }}</span>
-              </span>
-              <span class="count">{{ r.openCount }}개 모집 중</span>
-            </RouterLink>
-          </li>
-        </ol>
-        <RouterLink :to="{ name: 'mates-map' }" class="small d-inline-block mt-2">지도로 찾기 <i class="bi bi-chevron-right" aria-hidden="true"></i></RouterLink>
-      </aside>
-      <img v-else src="/logo.webp" alt="" class="hero-img" />
+      <span class="location"><i class="bi bi-geo-alt" aria-hidden="true"></i> 부산 광안리</span>
     </section>
 
-    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="분류">
-      <button type="button" class="btn btn-sm rounded-pill" :class="!category ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="!category" @click="category = ''">전체</button>
-      <button v-for="c in CATEGORIES" :key="c.code" type="button" class="btn btn-sm rounded-pill"
-        :class="category === c.code ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="category === c.code" @click="category = c.code">{{ c.label }}</button>
+    <div class="heading">
+      <h2 ref="listTitle" tabindex="-1">지금 모집 중인 동행</h2>
+      <button type="button" class="write" @click="write">＋ 모집하기</button>
     </div>
-
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-      <div class="mm-seg tabs" role="tablist" aria-label="모집글 순서">
-        <button v-for="t in TABS" :key="t.sort" type="button" role="tab" :aria-selected="sort === t.sort" :class="{ on: sort === t.sort }" @click="sort = t.sort">{{ t.label }}</button>
+    <div class="toolbar">
+      <div class="filters" role="group" aria-label="여행 분류">
+        <button v-for="c in categories" :key="c.code" type="button" :aria-pressed="category === c.code"
+          @click="category = c.code">{{ c.label }}</button>
       </div>
-      <RouterLink :to="{ name: 'mates', query: { sort, ...(category ? { category } : {}) } }" class="small">전체 보기 <i class="bi bi-chevron-right" aria-hidden="true"></i></RouterLink>
+      <select v-model="sort" aria-label="모집글 정렬">
+        <option v-for="t in TABS" :key="t.sort" :value="t.sort">{{ t.label }}</option>
+      </select>
     </div>
 
     <div v-if="loading" class="grid" aria-busy="true" aria-label="모집글을 불러오는 중">
-      <div v-for="n in 3" :key="n" class="mm-card overflow-hidden"><div class="mm-skel skel-cover"></div><div class="p-3"><div class="mm-skel mm-skel-line w-75"></div></div></div>
+      <div v-for="n in 3" :key="n"><div class="mm-skel skel-cover"></div><div class="mm-skel mm-skel-line w-75 mt-3"></div></div>
     </div>
-    <div v-else-if="error" class="mm-empty">
+    <div v-else-if="error" class="mm-empty" role="alert">
       <i class="bi bi-exclamation-circle" aria-hidden="true"></i><p>{{ error }}</p>
       <button type="button" class="btn mm-btn-quiet" @click="load">다시 불러오기</button>
     </div>
-    <div v-else-if="!posts.length" class="mm-empty">
+    <div v-else-if="!posts.length" class="mm-empty" role="status">
       <i class="bi bi-signpost-2" aria-hidden="true"></i>
-      <p>아직 모집 중인 글이 없어요. 첫 모집글을 올려 보세요.</p>
-      <button type="button" class="btn mm-btn-quiet" @click="write">모집글 쓰기</button>
+      <p>{{ category ? '이 분류에는 아직 모집 중인 글이 없어요.' : '아직 모집 중인 글이 없어요. 첫 모집글을 올려 보세요.' }}</p>
+      <button v-if="category" type="button" class="btn mm-btn-quiet" @click="category = ''">전체 분류 보기</button>
+      <button v-else type="button" class="btn mm-btn-quiet" @click="write">모집글 쓰기</button>
     </div>
-    <ul v-else class="grid list-unstyled m-0">
-      <li v-for="p in posts" :key="p.postId"><MateCard :post="p" /></li>
+    <ul v-else class="grid list-unstyled" :class="{ single: posts.length === 1 }">
+      <li v-for="p in posts" :key="p.postId"><MateCard :post="p" :featured="posts.length === 1" /></li>
     </ul>
+    <RouterLink :to="{ name: 'mates', query: { sort, ...(category ? { category } : {}) } }" class="all">
+      모집글 전체 보기 <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </RouterLink>
+
+    <aside class="regions" aria-labelledby="regions-title">
+      <div class="heading">
+        <h2 id="regions-title">어디로 떠나볼까요?</h2>
+        <RouterLink :to="{ name: 'mates-map' }">지도로 찾기 <i class="bi bi-chevron-right" aria-hidden="true"></i></RouterLink>
+      </div>
+      <ol v-if="regions.length" class="list-unstyled">
+        <li v-for="r in regions" :key="`${r.cityId}-${r.areaCode}`">
+          <RouterLink :to="regionLink(r)" class="region">
+            <strong>{{ r.name }}</strong>
+            <span class="note text-truncate">{{ regionNote(r.name) }}</span>
+            <span class="count">{{ r.openCount }}개 모집 중</span>
+          </RouterLink>
+        </li>
+      </ol>
+    </aside>
   </div>
 </template>
 
 <style scoped>
-.hero { display: grid; gap: var(--mm-sp-5); align-items: center; padding-block: var(--mm-sp-4) var(--mm-sp-6); }
-.hero-img { width: 100%; max-width: 320px; height: auto; border-radius: var(--mm-r-md); background: var(--mm-paper); justify-self: center; }
-.regions { padding: var(--mm-sp-4); width: 100%; }
-.region { display: flex; align-items: center; justify-content: space-between; gap: var(--mm-sp-3); padding: var(--mm-sp-2) 0;
-  border-bottom: 1px solid var(--mm-line); color: inherit; text-decoration: none; }
-li:last-child .region { border-bottom: 0; }
-.region:hover .name { color: var(--mm-coral-dark); }
-.region .name { display: block; font-weight: 700; color: var(--mm-ink); }
-.region .note { display: block; font-size: var(--mm-fs-xs); color: var(--mm-muted); }
-.region .count { font-size: var(--mm-fs-sm); color: var(--mm-coral-dark); font-weight: 600; flex-shrink: 0; }
-.lead-text { font-size: var(--mm-fs-lg); color: var(--mm-muted); margin-bottom: var(--mm-sp-5); }
-.tabs { min-width: 300px; }
-.grid { display: grid; gap: var(--mm-sp-4); }
-.skel-cover { aspect-ratio: 16 / 10; }
-@media (min-width: 768px) {
-  .hero { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home { width: min(1200px, 92%); margin: 16px auto 80px; color: var(--mm-ink); letter-spacing: -.025em; }
+.hero {
+  position: relative;
+  background: linear-gradient(90deg, #01152585, transparent 70%), #0b263f url('/gwangalli-dusk.webp') 50% 53% / cover;
+  color: white;
+  border-radius: 26px;
+  padding: 46px 56px 44px;
 }
-@media (min-width: 992px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hero h1 { margin: 0; font: 800 clamp(44px, 4.65vw, 68px)/1.09 var(--bs-body-font-family); letter-spacing: -.04em; }
+.hero h1 span { position: relative; white-space: nowrap; }
+.hero svg { position: absolute; bottom: -7px; width: 107%; left: -4%; height: 15px; }
+.hero p { font-size: 18px; margin: 20px 0 26px; word-break: keep-all; }
+.actions, .heading, .toolbar, .filters, .region { display: flex; align-items: center; }
+.actions { gap: 22px; }
+.actions a, .heading a, .region, .all { color: inherit; text-decoration: none; font-weight: 650; }
+.actions a:hover, .heading a:hover, .write:hover, .all:hover { text-decoration: underline; }
+.browse { display: inline-flex; gap: 20px; padding: 14px 21px; border-radius: 13px; font-weight: 700; }
+.location { position: absolute; bottom: 23px; right: 30px; font-size: 14px; text-shadow: 0 1px 5px #000; }
+.heading, .toolbar { justify-content: space-between; gap: 12px; }
+.heading { margin: 36px 0 15px; }
+.heading h2 { font-size: clamp(21px, 2.5vw, 30px); font-weight: 750; letter-spacing: -.04em; margin: 0; scroll-margin-top: calc(var(--mm-nav-h) + 20px); }
+.write { border: 0; background: none; padding: 8px 0; }
+.heading a, .write { font-weight: 650; color: var(--mm-coral-dark); white-space: nowrap; }
+.filters { gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-block: 2px; }
+.filters button { white-space: nowrap; font-size: 15px; font-weight: 600; background: var(--mm-surface); padding: 10px 18px; border: 0; color: inherit; border-radius: 24px; }
+.filters button[aria-pressed=true] { background: var(--mm-ink); color: white; }
+.filters button:hover:not([aria-pressed=true]) { background: var(--mm-route-tint); }
+.filters button:focus-visible { outline: 2px solid var(--mm-route); outline-offset: -2px; }
+select { color: var(--mm-muted); border: none; background: white; font-size: 15px; font-weight: 600; padding: 8px 0; }
+.grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 35px 23px; margin: 21px 0 0; }
+.grid.single { grid-template-columns: minmax(0,1fr); }
+.skel-cover { aspect-ratio: 1.62; border-radius: 18px; }
+.all { display: block; width: fit-content; margin: 26px auto; padding: 10px 20px; border: 1px solid var(--mm-line); border-radius: 24px; }
+.regions { border-top: 1px solid var(--mm-line); }
+.region { gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--mm-line); }
+.note { font-size: 14px; font-weight: 400; color: var(--mm-muted); }
+.count { margin-left: auto; font-size: 14px; white-space: nowrap; }
+.region:hover strong { color: var(--mm-coral-dark); }
+@media (max-width: 990px) {
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hero { padding: 40px; }
+}
+@media (max-width: 720px) {
+  .home { margin-top: 6px; }
+  .hero {
+    min-height: 318px; padding: 27px 21px 22px; border-radius: 19px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    background: linear-gradient(0deg,#061627ed,transparent 58%), linear-gradient(90deg,#001326ab,transparent 83%), #0b263f url('/gwangalli-dusk.webp') 74% center / cover;
+  }
+  .hero h1 { font-size: clamp(31px,9.3vw,44px); margin-bottom: auto; }
+  .hero p { font-size: 14px; margin: 24px 0 14px; }
+  .actions { gap: 17px; font-size: 14px; }
+  .browse { padding: 12px 15px; gap: 9px; font-size: 14px; }
+  .location { display: none; }
+  .heading { margin: 21px 0 8px; }
+  .heading a, .write { font-size: 14px; }
+  .filters { scrollbar-width: none; }
+  .filters button { font-size: 14px; padding: 10px 14px; }
+  select { font-size: 13px; }
+  .grid { grid-template-columns: minmax(0,1fr); gap: 28px; margin-top: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes draw { from { stroke-dashoffset: 230; } to { stroke-dashoffset: 0; } }
+  .hero path { stroke-dasharray: 230; animation: draw .7s .2s cubic-bezier(.16,1,.3,1) both; }
+  .browse i, .filters button { transition: transform .2s, background-color .2s, color .2s; }
+  .browse:hover i { transform: translateX(4px); }
+  @keyframes reveal { from { opacity: .55; transform: translateY(5px); } }
+  ul.grid { animation: reveal .24s ease-out; }
+}
 </style>
