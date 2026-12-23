@@ -32,6 +32,7 @@ public class ApplicationRow {
     private String openChatUrl;
     private boolean blocked;
     private boolean scheduleEnded;
+    private Integer reviewId;
     private Integer reviewScore;
     private String reviewComment;
     private boolean myReviewed;

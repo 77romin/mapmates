@@ -15,6 +15,9 @@ public interface ReportDao {
     /** 같은 신고자가 같은 대상에 낸, 아직 처리되지 않은 신고가 있는지. */
     boolean existsUnhandledSame(Report report);
 
+    /** 이 회원이 받았고, 공개됐고, 숨겨지지 않은 평가인가. */
+    boolean isReviewShownTo(@Param("reviewId") int reviewId, @Param("memberId") int memberId);
+
     /** 평가를 쓴 회원. 없는 평가면 null. */
     Integer findReviewWriter(@Param("reviewId") int reviewId);
 

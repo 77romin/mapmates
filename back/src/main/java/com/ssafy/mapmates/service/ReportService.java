@@ -51,6 +51,8 @@ public class ReportService {
         // 신고 대상이 실제로 있고, 신고당한 회원이 쓴 것인지 확인한다. 종류와 맞지 않는 ID 는 저장하지 않는다.
         if (req.targetType() == ReportTargetType.REVIEW) {
             report.setReviewId(requireWrittenBy(req.reviewId(), "reviewId", reportDao::findReviewWriter, req.reportedId()));
+            // 평가는 받은 사람에게만 보인다. 남이 받은 평가나 아직 공개되지 않은 평가는 신고할 수 없다
+            if (!reportDao.isReviewShownTo(req.reviewId(), reporterId)) throw new ApiException(ErrorCode.REPORT_TARGET_NOT_FOUND);
         } else if (req.targetType() == ReportTargetType.COMMENT) {
             report.setCommentId(requireWrittenBy(req.commentId(), "commentId", reportDao::findCommentWriter, req.reportedId()));
         }
