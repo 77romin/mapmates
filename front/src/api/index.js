@@ -20,6 +20,7 @@ export const memberApi = {
   saveTravelProfile: (body) => http.put('/members/me/profile', body), // A7
   publicProfile: (memberId) => http.get(`/members/${memberId}/profile`), // A8
   checkNickname: (nickname) => http.get('/members/nickname/check', { params: { nickname } }), // A12
+  notifications: () => http.get('/members/me/notifications'), // 종 아이콘 알림
   uploadProfileImage: (file) => {
     const form = new FormData()
     form.append('image', file)

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.mapmates.dao.NotificationDao">
+    <!-- 알림 테이블 없이 댓글·동행 요청에서 모은다. actor_id 는 차단 거르기에만 쓴다 -->
+    <select id="findRecent" resultType="com.ssafy.mapmates.dto.notification.NotificationRow">
+        SELECT n.type, n.source_id, n.post_id, p.title AS post_title, m.nickname AS actor_nickname, n.preview, n.created_at_utc
+        FROM (
+            <!-- 내 모집글에 남이 단 댓글·답글 -->
+            SELECT 'COMMENT' AS type, c.id AS source_id, c.post_id, c.member_id AS actor_id,
+                   LEFT(c.content, 60) AS preview, c.created_at_utc
+            FROM mate_post_comments c
+            JOIN mate_posts mp ON mp.id = c.post_id
+            WHERE mp.member_id = #{memberId} AND c.member_id &lt;&gt; #{memberId} AND c.deleted_at_utc IS NULL
+              AND c.created_at_utc &gt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+            UNION ALL
+            <!-- 남의 모집글에서 내 댓글에 달린 답글 -->
+            SELECT 'REPLY', c.id, c.post_id, c.member_id, LEFT(c.content, 60), c.created_at_utc
+            FROM mate_post_comments c
+            JOIN mate_post_comments parent ON parent.id = c.parent_id
+            JOIN mate_posts mp ON mp.id = c.post_id
+            WHERE parent.member_id = #{memberId} AND c.member_id &lt;&gt; #{memberId} AND mp.member_id &lt;&gt; #{memberId}
+              AND c.deleted_at_utc IS NULL
+              AND c.created_at_utc &gt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+            UNION ALL
+            <!-- 내 모집글에 온, 아직 기다리는 동행 요청 -->
+            SELECT 'REQUEST', a.id, a.post_id, a.member_id, LEFT(a.message, 60), a.created_at_utc
+            FROM mate_applications a
+            JOIN mate_posts mp ON mp.id = a.post_id
+            WHERE mp.member_id = #{memberId} AND a.status = 'PENDING'
+              AND a.created_at_utc &gt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+            UNION ALL
+            <!-- 내가 보낸 요청을 모집자가 수락하거나 거절함 -->
+            SELECT a.status, a.id, a.post_id, mp.member_id, NULL, a.decided_at_utc
+            FROM mate_applications a
+            JOIN mate_posts mp ON mp.id = a.post_id
+            WHERE a.member_id = #{memberId} AND a.status IN ('ACCEPTED', 'REJECTED') AND a.decided_at_utc IS NOT NULL
+              AND a.decided_at_utc &gt;= UTC_TIMESTAMP() - INTERVAL #{days} DAY
+        ) n
+        JOIN mate_posts p ON p.id = n.post_id
+        JOIN members m ON m.id = n.actor_id
+        WHERE NOT EXISTS (SELECT 1 FROM member_blocks b WHERE b.blocker_id = #{memberId} AND b.blocked_id = n.actor_id)
+        ORDER BY n.created_at_utc DESC, n.source_id DESC
+        LIMIT #{size}
+    </select>
+</mapper>
