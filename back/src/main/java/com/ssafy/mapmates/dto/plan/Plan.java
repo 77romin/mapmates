@@ -15,6 +15,7 @@ public class Plan {
     private LocalDate endDate;
     private String memo;
     private Integer cityId;
+    private String countryCode;
     private Integer areaCode;
     private Integer siGunGuCode;
     private String timeZone;

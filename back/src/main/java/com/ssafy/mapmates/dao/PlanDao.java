@@ -51,7 +51,14 @@ public interface PlanDao {
     List<Integer> findReferencedItemIds(@Param("planId") int planId);
 
     /** 있는 장소 번호만 돌려준다. */
-    List<Integer> findExistingAttractionNos(@Param("nos") Collection<Integer> nos);
+    List<Integer> findExistingAttractionNos(@Param("nos") Collection<Integer> nos, @Param("memberId") int memberId);
+
+    void ensureCountry(@Param("code") String code, @Param("ko") String ko, @Param("en") String en);
+    void ensureRegion(@Param("code") String code, @Param("name") String name, @Param("zone") String zone,
+            @Param("lat") double lat, @Param("lng") double lng);
+    int findRegion(@Param("code") String code, @Param("zone") String zone);
+    void deleteUnusedPins(@Param("nos") Collection<Integer> nos, @Param("memberId") int memberId);
+    void insertPins(@Param("pins") List<PlanItem> pins, @Param("plan") Plan plan, @Param("code") String code);
 
     CityRow findCity(@Param("cityId") int cityId);
 

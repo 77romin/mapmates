@@ -1,10 +1,15 @@
 package com.ssafy.mapmates.dto.plan;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 import com.ssafy.mapmates.dto.member.Interest;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -16,7 +21,8 @@ public record PlanItemRequest(
         Integer id,
         Integer dayNo,
         @NotNull(message = "방문 순서가 필요해요") @Min(value = 0, message = "방문 순서는 0 이상이에요") Integer seq,
-        @NotNull(message = "방문 장소를 골라 주세요") Integer attractionNo,
+        Integer attractionNo,
+        @Valid Pin pin,
         @NotNull(message = "방문 시작 시각을 입력해 주세요") LocalDateTime startAt,
         @NotNull(message = "방문 종료 시각을 입력해 주세요") LocalDateTime endAt,
         Interest activityType,
@@ -24,4 +30,7 @@ public record PlanItemRequest(
         Boolean costKnown,
         Boolean isPublic,
         @Size(max = 500, message = "메모는 500자까지 쓸 수 있어요") String memo) {
+    public record Pin(@NotBlank @Size(max = 150) String title,
+            @NotNull @DecimalMin("-90") @DecimalMax("90") BigDecimal lat,
+            @NotNull @DecimalMin("-180") @DecimalMax("180") BigDecimal lng) {}
 }

@@ -1,6 +1,7 @@
 package com.ssafy.mapmates.controller;
 
 import java.util.Map;
+import java.util.List;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,7 @@ import com.ssafy.mapmates.dto.plan.PlanSummaryResponse;
 import com.ssafy.mapmates.dto.route.RouteRequest;
 import com.ssafy.mapmates.dto.route.RouteResponse;
 import com.ssafy.mapmates.service.PlanService;
+import com.ssafy.mapmates.service.PlanCountries;
 import com.ssafy.mapmates.service.RouteService;
 
 import jakarta.validation.Valid;
@@ -33,6 +35,12 @@ import lombok.RequiredArgsConstructor;
 public class PlanController {
     private final PlanService planService;
     private final RouteService routeService;
+    private final PlanCountries countries;
+
+    @GetMapping("/countries")
+    public List<PlanCountries.Country> countries(@LoginMember LoginUser user) {
+        return countries.overseas();
+    }
 
     /** B1 */
     @GetMapping

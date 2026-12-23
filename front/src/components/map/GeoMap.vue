@@ -16,12 +16,25 @@ const props = defineProps({
   center: { type: Array, default: () => [36.5, 127.8] }, // 점이 없을 때 (한국 가운데)
   zoom: { type: Number, default: 7 },
   autoFit: { type: Boolean, default: true },
+  picking: Boolean,
+  draftPin: { type: Object, default: null },
 })
-const emit = defineEmits(['select', 'moved'])
+const emit = defineEmits(['select', 'moved', 'pick'])
 
 const el = ref(null)
 let map = null
 let layer = null
+let draftMarker = null
+
+watch(() => props.draftPin, (point) => {
+  draftMarker?.remove()
+  draftMarker = null
+  if (map && point) {
+    draftMarker = L.circleMarker([point.lat, point.lng], {
+      radius: 10, fillOpacity: 1, color: 'white', fillColor: '#c93d22', interactive: false,
+    }).addTo(map)
+  }
+})
 
 function icon(p) {
   const cls = ['mm-pin', `mm-pin--${p.tone || 'main'}`, p.id === props.activeId ? 'on' : ''].join(' ')
@@ -55,6 +68,9 @@ onMounted(() => {
   }).addTo(map)
   layer = L.layerGroup().addTo(map)
   map.on('moveend', () => emit('moved', bounds()))
+  map.on('click', ({ latlng }) => {
+    if (props.picking) emit('pick', { lat: latlng.lat, lng: latlng.wrap().lng })
+  })
   draw()
   emit('moved', bounds())
   // 부모 크기가 늦게 정해지는 경우(탭, 모달) 다시 맞춘다
@@ -67,6 +83,7 @@ function bounds() {
   return { swLat: r(b.getSouth()), swLng: r(b.getWest()), neLat: r(b.getNorth()), neLng: r(b.getEast()) }
 }
 defineExpose({
+  moveTo: (lat, lng, zoom) => map?.setView([lat, lng], zoom, { animate: false }),
   bounds: () => (map ? bounds() : null),
   resetView: () => map?.setView(props.center, props.zoom, { animate: false }),
 })
@@ -79,13 +96,14 @@ watch(() => [props.points, props.line, props.activeId], draw, { deep: true })
 </script>
 
 <template>
-  <div ref="el" class="geo-map" role="region" aria-label="지도"></div>
+  <div ref="el" class="geo-map" :class="{ picking }" role="region" aria-label="지도"></div>
 </template>
 
 <style scoped>
 /* isolation: Leaflet 의 pane(z-index 200~700)이 지도 밖으로 나와 위에 뜬 패널을 덮지 않게 지도 안에 가둔다 */
 .geo-map { width: 100%; height: 100%; min-height: 240px; background: var(--mm-surface); isolation: isolate; }
 .geo-map :deep(.leaflet-tile-pane) { filter: saturate(0.55); }
+.geo-map.picking { cursor: crosshair; }
 .geo-map :deep(.mm-route-line) { stroke: var(--mm-route); }
 .geo-map :deep(.mm-pin) { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: var(--mm-fs-xs); font-weight: 700; background: #fff; border: 3px solid var(--mm-route); color: var(--mm-ink);

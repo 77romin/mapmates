@@ -6,7 +6,7 @@
         <!-- 좌표가 없는 장소는 지도에 못 찍고 경로(B6)도 못 그려서 뺀다.
              keyword 는 서비스에서 %, _, \ 를 이스케이프해 둔다. -->
         <where>
-            a.latitude IS NOT NULL AND a.longitude IS NOT NULL
+            a.latitude IS NOT NULL AND a.longitude IS NOT NULL AND a.source != 'PLAN_PIN'
             <if test="q.keyword != null">AND (a.title LIKE CONCAT('%', #{q.keyword}, '%') ESCAPE '\\'
                 OR a.title_en LIKE CONCAT('%', #{q.keyword}, '%') ESCAPE '\\')</if>
             <if test="q.countryCode != null">AND a.country_code = #{q.countryCode}</if>
