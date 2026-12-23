@@ -10,8 +10,14 @@ const resultId = computed(() => (route.query.resultId ? Number(route.query.resul
 </script>
 
 <template>
-  <div class="mm-page">
-    <RouterLink :to="{ name: 'mates' }" class="small text-secondary d-inline-block mb-3 text-decoration-none"><i class="bi bi-chevron-left" aria-hidden="true"></i> 동행 모집</RouterLink>
+  <div class="detail">
+    <RouterLink :to="{ name: 'mates' }" class="back"><i class="bi bi-arrow-left" aria-hidden="true"></i> 동행 모집</RouterLink>
     <MatePostView :post-id="postId" :match-result-id="resultId" />
   </div>
 </template>
+
+<style scoped>
+.detail { width: min(1200px, 92%); margin: 0 auto 64px; }
+.back { display: inline-flex; align-items: center; gap: 8px; padding: 18px 0; color: var(--mm-muted); text-decoration: none; font-size: 15px; font-weight: 650; }
+.back:hover { color: var(--mm-ink); }
+</style>
