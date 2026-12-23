@@ -291,6 +291,40 @@ class MatchLlmApiTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void 도_이름과_띄어쓴_여행지도_시도와_구군으로_찾는다() {
+        User me = traveler(3, "FOOD");
+        String suffix = UUID.randomUUID().toString().substring(0, 4);
+        int sido = 900 + (int) (Math.random() * 90);
+        jdbc.update("DELETE FROM guguns WHERE sido_code = ?", sido);
+        jdbc.update("INSERT INTO sidos (sido_code, sido_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE sido_name = VALUES(sido_name)",
+                sido, "시험" + suffix + "특별자치도");
+        jdbc.update("INSERT INTO guguns (sido_code, gugun_code, gugun_name) VALUES (?, 7, ?)", sido, "산골" + suffix + "군");
+        String date = day(10);
+
+        // "강원도"처럼 도를 붙여 말해도 "강원특별자치도"를 찾는다
+        String province = "시험" + suffix + "도";
+        llmAnswers("""
+                {"destinations":[{"countryCode":"KR","placeName":"%s"}],"dates":[{"date":"%s"}],
+                 "fieldSources":[{"field":"destinations","text":"%s"},{"field":"dates","text":"%s"}],"unresolved":[],"questions":[]}"""
+                .formatted(province, date, province, date));
+        Res res = call("/api/match/criteria", me, Map.of("queryText", date + " " + province + " 여행 같이 가요"));
+        assertThat((List<Map<String, Object>>) res.map("criteria").get("destinations")).singleElement()
+                .satisfies(d -> assertThat(d).containsEntry("areaCode", sido).containsEntry("siGunGuCode", null));
+
+        // "강원도 설악산"처럼 띄어 쓰면 뒤 낱말부터(더 좁은 곳 먼저) 찾는다
+        String place = province + " 산골" + suffix;
+        llmAnswers("""
+                {"destinations":[{"countryCode":"KR","placeName":"%s"}],"dates":[{"date":"%s"}],
+                 "fieldSources":[{"field":"destinations","text":"%s"},{"field":"dates","text":"%s"}],"unresolved":[],"questions":[]}"""
+                .formatted(place, date, place, date));
+        res = call("/api/match/criteria", me, Map.of("queryText", date + " " + place + " 여행 같이 가요"));
+        assertThat((List<Map<String, Object>>) res.map("criteria").get("destinations")).singleElement()
+                .satisfies(d -> assertThat(d).containsEntry("areaCode", sido).containsEntry("siGunGuCode", 7));
+        assertThat(res.map("criteria")).containsEntry("unresolvedFields", List.of());
+    }
+
+    @Test
     void 날짜와_여행지가_없으면_비워_두고_되묻는다() {
         User me = traveler(3, "FOOD");
         llmAnswers("""
