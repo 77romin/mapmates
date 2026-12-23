@@ -252,7 +252,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
         <blockquote v-if="c.receivedReview" class="review">
           <div class="fw-bold">받은 평가 {{ c.receivedReview.score }}점</div>
           <div v-if="c.receivedReview.comment">{{ c.receivedReview.comment }}</div>
-          <button v-if="!c.counterpart.withdrawn && c.receivedReview.reviewId" type="button" class="btn btn-link btn-sm text-secondary p-0 mt-1"
+          <button v-if="!c.counterpart.withdrawn && c.receivedReview.reviewId" type="button" class="btn btn-link btn-sm text-secondary px-0 py-2"
             @click="reportTarget = { member: c.counterpart, applicationId: c.applicationId, canBlock: false, reviewId: c.receivedReview.reviewId }">이 평가 신고</button>
         </blockquote>
 
