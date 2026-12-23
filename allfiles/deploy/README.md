@@ -74,6 +74,35 @@ cd allfiles/deploy && docker compose up -d --build
 
 주소(`PUBLIC_URL`)는 화면을 빌드할 때 굳어진다. 주소를 바꿨으면 `--build` 를 꼭 붙인다.
 
+## 자동 배포
+
+GitHub `main` 에 병합되면 `.github/workflows/deploy.yml` 이 서버에 접속해 위 두 줄을 대신 실행한다.
+문서(`.md`)만 바뀐 병합은 건너뛴다. 손으로 돌리려면 GitHub 의 Actions 탭에서 `deploy` 를 골라 Run workflow 를 누른다.
+
+준비는 한 번만 한다.
+
+1. 서버에서 배포 전용 키를 만들고 접속을 허용한다. 내 PC 에서 쓰는 키(`.pem`)는 GitHub 에 올리지 않는다
+
+   ```
+   ssh-keygen -t ed25519 -N "" -C github-deploy -f ~/.ssh/github_deploy
+   cat ~/.ssh/github_deploy.pub >> ~/.ssh/authorized_keys
+   cat ~/.ssh/github_deploy      # 이 출력 전체를 아래 DEPLOY_SSH_KEY 에 넣는다
+   ```
+
+2. GitHub 저장소의 Settings → Secrets and variables → Actions 에 넣는다
+
+   | 이름 | 값 |
+   |---|---|
+   | `DEPLOY_HOST` | 서버 주소 (도메인이나 IP) |
+   | `DEPLOY_SSH_KEY` | 1번에서 출력한 비밀 키 전체 (`-----BEGIN` 줄부터 `-----END` 줄까지) |
+   | `DEPLOY_USER` | 접속 계정. `ubuntu` 면 넣지 않아도 된다 |
+
+3. 방화벽(보안 그룹)의 22번을 어디서나 접속할 수 있게 연다. GitHub 이 접속하는 주소가 매번 달라서다.
+   비밀번호 접속은 꺼져 있고 키로만 들어올 수 있다
+
+두 값이 없으면 배포를 건너뛰고 성공으로 끝난다. 새 마이그레이션(`V00N__*.sql`)은 자동으로 실행하지 않으니 아래 "DB" 대로 손으로 실행한다.
+배포하는 동안 수십 초쯤 접속이 끊긴다.
+
 ## DB
 
 - 마이그레이션은 DB 를 **처음 만들 때만** 자동으로 실행된다. 그 뒤에 생긴 파일은 손으로 실행한다
