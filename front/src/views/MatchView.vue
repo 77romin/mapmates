@@ -10,7 +10,8 @@ import { onBeforeRouteLeave } from 'vue-router'
 import MemberChip from '@/components/MemberChip.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
 import { matchAiApi, matchResultApi } from '@/api/mate'
-import { imageUrl } from '@/api/http'
+import PostCover from '@/components/mate/PostCover.vue'
+import { todayLocal } from '@/utils/trip'
 import { matchApi, memberApi } from '@/api'
 import { COUNTRIES, GENDERS, INTERESTS, REASONS } from '@/utils/codes'
 import { formatMinutes, formatRange, zoneCity, zonedMidnight } from '@/utils/format'
@@ -153,7 +154,7 @@ async function explain(runId, resultIds) {
 }
 const POINT_ICONS = { MATCH: 'bi-check2', ADJUST: 'bi-chat-dots', UNKNOWN: 'bi-question-circle' }
 
-const today = new Date().toISOString().slice(0, 10)
+const today = todayLocal()
 const GENDER_CHOICES = GENDERS.filter((g) => g.code !== 'OTHER')
 
 // 선호 관심사는 내 관심사로 채워 둔다. 고치지 않아도 바로 검색할 수 있다.
@@ -346,7 +347,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
 
       <ol v-else class="list-unstyled m-0">
         <li v-for="r in result.results" :key="r.resultId" class="mm-card mb-3 overflow-hidden">
-          <img v-if="r.coverImageUrl" :src="imageUrl(r.coverImageUrl)" alt="" class="cover" loading="lazy" />
+          <div class="cover"><PostCover :url="r.coverImageUrl" /></div>
           <div class="p-4">
             <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
               <MemberChip :member="r.host" link />
@@ -417,7 +418,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
 <style scoped>
 .narrow { max-width: 720px; }
 .notice { background: var(--mm-coral-tint); color: var(--mm-coral-darker); border-radius: var(--mm-r-md); padding: var(--mm-sp-3) var(--mm-sp-4); font-size: var(--mm-fs-sm); display: flex; gap: var(--mm-sp-2); }
-.cover { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; background: var(--mm-surface); }
+.cover { width: 100%; aspect-ratio: 16 / 7; background: var(--mm-surface); overflow: hidden; }
 .rank { font-size: var(--mm-fs-xs); color: var(--mm-muted); }
 .score { font-weight: 700; color: var(--mm-coral-dark); }
 .score-none { font-size: var(--mm-fs-sm); color: var(--mm-muted); }

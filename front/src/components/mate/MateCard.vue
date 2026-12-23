@@ -1,12 +1,10 @@
 <script setup>
 import MemberChip from '@/components/MemberChip.vue'
-import { ref } from 'vue'
-import { imageUrl } from '@/api/http'
+import PostCover from '@/components/mate/PostCover.vue'
 import { categoryLabel, formatDay, postStatusLabel, purposeLabel } from '@/utils/trip'
 
 /** 모집글 카드 한 장 (C1 응답). 홈(S00)과 동행 모집(S01)이 같이 쓴다. 매칭 점수는 보이지 않는다 (D44). */
 defineProps({ post: { type: Object, required: true } })
-const broken = ref(false) // 사진을 못 불러오면 기본 그림을 보인다
 
 function period(dates) {
   if (!dates?.length) return ''
@@ -17,8 +15,7 @@ function period(dates) {
 <template>
   <RouterLink :to="{ name: 'mate-detail', params: { postId: post.postId } }" class="mate-card mm-card">
     <div class="cover">
-      <img v-if="post.coverImageUrl && !broken" :src="imageUrl(post.coverImageUrl)" alt="" loading="lazy" @error="broken = true" />
-      <i v-else class="bi bi-map" aria-hidden="true"></i>
+      <PostCover :url="post.coverImageUrl" :category="post.category" />
       <div class="pills">
         <span class="pill" :class="{ off: post.status !== 'OPEN' }">{{ postStatusLabel(post.status) }}</span>
         <span v-if="post.closingSoon && post.status === 'OPEN'" class="pill warn">마감 임박</span>
@@ -50,7 +47,6 @@ function period(dates) {
 .mate-card:hover { box-shadow: var(--mm-shadow-2); }
 .mate-card:focus-visible { outline: 0; box-shadow: 0 0 0 0.2rem rgba(255, 107, 74, 0.3); }
 .cover { position: relative; aspect-ratio: 16 / 10; background: var(--mm-surface); display: flex; align-items: center; justify-content: center; color: var(--mm-placeholder); font-size: 2rem; }
-.cover img { width: 100%; height: 100%; object-fit: cover; }
 .pills { position: absolute; top: var(--mm-sp-2); left: var(--mm-sp-2); display: flex; flex-wrap: wrap; gap: var(--mm-sp-1); }
 .pill { background: #fff; color: var(--mm-ink); border-radius: var(--mm-r-pill); padding: 2px var(--mm-sp-2); font-size: var(--mm-fs-xs); font-weight: 700; box-shadow: var(--mm-shadow-1); }
 .pill.off { color: var(--mm-muted); }
