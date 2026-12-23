@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MateCard from '@/components/mate/MateCard.vue'
 import { mateApi } from '@/api/mate'
@@ -11,10 +11,8 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const categories = [{ code: '', label: '전체' }, ...CATEGORIES]
-const listTitle = ref(null)
 function browse() {
-  listTitle.value?.focus({ preventScroll: true })
-  listTitle.value?.scrollIntoView({ block: 'start' })
+  router.push(matesLink.value)
 }
 
 const TABS = [
@@ -24,6 +22,9 @@ const TABS = [
 ]
 const sort = ref('NEW')
 const category = ref('')
+const matesLink = computed(() => ({
+  name: 'mates', query: { sort: sort.value, ...(category.value ? { category: category.value } : {}) },
+}))
 const posts = ref([])
 const loading = ref(true)
 const error = ref('')
@@ -91,7 +92,7 @@ function write() {
     </section>
 
     <div class="heading">
-      <h2 ref="listTitle" tabindex="-1">지금 모집 중인 동행</h2>
+      <h2>지금 모집 중인 동행</h2>
       <button type="button" class="write" @click="write">＋ 모집하기</button>
     </div>
     <div class="toolbar">
@@ -120,7 +121,7 @@ function write() {
     <ul v-else class="grid list-unstyled" :class="{ single: posts.length === 1 }">
       <li v-for="p in posts" :key="p.postId"><MateCard :post="p" :featured="posts.length === 1" /></li>
     </ul>
-    <RouterLink :to="{ name: 'mates', query: { sort, ...(category ? { category } : {}) } }" class="all">
+    <RouterLink :to="matesLink" class="all">
       모집글 전체 보기 <i class="bi bi-arrow-right" aria-hidden="true"></i>
     </RouterLink>
 
