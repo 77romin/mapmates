@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { memberApi } from '@/api'
+import TripsModal from '@/components/passport/TripsModal.vue'
 import AtlasMap from '@/components/map/AtlasMap.vue'
 import { COUNTRIES } from '@/utils/codes'
 import { sidoLabel } from '@/utils/trip'
@@ -13,6 +14,9 @@ const error = ref('')
 const tab = ref('world') // world | kr
 const active = ref(null)
 const worldNames = ref({})
+
+// 지역을 누르면 그곳에서 완료한 동행을 팝업으로 보여 준다
+const popup = ref(null) // { name, ids }
 
 const VIEWS = {
   world: { url: '/geo/world.json', center: [25, 15], zoom: 1.25, fit: false },
@@ -68,7 +72,12 @@ function switchTab(next) {
   active.value = null
 }
 function select(code) {
-  active.value = active.value === code ? null : code
+  // 지도는 코드를 글자로, 국내 시도는 숫자로 쓴다
+  const key = tab.value === 'kr' ? Number(code) : code
+  active.value = key
+  const place = places.value.find((p) => p.code === key)
+  if (!place) return
+  popup.value = { name: place.name, ids: atlas.value.regions.find((r) => r.code === (tab.value === 'kr' ? `KR-${key}` : key))?.applicationIds || [] }
 }
 </script>
 
@@ -124,6 +133,8 @@ function select(code) {
         </li>
       </ul>
     </section>
+
+    <TripsModal v-if="popup" :title="`${popup.name} 동행 ${popup.ids.length}번`" :ids="popup.ids" @close="popup = null" />
   </div>
 </template>
 

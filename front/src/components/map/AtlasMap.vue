@@ -21,7 +21,7 @@ const emit = defineEmits(['select', 'loaded'])
 
 const el = ref(null)
 const failed = ref(false)
-const globe = ref(false)
+const globe = ref(!props.fit) // 세계 지도는 3D 지구본으로 시작한다
 const features = shallowRef([])
 const selected = computed(() => features.value.find(f => f.properties.code === props.activeCode))
 let request
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
   map = null
 })
 watch(() => props.url, async () => {
-  globe.value = false
+  globe.value = !props.fit
   await nextTick()
   map?.invalidateSize()
   map?.setView(props.center, props.zoom)

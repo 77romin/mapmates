@@ -6,6 +6,7 @@ import { memberApi } from '@/api'
 import { COUNTRIES, gradeLabel } from '@/utils/codes'
 import { formatDate } from '@/utils/format'
 import StampCeremony from '@/components/passport/StampCeremony.vue'
+import TripsModal from '@/components/passport/TripsModal.vue'
 
 /** 여행 여권 (S10): 등급·평점·마일리지(F2), 마일리지 이력(F3), 탐험률(F4). 지도 그림은 여행 지도(S11, TravelMapView)가 맡는다. */
 const auth = useAuthStore()
@@ -68,6 +69,7 @@ const ceremonyStamp = (s) => ({
 })
 // 새로 생긴 스탬프는 여권이 펼쳐지며 도장이 찍히는 연출로 보여 준다. 본 스탬프는 이 브라우저에 회원별로 기억한다.
 const ceremony = ref([])
+const memory = ref(null) // 도장을 눌러 연 동행
 const seenKey = () => `mm_stamps_seen_${auth.member?.id}`
 function showNewStamps() {
   const stamps = passport.value?.stamps || []
@@ -148,7 +150,9 @@ const ledgerLabel = (row) => (row.eventType === 'EARN' ? '동행 완료 적립' 
       </section>
     </template>
 
-    <StampCeremony v-if="ceremony.length" :stamps="ceremony" :owner="auth.member?.nickname || '여행자'" @close="ceremony = []" />
+    <StampCeremony v-if="ceremony.length" :stamps="ceremony" :owner="auth.member?.nickname || '여행자'" :photo="auth.member?.profileImageUrl"
+      :paused="!!memory" @open="memory = $event" @close="ceremony = []" />
+    <TripsModal v-if="memory" :title="`${memory.city} 그날의 동행`" :ids="[memory.applicationId]" @close="memory = null" />
 
     <section class="history" aria-labelledby="sec-mileage">
       <h2 id="sec-mileage" class="mm-title fs-5 mb-3">마일리지 내역</h2>
