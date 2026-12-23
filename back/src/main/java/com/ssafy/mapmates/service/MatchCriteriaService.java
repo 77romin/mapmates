@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -143,8 +144,45 @@ public class MatchCriteriaService {
         else soft.put("preferredPace", value);
     }
 
-    /** 국내는 시도 → 구군 순서로, 해외는 도시 이름으로 찾는다. 나라 코드가 틀려도 이름으로 한 번 더 찾는다. */
+    /** 전체 이름으로 말한 도를 줄임말로 바꾼다 (DB 시도 이름이 "강원특별자치도"·"충북"처럼 제각각이라 둘 다 찾는다). */
+    private static final Map<String, String> SIDO_ALIASES = Map.of(
+            "충청북도", "충북", "충청남도", "충남", "경상북도", "경북", "경상남도", "경남",
+            "전라북도", "전북", "전라남도", "전남");
+
+    /**
+     * LLM 이 "강원도", "부산 해운대", "강원도 설악산"처럼 문장 속 이름을 그대로 주면 그대로는 못 찾는다.
+     * 이름 그대로 → 행정 구역 꼬리(도·특별자치도·광역시 등)를 뗀 이름 → 띄어쓴 낱말(뒤에서부터, 더 좁은 곳 먼저) 순서로 찾는다.
+     */
     private CriteriaDraftConverter.Resolved resolve(String countryCode, String name) {
+        for (String candidate : placeCandidates(name)) {
+            CriteriaDraftConverter.Resolved r = resolveOne(countryCode, candidate);
+            if (r != null) return r;
+        }
+        String[] words = name.trim().split("\\s+");
+        for (int i = words.length - 1; words.length > 1 && i >= 0; i--) {
+            for (String candidate : placeCandidates(words[i])) {
+                CriteriaDraftConverter.Resolved r = resolveOne(countryCode, candidate);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    static List<String> placeCandidates(String name) {
+        String n = name.trim();
+        List<String> out = new ArrayList<>(List.of(n));
+        if (SIDO_ALIASES.containsKey(n)) out.add(SIDO_ALIASES.get(n));
+        for (String tail : List.of("특별자치도", "특별자치시", "특별시", "광역시", "도")) {
+            if (n.length() > tail.length() + 1 && n.endsWith(tail)) {
+                out.add(n.substring(0, n.length() - tail.length()));
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** 국내는 시도 → 구군 순서로, 해외는 도시 이름으로 찾는다. 나라 코드가 틀려도 이름으로 한 번 더 찾는다. */
+    private CriteriaDraftConverter.Resolved resolveOne(String countryCode, String name) {
         if (countryCode == null || "KR".equals(countryCode)) {
             PlaceRow sido = dao.findSido(name);
             if (sido != null) return resolved(sido);
