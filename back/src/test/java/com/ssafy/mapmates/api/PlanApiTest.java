@@ -133,6 +133,46 @@ class PlanApiTest {
     // ---- B3 등록 · B2 상세 ----
 
     @Test
+    void 해외_핀_두_개를_저장하고_재조회해도_시간대와_좌표를_유지한다() {
+        User me = join();
+        var first = item(null, 0, museum, "2026-12-28T10:00:00", "2026-12-28T11:00:00");
+        var second = item(null, 1, museum, "2026-12-28T12:00:00", "2026-12-28T13:00:00");
+        first.remove("attractionNo");
+        second.remove("attractionNo");
+        first.put("pin", Map.of("title", "마드리드 광장", "lat", 40.415, "lng", -3.707));
+        second.put("pin", Map.of("title", "프라도 미술관", "lat", 40.413, "lng", -3.692));
+        var body = plan(List.of(first, second));
+        body.remove("areaCode");
+        body.put("countryCode", "ES");
+        body.put("currency", "EUR");
+        body.put("timeZone", "Asia/Seoul");
+        assertThat(call(HttpMethod.POST, "/api/plans", me, body).code()).isEqualTo("PLAN_REGION_INVALID");
+        body.put("timeZone", "Europe/Madrid");
+        var saved = call(HttpMethod.POST, "/api/plans", me, body);
+        assertThat(saved.status()).isEqualTo(200);
+        var detail = call(HttpMethod.GET, "/api/plans/" + saved.planId(), me, null);
+        assertThat(detail.body()).containsEntry("countryCode", "ES").containsEntry("timeZone", "Europe/Madrid");
+        assertThat(detail.items()).hasSize(2);
+        assertThat(detail.items().get(0)).containsEntry("placeName", "마드리드 광장").containsEntry("lng", -3.707);
+        assertThat(detail.items().get(1)).containsEntry("placeName", "프라도 미술관").containsEntry("startAt", "2026-12-28T12:00:00");
+        var lookup = call(HttpMethod.GET, "/api/attractions?countryCode=ES&keyword=마드리드", me, null);
+        assertThat(lookup.items()).noneMatch(it -> it.get("attractionNo").equals(detail.items().get(0).get("attractionNo")));
+        first.remove("pin");
+        first.put("attractionNo", detail.items().get(0).get("attractionNo"));
+        assertThat(call(HttpMethod.POST, "/api/plans", join(), body).code()).isEqualTo("PLACE_NOT_FOUND");
+        first.put("id", detail.items().get(0).get("planItemId"));
+        body.put("version", detail.body().get("version"));
+        body.put("items", List.of(first));
+        String path = "/api/plans/" + saved.planId();
+        var updated = call(HttpMethod.PUT, path, me, body);
+        assertThat(updated.status()).isEqualTo(200);
+        assertThat(updated.items()).hasSize(1);
+        call(HttpMethod.DELETE, path, me, null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attractions WHERE no IN (?,?)", Integer.class,
+                first.get("attractionNo"), detail.items().get(1).get("attractionNo"))).isZero();
+    }
+
+    @Test
     void 일정을_만들면_현지_시각과_날짜별_순서로_돌려준다() {
         User me = join();
         Res res = createDefault(me);

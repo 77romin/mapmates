@@ -11,8 +11,9 @@
     <select id="findById" resultType="com.ssafy.mapmates.dto.plan.Plan">
         SELECT p.id, p.member_id, p.title, p.start_date, p.end_date, p.memo, p.city_id, p.area_code,
                p.si_gun_gu_code, p.time_zone, p.currency, p.version, p.created_at_utc,
-               mp.id AS post_id
+               mp.id AS post_id, COALESCE(c.country_code, 'KR') AS country_code
         FROM plans p
+        LEFT JOIN cities c ON c.city_id = p.city_id
         LEFT JOIN mate_posts mp ON mp.plan_id = p.id
         WHERE p.id = #{id}
     </select>
@@ -127,9 +128,37 @@
 
     <select id="findExistingAttractionNos" resultType="int">
         SELECT no FROM attractions
-        WHERE no IN
+        WHERE (source != 'PLAN_PIN' OR external_id LIKE CONCAT(#{memberId}, ':%')) AND no IN
         <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
     </select>
+
+    <delete id="deleteUnusedPins">
+        DELETE FROM attractions WHERE source = 'PLAN_PIN' AND external_id LIKE CONCAT(#{memberId}, ':%')
+          AND no IN <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
+          AND NOT EXISTS (SELECT 1 FROM plan_items pi WHERE pi.attraction_no = attractions.no)
+    </delete>
+
+    <insert id="ensureCountry">
+        INSERT INTO countries (country_code, name_ko, name_en) VALUES (#{code}, #{ko}, #{en})
+        ON DUPLICATE KEY UPDATE country_code = #{code}
+    </insert>
+    <!-- 기존 도시를 덮어쓰지 않고, 도시가 정해지지 않은 해외 여행은 국가와 시간대별로 묶는다. -->
+    <insert id="ensureRegion">
+        INSERT INTO cities (country_code, name_ko, name_en, latitude, longitude, time_zone)
+        VALUES (#{code}, #{name}, CONCAT('zone:', #{zone}), #{lat}, #{lng}, #{zone})
+        ON DUPLICATE KEY UPDATE country_code = #{code}
+    </insert>
+    <select id="findRegion" resultType="int">
+        SELECT city_id FROM cities WHERE country_code = #{code} AND name_en = CONCAT('zone:', #{zone})
+    </select>
+    <insert id="insertPins" useGeneratedKeys="true" keyProperty="pins.attractionNo" keyColumn="no">
+        INSERT INTO attractions (title, latitude, longitude, country_code, city_id, area_code, source, external_id)
+        VALUES
+        <foreach collection="pins" item="pin" separator=",">
+            (#{pin.placeName}, #{pin.latitude}, #{pin.longitude}, #{code}, #{plan.cityId}, #{plan.areaCode},
+             'PLAN_PIN', CONCAT(#{plan.memberId}, ':', UUID()))
+        </foreach>
+    </insert>
 
     <select id="findCity" resultType="com.ssafy.mapmates.dto.plan.CityRow">
         SELECT city_id, country_code, time_zone FROM cities WHERE city_id = #{cityId}

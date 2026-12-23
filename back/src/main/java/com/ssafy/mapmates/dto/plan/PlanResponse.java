@@ -8,6 +8,7 @@ public record PlanResponse(
         int planId,
         String title,
         Integer cityId,
+        String countryCode,
         Integer areaCode,
         Integer siGunGuCode,
         LocalDate startDate,

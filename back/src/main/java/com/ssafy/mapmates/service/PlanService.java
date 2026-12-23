@@ -48,6 +48,7 @@ public class PlanService {
     static final String DEFAULT_CURRENCY = "KRW";
 
     private final PlanDao planDao;
+    private final PlanCountries countries;
     private final ApplicationEventPublisher events;
 
     /** B1 내 일정 목록 */
@@ -69,11 +70,11 @@ public class PlanService {
     /** B3 일정 등록 */
     @Transactional
     public PlanResponse create(int memberId, PlanRequest req) {
-        Plan plan = toPlan(req);
+        Plan plan = resolveRegion(req);
         plan.setMemberId(memberId);
         String country = applyRegion(plan);
         List<PlanItem> items = toItems(req.items(), plan);
-        checkPlaces(items, country);
+        savePlaces(plan, items, country);
 
         planDao.insert(plan);
         items.forEach(it -> it.setPlanId(plan.getId()));
@@ -88,7 +89,7 @@ public class PlanService {
         if (req.version() == null) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "수정할 때는 version 을 함께 보내 주세요");
         }
-        Plan plan = toPlan(req);
+        Plan plan = resolveRegion(req);
         plan.setId(planId);
         plan.setMemberId(memberId);
         plan.setVersion(req.version());
@@ -97,7 +98,7 @@ public class PlanService {
             throw new ApiException(ErrorCode.PLAN_POST_FIXED);
         }
         List<PlanItem> items = toItems(req.items(), plan);
-        checkPlaces(items, country);
+        savePlaces(plan, items, country);
 
         // version 이 맞을 때만 고친다. 먼저 고친 사람이 있으면 0 줄이 바뀐다.
         // 이 UPDATE 가 일정 줄을 잠가서, 끝날 때까지 같은 일정에 동행 요청(D1)이 끼어들지 못한다.
@@ -135,6 +136,10 @@ public class PlanService {
         }
         if (!toUpdate.isEmpty()) planDao.updateItems(toUpdate);
         if (!toInsert.isEmpty()) planDao.insertItems(toInsert);
+        Set<Integer> removed = new HashSet<>();
+        before.values().forEach(it -> removed.add(it.getAttractionNo()));
+        items.forEach(it -> removed.remove(it.getAttractionNo()));
+        if (!removed.isEmpty()) planDao.deleteUnusedPins(removed, memberId);
         // 모집글이 붙은 일정에서 열린 일정을 지우거나 비공개로 바꿨으면, 모집글이 열린 일정 없이 OPEN 으로 남지 않게 한다
         if (saved.getPostId() != null) events.publishEvent(new PlanItemsChangedEvent(planId));
         return toResponse(planDao.findById(planId));
@@ -145,7 +150,9 @@ public class PlanService {
     public void delete(int memberId, int planId) {
         Plan plan = findOwned(memberId, planId);
         if (plan.getPostId() != null) throw new ApiException(ErrorCode.PLAN_HAS_POST);
+        var places = planDao.findItems(planId).stream().map(PlanItem::getAttractionNo).toList();
         planDao.delete(planId);
+        if (!places.isEmpty()) planDao.deleteUnusedPins(places, memberId);
     }
 
     // ---------------------------------------------------------------------
@@ -171,11 +178,24 @@ public class PlanService {
         return plan;
     }
 
+    private Plan resolveRegion(PlanRequest req) {
+        Plan plan = toPlan(req);
+        if (req.cityId() == null && req.countryCode() != null) {
+            var country = countries.require(req.countryCode(), req.timeZone());
+            var zone = country.zones().stream().filter(z -> z.id().equals(req.timeZone())).findFirst().orElseThrow();
+            planDao.ensureCountry(country.code(), country.label(), country.english());
+            planDao.ensureRegion(country.code(), country.label(), zone.id(), zone.lat(), zone.lng());
+            plan.setCityId(planDao.findRegion(country.code(), zone.id()));
+        }
+        return plan;
+    }
+
     /** 요청의 일정 정보 부분을 검사하고 Plan 으로 바꾼다. */
     static Plan toPlan(PlanRequest req) {
-        boolean overseas = req.cityId() != null;
+        boolean overseas = req.cityId() != null || req.countryCode() != null;
         boolean domestic = req.areaCode() != null;
-        if (overseas == domestic || (req.siGunGuCode() != null && !domestic)) {
+        if (overseas == domestic || (req.siGunGuCode() != null && !domestic)
+                || (req.cityId() != null && req.countryCode() != null)) {
             throw new ApiException(ErrorCode.PLAN_REGION_INVALID);
         }
         if (req.endDate().isBefore(req.startDate())) throw new ApiException(ErrorCode.PLAN_PERIOD_INVALID);
@@ -212,7 +232,17 @@ public class PlanService {
             it.setId(r.id());
             it.setDayNo((int) ChronoUnit.DAYS.between(plan.getStartDate(), day) + 1);
             it.setSeq(r.seq());
-            it.setAttractionNo(r.attractionNo());
+            if ((r.attractionNo() == null) == (r.pin() == null)) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST, "기존 장소나 새 핀 중 하나를 골라 주세요");
+            }
+            if (r.pin() != null) {
+                it.setPlaceName(r.pin().title().strip());
+                it.setLatitude(r.pin().lat());
+                it.setLongitude(r.pin().lng());
+            } else {
+                if (r.attractionNo() <= 0) throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
+                it.setAttractionNo(r.attractionNo());
+            }
             it.setStartAtUtc(toUtc(r.startAt(), zone));
             it.setEndAtUtc(toUtc(r.endAt(), zone));
             it.setTimeZone(plan.getTimeZone());
@@ -250,11 +280,13 @@ public class PlanService {
     }
 
     /** 장소가 실제로 있고, 일정과 같은 나라인지 본다. */
-    private void checkPlaces(List<PlanItem> items, String countryCode) {
+    private void savePlaces(Plan plan, List<PlanItem> items, String countryCode) {
+        List<PlanItem> pins = items.stream().filter(it -> it.getAttractionNo() == 0).toList();
+        if (!pins.isEmpty()) planDao.insertPins(pins, plan, countryCode);
         Set<Integer> nos = new HashSet<>();
         items.forEach(it -> nos.add(it.getAttractionNo()));
         if (nos.isEmpty()) return;
-        if (planDao.findExistingAttractionNos(nos).size() != nos.size()) {
+        if (planDao.findExistingAttractionNos(nos, plan.getMemberId()).size() != nos.size()) {
             throw new ApiException(ErrorCode.PLACE_NOT_FOUND);
         }
         if (planDao.countAttractionsOutside(nos, countryCode) > 0) {
@@ -289,7 +321,7 @@ public class PlanService {
                         toLocal(it.getStartAtUtc(), zone), toLocal(it.getEndAtUtc(), zone), it.getActivityType(),
                         it.getCost(), it.isCostKnown(), it.isPublicItem(), it.isOpen(), it.isLocked(), it.getMemo()))
                 .toList();
-        return new PlanResponse(plan.getId(), plan.getTitle(), plan.getCityId(), plan.getAreaCode(),
+        return new PlanResponse(plan.getId(), plan.getTitle(), plan.getCityId(), plan.getCountryCode(), plan.getAreaCode(),
                 plan.getSiGunGuCode(), plan.getStartDate(), plan.getEndDate(), plan.getTimeZone(), plan.getCurrency(),
                 plan.getMemo(), plan.getVersion(), plan.getPostId(),
                 utcText(plan.getCreatedAtUtc()), items);

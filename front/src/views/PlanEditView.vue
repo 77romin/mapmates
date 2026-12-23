@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import PlanCountry from '@/components/PlanCountry.vue'
 import GeoMap from '@/components/map/GeoMap.vue'
 import { attractionApi, planApi } from '@/api/plan'
 import { useToastStore } from '@/stores/toast'
@@ -10,7 +11,7 @@ import { CURRENCY_BY_COUNTRY, SIDOS, daysBetween, formatDay, formatDistance, tod
 
 /**
  * 일정 만들기·고치기 (S05). 날짜별로 장소와 방문 시간을 담고 지도에서 경로를 본다 (B2~B4, B6, B7).
- * 방문 시각은 여행지 현지 시각이다. 해외 일정의 도시는 처음 담은 장소의 도시로 정한다.
+ * 방문 시각은 여행지 현지 시각이다. 해외 일정은 선택한 나라와 시간대를 기준으로 한다.
  */
 const route = useRoute()
 const router = useRouter()
@@ -19,7 +20,7 @@ const toast = useToastStore()
 const ABROAD = COUNTRIES.filter((c) => c.code !== 'KR')
 const planId = computed(() => (route.params.planId ? Number(route.params.planId) : null))
 
-const form = reactive({ title: '', kind: 'KR', areaCode: 1, countryCode: 'JP', cityId: null, startDate: '', endDate: '', description: '', version: null })
+const form = reactive({ title: '', kind: 'KR', areaCode: 1, countryCode: 'JP', timeZone: 'Asia/Tokyo', savedCurrency: '', cityId: null, startDate: '', endDate: '', description: '', version: null })
 const items = ref([])
 const postId = ref(null)
 const loading = ref(false)
@@ -30,7 +31,21 @@ const dirty = ref(false)
 const showInfo = ref(true)
 let seq = 0
 
-const currency = computed(() => (form.kind === 'KR' ? 'KRW' : CURRENCY_BY_COUNTRY[form.countryCode] || 'KRW'))
+const countries = ref([])
+const catalogError = ref(false)
+const country = computed(() => countries.value.find(c => c.code === form.countryCode))
+async function loadCountries() {
+  catalogError.value = false
+  try {
+    countries.value = await planApi.countries()
+  } catch {
+    catalogError.value = true
+  }
+}
+function chooseCountry(c) {
+  Object.assign(form, { countryCode: c.code, timeZone: c.zones[0].id, cityId: null, savedCurrency: '' })
+}
+const currency = computed(() => (form.kind === 'KR' ? 'KRW' : form.savedCurrency || country.value?.currency || CURRENCY_BY_COUNTRY[form.countryCode] || 'KRW'))
 const days = computed(() => daysBetween(form.startDate, form.endDate))
 const day = ref('')
 watch(days, (list) => {
@@ -63,7 +78,8 @@ async function load() {
     Object.assign(form, {
       title: p.title, startDate: p.startDate, endDate: p.endDate, description: p.description || '', version: p.version,
       cityId: p.cityId, kind: p.cityId ? 'ABROAD' : 'KR', areaCode: p.areaCode || 1,
-      countryCode: ABROAD.find((c) => c.timeZone === p.timeZone)?.code || 'JP',
+      timeZone: p.cityId ? p.timeZone : 'Asia/Tokyo', savedCurrency: p.cityId ? p.currency : '',
+      countryCode: p.cityId ? (p.countryCode || ABROAD.find(c => c.timeZone === p.timeZone)?.code || 'JP') : 'JP',
     })
     postId.value = p.postId
     items.value = p.items.map(fromResponse)
@@ -76,6 +92,7 @@ async function load() {
   }
 }
 onMounted(load)
+onMounted(loadCountries)
 watch([form, items], () => (dirty.value = true), { deep: true })
 
 onBeforeRouteLeave(() => (!dirty.value || saving.value ? true : window.confirm('저장하지 않은 내용이 있어요. 나갈까요?')))
@@ -108,29 +125,62 @@ const keyword = ref('')
 const results = ref([])
 const searching = ref(false)
 const searchError = ref('')
+let searchId = 0
 async function search() {
+  const id = ++searchId
+  results.value = []
   searchError.value = ''
-  if (!keyword.value.trim()) {
+  const query = keyword.value.trim()
+  if (!query) {
     searchError.value = '찾을 장소 이름을 적어 주세요'
     return
   }
   searching.value = true
+  const abroad = form.kind === 'ABROAD'
+  const region = abroad ? { countryCode: form.countryCode } : { areaCode: form.areaCode }
   try {
-    const params = { keyword: keyword.value.trim(), size: 20 }
-    if (form.kind === 'KR') params.areaCode = form.areaCode
-    // 도시가 정해진 뒤에는 그 도시 안에서만 찾는다. 다른 도시 장소를 담으면 저장할 때 PLAN_PLACE_REGION_MISMATCH 가 난다
-    else if (form.cityId) params.cityId = form.cityId
-    else params.countryCode = form.countryCode
-    const res = await attractionApi.search(params)
-    results.value = res.items
-    if (!res.items.length) searchError.value = '찾는 장소가 없어요. 다른 이름으로 찾아보세요'
-  } catch (e) {
-    searchError.value = e.message
+    const res = await attractionApi.search({ keyword: query, size: 20, ...region }).catch(e => {
+      if (!abroad) throw e
+      return { items: [] }
+    })
+    if (id !== searchId) return
+    const places = abroad && !res.items.length
+      ? await attractionApi.overseas(query, region.countryCode, AbortSignal.timeout(7000))
+      : res.items
+    if (id !== searchId) return
+    results.value = places
+    if (!places.length) searchError.value = abroad
+      ? '영문이나 현지 이름으로 다시 찾거나 지도에 핀을 찍어 주세요.'
+      : '다른 이름으로 찾거나 지도에 핀을 찍어 주세요.'
+  } catch {
+    if (id === searchId) searchError.value = '장소 검색에 연결하지 못했어요. 지도에서 직접 핀을 찍을 수 있어요.'
   } finally {
-    searching.value = false
+    if (id === searchId) searching.value = false
   }
 }
-watch(() => [form.kind, form.areaCode, form.countryCode], () => (results.value = []))
+const geo = ref(null)
+const picking = ref(false)
+const draftPin = ref(null)
+const pinName = ref('')
+function cancelPin() {
+  picking.value = false
+  draftPin.value = null
+  pinName.value = ''
+}
+watch(day, cancelPin)
+watch([() => form.kind, () => form.areaCode, () => form.countryCode], () => {
+  ++searchId
+  searching.value = false
+  results.value = []
+  searchError.value = keyword.value = ''
+  cancelPin()
+})
+watch([country, () => form.timeZone, () => form.kind], () => {
+  if (dayItems.value.length) return
+  if (form.kind === 'KR') return geo.value?.resetView()
+  const zone = country.value?.zones.find(z => z.id === form.timeZone)
+  if (zone) geo.value?.moveTo(zone.lat, zone.lng, 7)
+}, { flush: 'post' })
 
 function add(a) {
   if (!day.value) {
@@ -142,9 +192,13 @@ function add(a) {
   const it = {
     key: ++seq, id: null, attractionNo: a.attractionNo, placeName: a.title, imageUrl: a.imageUrl, lat: a.lat, lng: a.lng,
     date: day.value, start: fromMin(startMin), end: fromMin(startMin + 60), endRaw: null,
-    activityType: '', cost: '', isPublic: true, memo: '', locked: false,
+    activityType: '', cost: '', isPublic: !a.manual, memo: '', locked: false,
   }
-  if (form.kind === 'ABROAD' && !form.cityId && a.cityId) form.cityId = a.cityId
+  if (!a.attractionNo) it.pin = { title: a.title, lat: a.lat, lng: a.lng }
+  if (form.kind === 'ABROAD' && !form.cityId && a.cityId && country.value?.zones.length === 1) form.cityId = a.cityId
+  cancelPin()
+  results.value = []
+  keyword.value = ''
   items.value.push(it)
   activeKey.value = it.key
   toast.ok(`${formatDay(day.value)}에 ${a.title}을(를) 담았어요`)
@@ -212,6 +266,7 @@ function body() {
   return {
     title: form.title.trim(),
     cityId: form.kind === 'ABROAD' ? form.cityId : null,
+    ...(form.kind === 'ABROAD' && !form.cityId ? { countryCode: form.countryCode, timeZone: form.timeZone } : {}),
     areaCode: form.kind === 'KR' ? form.areaCode : null,
     startDate: form.startDate,
     endDate: form.endDate,
@@ -222,7 +277,7 @@ function body() {
       seqOfDay[it.date] = (seqOfDay[it.date] ?? -1) + 1
       const endAt = it.endRaw || (it.end === '00:00' ? nextDay(it.date) + 'T00:00' : `${it.date}T${it.end}`)
       return {
-        id: it.id, seq: seqOfDay[it.date], attractionNo: it.attractionNo, startAt: `${it.date}T${it.start}`, endAt,
+        id: it.id, seq: seqOfDay[it.date], attractionNo: it.attractionNo, pin: it.pin, startAt: `${it.date}T${it.start}`, endAt,
         activityType: it.activityType || null, cost: it.cost === '' ? 0 : Number(it.cost), costKnown: it.cost !== '',
         isPublic: it.isPublic, memo: it.memo.trim() || null,
       }
@@ -239,7 +294,7 @@ function check() {
   if (!form.title.trim()) return '여행 제목을 입력해 주세요'
   if (!form.startDate || !form.endDate) return '여행 기간을 골라 주세요'
   if (form.endDate < form.startDate) return '여행 종료일은 시작일과 같거나 뒤여야 해요'
-  if (form.kind === 'ABROAD' && !form.cityId) return '해외 일정은 장소를 하나 이상 담아야 도시가 정해져요'
+  if (form.kind === 'ABROAD' && !form.cityId && !country.value) return '여행할 나라를 선택해 주세요'
   if (problems.value.length) return problems.value[0]
   return ''
 }
@@ -254,6 +309,7 @@ async function save() {
   try {
     const res = planId.value ? await planApi.update(planId.value, body()) : await planApi.create(body())
     form.version = res.version
+    form.cityId = res.cityId
     postId.value = res.postId
     items.value = res.items.map(fromResponse)
     toast.ok('일정을 저장했어요')
@@ -301,16 +357,20 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
           <input id="pl-title" v-model="form.title" class="form-control mb-3" maxlength="100" placeholder="예: 교토 단풍 3일" />
 
           <div class="mm-seg mb-2" role="group" aria-label="국내 또는 해외">
-            <button type="button" :class="{ on: form.kind === 'KR' }" :disabled="!!postId" @click="form.kind = 'KR'; form.cityId = null">국내</button>
-            <button type="button" :class="{ on: form.kind === 'ABROAD' }" :disabled="!!postId" @click="form.kind = 'ABROAD'">해외</button>
+            <button type="button" :class="{ on: form.kind === 'KR' }" :disabled="!!postId || items.length > 0" @click="form.kind = 'KR'; form.cityId = null; form.savedCurrency = ''">국내</button>
+            <button type="button" :class="{ on: form.kind === 'ABROAD' }" :disabled="!!postId || items.length > 0" @click="form.kind = 'ABROAD'">해외</button>
           </div>
           <select v-if="form.kind === 'KR'" v-model.number="form.areaCode" class="form-select mb-1" aria-label="여행할 시도" :disabled="!!postId">
             <option v-for="s in SIDOS" :key="s.code" :value="s.code">{{ s.label }}</option>
           </select>
-          <select v-else v-model="form.countryCode" class="form-select mb-1" aria-label="여행할 나라" :disabled="!!postId || items.length > 0"
-            @change="form.cityId = null">
-            <option v-for="c in ABROAD" :key="c.code" :value="c.code">{{ c.label }}</option>
-          </select>
+          <template v-else>
+            <button v-if="catalogError" type="button" class="btn mm-btn-quiet" @click="loadCountries">나라 목록 다시 불러오기</button>
+            <PlanCountry v-else :countries="countries" :selected="form.countryCode" :disabled="!!postId || items.length > 0" @select="chooseCountry" />
+            <select v-if="country?.zones.length > 1" v-model="form.timeZone" class="form-select mt-2" aria-label="현지 시간대"
+              :disabled="!!postId || items.length > 0" @change="form.cityId = null">
+              <option v-for="z in country.zones" :key="z.id" :value="z.id">{{ z.id.replaceAll('_', ' ') }}</option>
+            </select>
+          </template>
           <p class="form-text mb-3">
             <template v-if="postId">모집글이 있는 일정은 여행지를 바꿀 수 없어요.</template>
             <template v-else-if="form.kind === 'ABROAD'">방문 시각은 그 나라 현지 시각이에요. 비용은 {{ currency }}로 적어요.</template>
@@ -342,13 +402,15 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
         <form class="search" role="search" @submit.prevent="search">
           <label class="visually-hidden" for="pl-keyword">장소 찾기</label>
           <div class="input-group">
-            <input id="pl-keyword" v-model="keyword" class="form-control" placeholder="장소 이름으로 찾기" />
+            <input id="pl-keyword" v-model="keyword" class="form-control" :placeholder="form.kind === 'KR' ? '장소 이름으로 찾기' : '장소 검색 · 영문 또는 현지 이름 추천'" />
             <button type="submit" class="btn mm-btn-quiet" :disabled="searching"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">찾기</span></button>
           </div>
+          <small v-if="form.kind === 'ABROAD'" class="text-secondary">해외 검색 · Photon © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
+          <p v-if="searching" role="status" class="small mt-2 mb-0">장소를 찾고 있어요…</p>
           <p v-if="searchError" class="small text-secondary mt-2 mb-0" role="status">{{ searchError }}</p>
         </form>
         <ul v-if="results.length" class="results list-unstyled m-0" aria-label="찾은 장소">
-          <li v-for="a in results" :key="a.attractionNo" class="mm-item pick" @click="add(a)">
+          <li v-for="(a, i) in results" :key="a.attractionNo || i" class="mm-item pick" @click="add(a)">
             <img v-if="a.imageUrl" :src="a.imageUrl" alt="" class="mm-thumb small-thumb" loading="lazy" />
             <span v-else class="mm-thumb small-thumb"><i class="bi bi-image" aria-hidden="true"></i></span>
             <div class="min-w-0 flex-grow-1">
@@ -432,7 +494,21 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
     </section>
 
     <div class="mm-map">
-      <GeoMap :points="mapPoints" :line="dayItems.every(located)" :active-id="activeKey" @select="focus" />
+      <GeoMap ref="geo" :picking="picking" :draft-pin="draftPin" @pick="draftPin = $event" :points="mapPoints" :line="dayItems.every(located)" :active-id="activeKey" @select="focus" />
+      <button type="button" class="pin-toggle" :aria-pressed="picking" :disabled="!day || saving"
+        @click="picking ? cancelPin() : picking = true">
+        <i class="bi bi-geo-alt-fill"></i> {{ picking ? '핀 지정 취소' : '지도에 핀 찍기' }}
+      </button>
+      <div v-if="picking" class="pin-panel" @keydown.esc="cancelPin">
+        <strong v-if="!draftPin" role="status">지도에서 원하는 위치를 눌러 주세요</strong>
+        <form v-else @submit.prevent="pinName.trim() && add({ ...draftPin, title: pinName.trim(), manual: true })">
+          <small>비공개로 추가 · {{ draftPin.lat.toFixed(5) }}, {{ draftPin.lng.toFixed(5) }}</small>
+          <div class="d-flex gap-2 mt-1">
+            <input v-model="pinName" class="form-control" aria-label="핀 이름" placeholder="장소 이름" maxlength="150" required />
+            <button type="submit" class="btn btn-coral text-nowrap" :disabled="!pinName.trim()">일정에 담기</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 </template>
@@ -451,7 +527,12 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
 .mm-panel { border: 0; width: 39%; min-width: 350px; }
 .mm-panel-body { scrollbar-width: thin; }
 #plan-title { font-family: inherit; font-size: 24px; font-weight: 800; letter-spacing: -.035em; }
-.mm-map { overflow: hidden; border-radius: 20px; }
+.pin-toggle, .pin-panel { position: absolute; z-index: 500; background: white; box-shadow: 0 4px 18px #162b4226; font-size: .88rem; }
+.pin-toggle { top: 14px; right: 14px; border: 0; border-radius: 24px; padding: 11px 16px; font-weight: 700; }
+.pin-toggle i { color: var(--mm-coral-dark); }
+.pin-toggle[aria-pressed=true] { background: #222; color: white; }
+.pin-panel { bottom: 24px; left: 50%; transform: translateX(-50%); border-radius: 16px; width: min(380px, 94%); padding: 12px; text-align: center; }
+.mm-map { position: relative; overflow: hidden; border-radius: 20px; }
 .day-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0; }
 .day-tabs button { flex: none; display: grid; text-align: left; padding: 9px 15px; border: none; border-radius: 13px; background: var(--mm-surface); }
 .day-no { font-size: 15px; font-weight: 700; }

@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * 일정 등록(B3)·수정(B4) 본문. 일정 항목은 통째로 보낸다.
- * 해외는 cityId, 국내는 areaCode(필요하면 siGunGuCode)로 여행지를 정한다 (D43).
+ * 해외는 cityId 또는 countryCode와 timeZone, 국내는 areaCode(필요하면 siGunGuCode)로 여행지를 정한다.
  * 날짜와 방문 시각은 여행지 현지 기준이고, 서버가 여행지 시간대(해외는 도시의 time_zone, 국내는 Asia/Seoul)로 UTC 로 바꿔 저장한다.
  */
 public record PlanRequest(
@@ -19,6 +19,8 @@ public record PlanRequest(
         @Size(max = 100, message = "여행 제목은 100자까지 쓸 수 있어요") String title,
 
         Integer cityId,
+        String countryCode,
+        String timeZone,
         Integer areaCode,
         Integer siGunGuCode,
 
