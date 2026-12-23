@@ -260,7 +260,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       </template>
     </section>
 
-    <MatePostPopup v-if="opened" :post-id="opened.postId" :match-result-id="opened.resultId" @close="opened = null" />
+    <!-- 이 층은 pointer-events: none 이라, 팝업을 안에 두면 클릭과 스크롤이 뒤 화면으로 빠진다. body 로 옮겨 그린다. -->
+    <Teleport to="body">
+      <MatePostPopup v-if="opened" :post-id="opened.postId" :match-result-id="opened.resultId" @close="opened = null" />
+    </Teleport>
   </div>
 </template>
 
