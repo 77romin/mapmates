@@ -150,7 +150,7 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
 
   <div v-else-if="post" class="post" :class="{ compact }">
     <div class="main min-w-0">
-      <div v-if="post.coverImageUrl && !coverBroken" class="cover"><img :src="imageUrl(post.coverImageUrl)" alt="" @error="coverBroken = true" /></div>
+      <div v-if="post.coverImageUrl && !post.coverImageUrl.endsWith('/default.png') && !coverBroken" class="cover"><img :src="imageUrl(post.coverImageUrl)" alt="" @error="coverBroken = true" /></div>
       <div class="chips">
         <span class="badge rounded-pill" :class="post.status === 'OPEN' ? 'badge-soft' : 'badge-ink'">{{ postStatusLabel(post.status) }}</span>
         <span v-if="post.cityName" class="badge rounded-pill badge-ink"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ post.cityName }}</span>
