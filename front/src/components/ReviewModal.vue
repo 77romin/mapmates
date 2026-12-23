@@ -1,3 +1,8 @@
+<script>
+// 평가를 쓰다가 신고 창으로 넘어가면 이 창이 닫힌다. 다시 열었을 때 이어 쓰도록 쓰던 내용을 동행별로 잠깐 들고 있는다.
+const drafts = new Map()
+</script>
+
 <script setup>
 import { reactive, ref } from 'vue'
 import BaseModal from '@/components/BaseModal.vue'
@@ -14,7 +19,12 @@ const ITEMS = [
   { key: 'participation', label: '일정에 적극적이었나요?' },
   { key: 'rejoin', label: '다시 함께하고 싶나요?' },
 ]
-const form = reactive({ promise: 0, manner: 0, communication: 0, participation: 0, rejoin: 0, comment: '' })
+const form = reactive({ promise: 0, manner: 0, communication: 0, participation: 0, rejoin: 0, comment: '', ...drafts.get(props.companion.applicationId) })
+
+function toReport() {
+  drafts.set(props.companion.applicationId, { ...form })
+  emit('report')
+}
 const error = ref('')
 const sending = ref(false)
 
@@ -26,7 +36,9 @@ async function submit() {
   sending.value = true
   error.value = ''
   try {
-    emit('done', await companionApi.review(props.companion.applicationId, { ...form }))
+    const res = await companionApi.review(props.companion.applicationId, { ...form })
+    drafts.delete(props.companion.applicationId)
+    emit('done', res)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -57,7 +69,7 @@ async function submit() {
 
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
       <div class="d-flex align-items-center justify-content-end gap-2">
-        <button v-if="!companion.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary p-0 me-auto" @click="emit('report')">문제가 있었다면 신고하기</button>
+        <button v-if="!companion.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary p-0 me-auto" @click="toReport">문제가 있었다면 신고하기</button>
         <button type="button" class="btn mm-btn-quiet" @click="emit('close')">닫기</button>
         <button type="submit" class="btn btn-coral" :disabled="sending">평가 남기기</button>
       </div>
