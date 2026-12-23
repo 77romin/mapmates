@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '@/components/AvatarImage.vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -47,6 +48,7 @@ async function logout() {
       <RouterLink to="/" aria-label="너랑 갈.지도 홈" @click="open = false">
         <img src="/logo-wordmark.png" alt="너랑 갈.지도" class="brand-img" />
       </RouterLink>
+      <NotificationBell v-if="auth.isLogin && !auth.needsSignup" class="noti" />
       <button ref="toggle" class="toggle" type="button" aria-controls="mmNav" :aria-expanded="open"
         :aria-label="open ? '메뉴 닫기' : '메뉴 열기'" @click="open = !open">
         <i class="bi" :class="open ? 'bi-x-lg' : 'bi-list'" aria-hidden="true"></i>
@@ -89,6 +91,11 @@ async function logout() {
 .brand-img { display: block; height: 29px; }
 .toggle, .destination i { display: none; }
 .panel { display: contents; }
+/* 메뉴 → 종 → 프로필 순서. 종은 좁은 화면에서도 접힌 메뉴 밖에 보인다 */
+.links { order: 1; }
+.noti { order: 2; margin-right: -10px; }
+.account { order: 3; }
+.login { order: 4; }
 .links { margin: 0 auto 0 clamp(10px, 2vw, 32px); gap: clamp(20px, 2.1vw, 34px); }
 .destination { min-height: 44px; color: var(--mm-muted); font-weight: 600; }
 .destination span { position: relative; }
@@ -112,6 +119,7 @@ async function logout() {
   .brand-img { height: 25px; }
   .toggle { display: grid; place-items: center; order: 1; width: 44px; height: 44px; margin-right: -8px; font-size: 25px; color: var(--mm-ink); }
   .bar > a:first-child { margin-right: auto; }
+  .noti { order: 0; margin-right: 0; }
   .login { padding: 8px 17px; }
   .panel { display: none; position: absolute; top: 100%; inset-inline: 0; background: var(--mm-bg);
     padding: 8px 4% 16px; max-height: calc(100dvh - var(--mm-nav-h)); overflow-y: auto;
