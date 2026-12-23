@@ -38,7 +38,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="allfiles/docs/screens/v3/04_plan.jpg" alt="일정 만들기: 장소별 시각과 비용을 적는 목록과 경로가 그려진 지도" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/11_plan_flow.gif" alt="일정 만들기 흐름: 장소를 이름으로 찾아 지도에서 미리 본 뒤 일정에 담으면 순서대로 경로가 이어진다" /></td>
 <td width="50%"><img src="allfiles/docs/screens/v3/02_mate_detail.jpg" alt="모집글 상세: 여행 경로 지도와 함께할 수 있는 일정, 동행 요청 상태" /></td>
 </tr>
 <tr>
@@ -59,11 +59,11 @@
 <table>
 <tr>
 <td width="50%"><img src="allfiles/docs/screens/v3/03_match.jpg" alt="동행 찾기 결과: 순위와 함께하는 시간, 예상 비용, 맞는 항목 목록" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/05_companions.jpg" alt="동행 관리: 받은 요청 카드와 수락·거절 버튼" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/12_request_flow.gif" alt="동행 요청과 수락 흐름: 모집글에서 같이 갈 일정을 골라 요청을 보내면, 모집자가 받은 요청에서 수락해 확정 동행이 된다" /></td>
 </tr>
 <tr>
 <td align="center">추천 결과와 근거</td>
-<td align="center">받은 요청</td>
+<td align="center">동행 요청과 수락</td>
 </tr>
 </table>
 
@@ -76,16 +76,7 @@
 
 ### AI 챗봇으로 동행 찾기
 
-<table>
-<tr>
-<td width="50%"><img src="allfiles/docs/screens/v3/07_chat.jpg" alt="홈 화면 오른쪽 아래의 캐리어 챗봇 대화창: 여행지와 날짜를 한 가지씩 바꿔 말하면 앞 조건을 이어서 다시 찾고, 맞는 모집글을 카드로 보여 준다" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/08_chat_popup.jpg" alt="챗봇이 찾은 모집글을 누르면 뜨는 팝업: 사진, 여행 경로 지도, 일정, 댓글" /></td>
-</tr>
-<tr>
-<td align="center">대화로 찾기</td>
-<td align="center">모집글 팝업에서 바로 요청</td>
-</tr>
-</table>
+<img src="allfiles/docs/screens/v3/10_chat_flow.gif" alt="캐리어 챗봇 흐름: 캐리어를 눌러 대화창을 열고, 문장으로 찾은 뒤 여행지와 날짜를 하나씩 바꿔 다시 찾고, 모집글 팝업에서 일정을 골라 동행을 요청한다" width="820" />
 
 화면 아래를 돌아다니는 캐리어 캐릭터를 누르면 대화창이 열립니다. 조건 칸을 채우는 대신 대화로 동행을 찾는 입구입니다.
 
@@ -104,7 +95,7 @@
 <table>
 <tr>
 <td width="50%"><img src="allfiles/docs/screens/v3/06_passport.jpg" alt="여행 여권: 등급, 평점, 마일리지, 탐험 기록, 여행 스탬프, 마일리지 내역" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/09_stamp.jpg" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히는 화면" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/13_stamp_flow.gif" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히는 연출" /></td>
 </tr>
 <tr>
 <td align="center">여행 여권</td>
@@ -133,15 +124,7 @@
 
 ## 매칭은 이렇게 계산합니다
 
-```mermaid
-flowchart LR
-    A[조건 입력<br/>또는 말로 찾기] --> B[후보 검색<br/>SQL]
-    B --> C[필수 조건 필터<br/>HC-01~15]
-    C --> D[양방향 점수<br/>A→B, B→A]
-    D --> E[순위]
-    E --> F[근거 생성]
-    F --> G[추천 이유 문장<br/>LLM 또는 템플릿]
-```
+<img src="allfiles/docs/match_flow.png" alt="매칭 계산 흐름: 조건 입력, 후보 검색, 필수 조건 필터(15가지), 양방향 점수(여행 속도 0.30, 예산 0.30, 관심사 0.25, 시작 시간 0.15), 조화평균 순위, 추천 이유. LLM은 문장을 조건 칸으로 옮길 때와 추천 이유를 문장으로 쓸 때만 쓰인다" width="860" />
 
 - **필수 조건을 먼저 거릅니다.** 최대 예산을 넘는지 같은 조건 15가지를 봅니다. 확인할 수 없는 조건은 충족한 것으로 치지 않습니다. 차단한 사이는 후보에서 뺍니다.
 - **네 항목을 0~1로 점수화합니다.** 가중치는 여행 속도 0.30, 예산 0.30, 관심사 0.25, 시작 시간 0.15입니다. 비교할 정보가 없는 항목은 0점으로 치지 않고 계산에서 뺍니다. 비교할 수 있는 항목이 두 개 미만이면 점수를 내지 않습니다.
@@ -168,6 +151,12 @@ flowchart LR
 | EXPLORER | 평가 3건 이상, 보정 점수 60 이상 |
 | BEGINNER | 그 밖 |
 
+## 동행 요청의 상태
+
+<img src="allfiles/docs/app_states.png" alt="동행 요청 상태: 대기에서 모집자가 수락하면 확정, 양쪽이 모두 완료하면 완료가 되어 평가·여권 도장·마일리지로 이어진다. 대기에서는 거절·취소·만료로, 확정에서는 취소·미완료로 끝날 수 있다" width="860" />
+
+요청 하나는 대기 → 확정 → 완료의 길을 갑니다. 만료와 미완료는 사람이 누르지 않아도 아래의 자동 작업이 처리합니다.
+
 ## 자동으로 도는 작업
 
 정해진 시각에 서버가 돌리고, 관리자 화면(`/admin/batch`)에서 이력을 보거나 바로 실행할 수 있습니다. 모두 여러 번 돌아도 결과가 같습니다.
@@ -180,6 +169,10 @@ flowchart LR
 | 평가 공개 | 공개할 때가 된 평가를 공개합니다. | 매시 20분 |
 
 ## 구조
+
+<img src="allfiles/docs/architecture.png" alt="시스템 구조: 브라우저의 Vue 화면이 HTTPS로 Caddy에 닿고, Caddy가 /api 요청을 Spring Boot로 넘기며, Spring Boot가 MySQL과 외부 서비스(SSAFY GMS, 구글·카카오 로그인, SMTP)를 쓴다. 서버 한 대에서 Docker Compose로 돌고 GitHub Actions가 배포한다" width="860" />
+
+사용자의 요청은 파란 선을 따라 Caddy → Spring Boot → MySQL로 갑니다. Caddy는 HTTPS 인증서와 빌드된 화면 파일을 맡고 `/api`만 서버로 넘깁니다. 지도 타일과 해외 장소 검색은 브라우저가 직접 부릅니다. `main`에 병합하면 GitHub Actions가 서버에 접속해 컨테이너를 다시 올립니다.
 
 | 구분 | 기술 |
 | --- | --- |
