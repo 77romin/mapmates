@@ -336,6 +336,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
       <h2 id="match-result-title" class="mm-title fs-5 mb-1">추천 {{ result.results.length }}건</h2>
       <p class="small text-secondary mb-3">
         모집 중인 글 {{ result.candidateCount }}개 가운데 조건을 통과한 글은 {{ result.eligibleCount }}개예요.
+        <span v-if="result.results.length" class="d-block">점수는 취향이 얼마나 가까운지만 보여 줘요. 안전을 보장하지는 않으니 프로필과 댓글로 직접 확인해 주세요.</span>
       </p>
 
       <div v-if="!result.results.length" class="mm-empty">
@@ -389,7 +390,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
             <button v-else type="button" class="btn btn-link btn-sm p-0 mb-2" :disabled="explaining.has(r.resultId)"
               @click="explain(result.runId, [r.resultId])">추천 이유 보기</button>
 
-            <div v-if="score(r) == null" class="small text-secondary">서로 비교할 정보가 모자라 점수를 내지 못했어요. 예산이나 바라는 관심사를 넣으면 점수가 나와요.</div>
+            <div v-if="score(r) == null" class="small text-secondary">서로 비교할 정보가 모자라 점수를 내지 못했어요. 모집글에 비용이나 활동이 적혀 있지 않으면 그래요. 궁금한 점은 모집글 댓글로 물어보세요.</div>
             <dl v-else class="reasons">
               <div v-if="reasons(r, 'A_TO_B').length">
                 <dt>내가 바라는 조건</dt>
