@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { memberApi } from '@/api'
 import { COUNTRIES, gradeLabel } from '@/utils/codes'
 import { formatDate } from '@/utils/format'
+import StampCeremony from '@/components/passport/StampCeremony.vue'
 
 /** 여행 여권 (S10): 등급·평점·마일리지(F2), 마일리지 이력(F3), 탐험률(F4). 지도 그림은 여행 지도(S11, TravelMapView)가 맡는다. */
 const auth = useAuthStore()
@@ -22,6 +23,7 @@ async function load() {
   error.value = ''
   try {
     ;[passport.value, atlas.value] = await Promise.all([memberApi.passport(), memberApi.atlas()])
+    showNewStamps()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -56,6 +58,26 @@ const countryName = (code) => COUNTRIES.find((c) => c.code === code)?.label || (
 const stampDate = (date) => (date ? `${date.split('-').map(Number).join('. ')}.` : '')
 const percent = (rate) => `${(rate * 100).toFixed(1)}%`
 const signed = (amount) => `${amount > 0 ? '+' : ''}${amount.toLocaleString()}`
+/** 스탬프 연출(StampCeremony)에 넘길 모양 */
+const ceremonyStamp = (s) => ({
+  applicationId: s.applicationId,
+  country: s.countryCode ? countryName(s.countryCode) : '여행 기록',
+  city: s.cityName || '여행지 미정',
+  date: stampDate(s.date),
+  icon: s.countryCode === 'KR' ? 'bi-train-front-fill' : 'bi-airplane-fill',
+})
+// 새로 생긴 스탬프는 여권이 펼쳐지며 도장이 찍히는 연출로 보여 준다. 본 스탬프는 이 브라우저에 회원별로 기억한다.
+const ceremony = ref([])
+const seenKey = () => `mm_stamps_seen_${auth.member?.id}`
+function showNewStamps() {
+  const stamps = passport.value?.stamps || []
+  const seen = new Set(JSON.parse(localStorage.getItem(seenKey()) || '[]'))
+  const fresh = stamps.filter((s) => !seen.has(s.applicationId))
+  localStorage.setItem(seenKey(), JSON.stringify(stamps.map((s) => s.applicationId)))
+  if (fresh.length) ceremony.value = fresh.slice().reverse().map(ceremonyStamp) // 오래된 것부터 찍는다
+}
+const replay = (s) => (ceremony.value = [ceremonyStamp(s)])
+
 const ledgerLabel = (row) => (row.eventType === 'EARN' ? '동행 완료 적립' : row.reason || '운영자 정정')
 </script>
 
@@ -115,16 +137,18 @@ const ledgerLabel = (row) => (row.eventType === 'EARN' ? '동행 완료 적립' 
         <p v-if="!passport.stamps.length" class="empty-stamps small text-secondary mb-0">첫 동행을 마치면 이곳에 여행지 도장이 찍혀요. <RouterLink to="/mates">동행 찾기</RouterLink></p>
         <ul v-else class="stamps">
           <li v-for="s in passport.stamps" :key="s.applicationId">
-            <div class="seal">
+            <button type="button" class="seal" :aria-label="`${s.cityName || '여행지 미정'} 도장 다시 찍어 보기`" @click="replay(s)">
               <div class="country">{{ s.countryCode ? countryName(s.countryCode) : '여행 기록' }}</div>
               <i class="bi" :class="s.countryCode === 'KR' ? 'bi-train-front-fill' : 'bi-airplane-fill'" aria-hidden="true"></i>
               <div class="city">{{ s.cityName || '여행지 미정' }}</div>
               <div class="date">{{ stampDate(s.date) }}</div>
-            </div>
+            </button>
           </li>
         </ul>
       </section>
     </template>
+
+    <StampCeremony v-if="ceremony.length" :stamps="ceremony" :owner="auth.member?.nickname || '여행자'" @close="ceremony = []" />
 
     <section class="history" aria-labelledby="sec-mileage">
       <h2 id="sec-mileage" class="mm-title fs-5 mb-3">마일리지 내역</h2>
@@ -179,11 +203,12 @@ h2.mm-title { font: 750 23px/1.4 var(--bs-body-font-family) !important; letter-s
 h2 span { color: var(--mm-coral-dark); margin-left: 4px; }
 .stamps { display: grid; grid-template-columns: repeat(auto-fill,minmax(158px,1fr)); list-style: none; margin: 0; padding: 22px 8px; gap: 24px 8px; background: radial-gradient(#ced7df70 .8px, transparent 1px) 0 0 / 10px 10px, #fafbfc; border-radius: 20px; }
 .stamps li { display: grid; place-items: center; color: #bf4736; }
-.seal { width: 136px; min-height: 136px; padding: 13px 9px; display: grid; align-content: center; justify-items: center; border: 4px double; border-radius: 50%; transform: rotate(-7deg); text-align: center; transition: transform .18s; }
+.seal { appearance: none; background: none; color: inherit; font: inherit; cursor: pointer; width: 136px; min-height: 136px; padding: 13px 9px; display: grid; align-content: center; justify-items: center; border: 4px double; border-radius: 50%; transform: rotate(-7deg); text-align: center; transition: transform .18s; }
 .stamps li:nth-child(3n+2) { color: #146d74; }
 .stamps li:nth-child(3n) { color: #36568c; }
 .stamps li:nth-child(even) .seal { transform: rotate(6deg); border-radius: 22px; min-height: 116px; }
 .stamps li .seal:hover { transform: rotate(0); }
+.seal:focus-visible { outline: 3px solid var(--mm-coral); outline-offset: 4px; }
 .country { font-size: 12px; font-weight: 700; }
 .city { font-size: 20px; font-weight: 850; line-height: 1.2; padding: 3px 5px; border-block: 1px solid; overflow-wrap: anywhere; max-width: 112px; }
 .date { margin-top: 5px; font-size: 12px; font-weight: 650; }
