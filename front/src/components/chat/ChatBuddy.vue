@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SuitcaseBuddy from '@/components/chat/SuitcaseBuddy.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
@@ -11,7 +11,7 @@ import { COUNTRIES } from '@/utils/codes'
 import { formatMinutes, formatRange } from '@/utils/format'
 
 /**
- * 홈 화면 아래를 돌아다니는 캐리어 챗봇.
+ * 화면 아래를 돌아다니는 캐리어 챗봇. 어느 화면에 붙일지는 App.vue 가 정한다.
  * 누르면 대화창이 열리고, 문장으로 적은 조건을 E1 으로 바꿔 E2 로 찾은 모집글을 보여 준다.
  * 모집글을 누르면 팝업(S21)에서 지도·일정·댓글을 보고 바로 동행을 요청한다.
  * 여행지나 날짜가 빠지면 되묻고, 다음 답을 앞 문장에 이어 붙여 다시 뽑는다.
@@ -143,6 +143,9 @@ function openPost(r) {
   matchResultApi.click(r.resultId).catch(() => {})
 }
 
+// 다른 화면으로 가면 대화창을 접는다. 대화 내용은 남는다
+watch(() => route.path, () => { open.value = false; opened.value = null })
+
 // 팝업이 떠 있을 때의 Esc 는 팝업이 받는다
 const onKey = (e) => e.key === 'Escape' && open.value && !opened.value && close()
 onMounted(() => document.addEventListener('keydown', onKey))
@@ -236,8 +239,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .open .walker { animation: none; left: auto; right: 18px; }
 .open .flip, .open .figure { animation: none; }
 
-@keyframes stroll { 0%, 100% { transform: translateX(12px); } 50% { transform: translateX(calc(100vw - 96px)); } }
-@keyframes turn { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+/* 오른쪽 끝에서 출발해 왼쪽으로 갔다가 돌아온다 */
+@keyframes stroll { 0%, 100% { transform: translateX(calc(100vw - 96px)); } 50% { transform: translateX(12px); } }
+@keyframes turn { 0% { transform: scaleX(-1); } 50% { transform: scaleX(1); } }
 @keyframes hop { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
 
 .panel {
@@ -292,7 +296,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 @media (max-width: 575px) {
   .walker, .launcher { width: 66px; }
-  @keyframes stroll { 0%, 100% { transform: translateX(8px); } 50% { transform: translateX(calc(100vw - 74px)); } }
+  @keyframes stroll { 0%, 100% { transform: translateX(calc(100vw - 74px)); } 50% { transform: translateX(8px); } }
   .open .walker { display: none; }
   .panel { right: 12px; bottom: 12px; height: min(560px, calc(100dvh - var(--mm-nav-h) - 24px)); }
 }
