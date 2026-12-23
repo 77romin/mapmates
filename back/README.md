@@ -12,6 +12,7 @@ AI 여행 동행 매칭 서비스의 REST API 서버. Java 21, Spring Boot 4, My
    mysql -u ssafy -p -e "CREATE DATABASE mapmates3 DEFAULT CHARACTER SET utf8mb4"
    mysql -u ssafy -p mapmates3 < sql/migration/V001__init_schema.sql
    mysql -u ssafy -p mapmates3 < sql/migration/V002__mate_post_close_reason.sql
+   mysql -u ssafy -p mapmates3 < sql/migration/V003__plan_item_max_mates.sql
    ```
 
 2. 서버를 띄운다. (http://localhost:8080)
