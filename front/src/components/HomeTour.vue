@@ -115,19 +115,39 @@ onBeforeUnmount(() => {
               <path d="M285 34l31-14-13 31-5-13z" fill="#1f2a44"/><path d="M298 38l18-18" stroke="white"/>
               <path d="M3 88 Q48 83 81 88T151 88M204 88h82m10 0h28" stroke="#96cecb" stroke-width="3" stroke-linecap="round"/>
             </svg>
-            <svg class="buddy" viewBox="0 0 100 100" fill="none">
-              <ellipse cx="50" cy="92" rx="23" ry="4" fill="#1f2a44" opacity=".12"/>
-              <path d="M21 56q-13-2-12-15M77 57q13 3 15-14" stroke="#1f2a44" stroke-width="5" stroke-linecap="round"/>
-              <path d="M50 91C49 91 15 60 15 37a35 35 0 1170 0C85 60 51 91 50 91Z" fill="#ff704c"/>
-              <ellipse cx="50" cy="40" rx="28" ry="26" fill="#fff6e9"/>
-              <g stroke="#1f2a44" stroke-width="3.8" stroke-linecap="round">
-                <path d="M39 35v5"/>
-                <path :d="index % 2 ? 'M65 35l-6 4 6 2' : 'M61 35v5'"/>
-                <path d="M45 46q5 7 10 0" stroke-width="3"/>
+            <svg class="buddy" viewBox="0 0 120 112" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="59" cy="103" rx="41" ry="5" fill="#173852" opacity=".13"/>
+              <g stroke="#14334a" stroke-width="4">
+                <path d="M43 30V10h31v20"/>
+                <path d="M45 10h27" stroke-width="9"/>
+                <path d="M36 91v7m46-7v7" stroke-width="11"/>
+                <path d="M23 68Q8 68 7 51M96 66q14-2 16-20" stroke-width="6"/>
+                <rect x="24" y="25" width="77" height="67" rx="15" fill="#126471"/>
+                <rect x="18" y="25" width="75" height="67" rx="15" fill="#48cec0"/>
               </g>
-              <path d="M30 46h5m30 0h5" stroke="#ffb59f" stroke-width="5" stroke-linecap="round"/>
-              <path d="M24 64q26 10 52 0l-5 8q-21 7-42 0z" fill="#1f2a44"/>
-              <path d="M65 71l20 3-6 5 1 6z" fill="#147e82"/>
+              <path d="M26 42q0-10 11-10h24" stroke="#abf6df" stroke-width="4"/>
+              <path d="M21 73q0 16 13 16h44q11 0 12-16z" fill="#199e9e"/>
+              <path d="M22 73h67" stroke="#14334a" stroke-width="3"/>
+              <path d="M33 73v7" stroke="#ffda6e" stroke-width="5"/>
+              <g stroke="#123449" stroke-width="5">
+                <path :d="last ? 'M33 52q5-9 10 0' : 'M39 47v6'"/>
+                <path :d="index === 1 || last ? 'M65 52q5-9 10 0' : 'M70 47v6'"/>
+                <path v-if="index === 2" d="M53 58v3" stroke-width="7"/>
+                <path v-else d="M48 57q6 9 13 0" stroke-width="3.5"/>
+              </g>
+              <path d="M29 59h6m39 0h6" stroke="#ffad87" stroke-width="5"/>
+              <g transform="rotate(-14 79 81)">
+                <rect x="66" y="71" width="26" height="19" rx="4" fill="#fff5d9"/>
+                <circle cx="83" cy="77" r="4" fill="#ff7957"/>
+                <path d="M68 87l8-10 6 7 4-3 4 6" fill="#164862"/>
+              </g>
+              <g :transform="'rotate(' + (index % 2 ? -12 : 12) + ' 74 13)'">
+                <path d="M74 10l14 9" stroke="#14334a" stroke-width="3"/>
+                <path d="M85 13h12l10 10-15 15-10-10V16z" fill="#ffcd55" stroke="#14334a" stroke-width="2.5"/>
+                <circle cx="88" cy="19" r="2" fill="#14334a"/>
+                <path d="M90 28l7-7" stroke="#dd603f" stroke-width="3"/>
+              </g>
+              <path v-if="index === 3 || last" d="M11 14v15M4 21h14M109 4v10m-5-5h10" stroke="#f19436" stroke-width="4"/>
             </svg>
           </div>
           <h2 id="tour-title">{{ step.title }}</h2>
@@ -161,12 +181,12 @@ section { position: absolute; width: min(362px, 100% - 24px); background: white;
 button { font-weight: 650; border: 0; }
 .quiet { background: none; color: var(--mm-muted); padding: 10px 0; }
 .quiet:hover { color: var(--mm-ink); text-decoration: underline; }
-.story { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 10px; }
+.story { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 10px; }
 .centered .story { display: block; text-align: center; }
 .scene { position: relative; }
 .trail { width: 100%; height: 104px; }
 .buddy { display: block; width: 100%; }
-.centered .buddy { width: 96px; position: absolute; left: calc(50% - 48px); top: 0; }
+.centered .buddy { width: 110px; position: absolute; left: calc(50% - 55px); top: 0; }
 h2 { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -.04em; word-break: keep-all; }
 .centered h2 { margin: 12px 0 10px; font-size: 24px; }
 p { grid-column: 1 / -1; color: #51596a; font-size: 16px; line-height: 1.6; word-break: keep-all; margin: 0; }
