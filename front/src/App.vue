@@ -1,7 +1,8 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import ChatBuddy from '@/components/chat/ChatBuddy.vue'
 import { setSessionExpiredHandler } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -9,6 +10,7 @@ import { useToastStore } from '@/stores/toast'
 const auth = useAuthStore()
 const toast = useToastStore()
 const router = useRouter()
+const route = useRoute()
 
 // 토큰이 만료됐거나 계정 상태가 바뀌어 401 이 오면 로그인 화면으로 보낸다
 setSessionExpiredHandler((code) => {
@@ -29,6 +31,8 @@ setSessionExpiredHandler((code) => {
   <main class="mm-main">
     <RouterView />
   </main>
+  <!-- 캐리어 챗봇은 홈 화면에서만 돌아다닌다 -->
+  <ChatBuddy v-if="route.name === 'home'" />
   <ToastHost />
 </template>
 
