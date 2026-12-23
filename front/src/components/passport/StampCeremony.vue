@@ -1,15 +1,20 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { imageUrl } from '@/api/http'
 
 /**
  * 새 여행 스탬프를 보여 주는 연출. 여권이 화면 앞으로 튀어나와 펼쳐지고, 도장이 쾅 찍힌다.
+ * 찍힌 도장을 누르면 open 으로 그 스탬프를 알린다. paused 면(위에 팝업이 떠 있으면) Esc 를 무시한다.
  * stamps 를 하나씩 보여 주고, 다 보면 close 를 보낸다. 움직임 줄이기 설정이면 바로 찍힌 모습만 보인다.
  */
 const props = defineProps({
   stamps: { type: Array, required: true }, // [{ applicationId, country, city, date, icon }]
   owner: { type: String, default: '여행자' },
+  photo: { type: String, default: '' }, // 프로필 사진 경로
+  paused: Boolean,
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'open'])
+const photoFailed = ref(false)
 
 const index = ref(0)
 const play = ref(0) // 바뀔 때마다 애니메이션을 처음부터 다시 돈다
@@ -23,7 +28,7 @@ function next() {
   play.value += 1
 }
 function onKey(e) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape' && !props.paused) emit('close')
 }
 
 watch(() => props.stamps, () => {
@@ -50,12 +55,13 @@ onBeforeUnmount(() => {
         <div class="page right">
           <div class="page-head">VISAS · 입국 도장</div>
           <div class="seal-wrap">
-            <div class="seal" :class="{ square: current.icon === 'bi-airplane-fill' }">
+            <button type="button" class="seal" :class="{ square: current.icon === 'bi-airplane-fill' }"
+              :aria-label="`${current.city} 동행 일정 보기`" @click="emit('open', current)">
               <div class="country">{{ current.country }}</div>
               <i class="bi" :class="current.icon" aria-hidden="true"></i>
               <div class="city">{{ current.city }}</div>
               <div class="date">{{ current.date }}</div>
-            </div>
+            </button>
             <span class="ink" aria-hidden="true"></span>
           </div>
         </div>
@@ -69,7 +75,10 @@ onBeforeUnmount(() => {
           </div>
           <div class="cover-back page">
           <div class="page-head">PASSPORT · 여행 여권</div>
-          <div class="photo" aria-hidden="true"><i class="bi bi-person-fill"></i></div>
+          <div class="photo" aria-hidden="true">
+            <img v-if="photo && !photo.endsWith('/default.png') && !photoFailed" :src="imageUrl(photo)" alt="" @error="photoFailed = true" />
+            <i v-else class="bi bi-person-fill"></i>
+          </div>
           <dl class="fields">
             <div><dt>이름 / Name</dt><dd>{{ owner }}</dd></div>
             <div><dt>발행 / Issued by</dt><dd>너랑 갈.지도</dd></div>
@@ -83,7 +92,7 @@ onBeforeUnmount(() => {
 
       <div class="caption">
         <h2 id="stamp-title">새 도장이 찍혔어요!</h2>
-        <p>{{ current.country }} · {{ current.city }} · {{ current.date }}</p>
+        <p>{{ current.country }} · {{ current.city }} · {{ current.date }}<br /><span class="hint">도장을 누르면 그날의 동행을 볼 수 있어요</span></p>
         <button type="button" class="btn btn-coral px-4" @click="next">
           {{ last ? '여권 보러 가기' : `다음 도장 (${index + 1}/${stamps.length})` }}
         </button>
@@ -106,7 +115,8 @@ onBeforeUnmount(() => {
 .right { left: var(--w); border-radius: 0 12px 12px 0; box-shadow: inset 14px 0 18px -14px #0004, inset 0 0 0 1px #d8d3c4; }
 .page-head { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #6a7a93; }
 .photo { width: 38%; aspect-ratio: 3 / 4; margin: 14px 0 12px; display: grid; place-items: center; background: #dfe5ee;
-  border-radius: 6px; color: #9aa8bd; font-size: calc(var(--w) * .16); }
+  border-radius: 6px; overflow: hidden; color: #9aa8bd; font-size: calc(var(--w) * .16); }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
 .fields { margin: 0; font-size: 12px; }
 .fields div + div { margin-top: 8px; }
 .fields dt { font-weight: 500; color: #7b879a; font-size: 10px; }
@@ -130,7 +140,8 @@ onBeforeUnmount(() => {
 .seal-wrap { position: absolute; inset: 0; display: grid; place-items: center; }
 .seal { width: calc(var(--w) * .62); aspect-ratio: 1; display: grid; align-content: center; justify-items: center; gap: 2px;
   color: #c0392b; border: 5px double; border-radius: 50%; text-align: center; transform: rotate(-9deg);
-  mix-blend-mode: multiply; animation: inked .08s 2.32s both; }
+  background: none; padding: 0; font: inherit; cursor: pointer; mix-blend-mode: multiply; animation: inked .08s 2.32s both; }
+.seal:focus-visible { outline: 3px solid var(--mm-coral); outline-offset: 4px; }
 .seal.square { border-radius: 22px; transform: rotate(7deg); aspect-ratio: auto; min-height: calc(var(--w) * .52); color: #1f5fa8; }
 .seal .country { font-size: 13px; font-weight: 800; }
 .seal i { font-size: 18px; }
@@ -148,6 +159,7 @@ onBeforeUnmount(() => {
 .caption { text-align: center; color: white; animation: rise .4s 2.6s both; }
 .caption h2 { font-size: 24px; font-weight: 850; margin: 0 0 4px; }
 .caption p { margin: 0 0 16px; opacity: .85; }
+.hint { font-size: 13px; }
 
 /* 접혀 있을 때는 표지(오른쪽 반)가 가운데 오도록 왼쪽으로 옮겨 두고, 펼치면서 제자리로 온다 */
 @keyframes pop { from { transform: translateY(40vh) scale(.4) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
