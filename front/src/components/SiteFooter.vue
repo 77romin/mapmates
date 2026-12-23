@@ -8,7 +8,7 @@ const year = new Date().getFullYear()
     <div class="inner">
       <div class="brand">
         <strong>너랑 갈.지도</strong>
-        <p>혼자 떠나도, 한 끼는 함께. 여행 중 원하는 시간만 골라 동행을 찾아보세요.</p>
+        <p>혼자 떠나도, 원하는 순간 함께. 여행 중 원하는 시간만 골라 동행을 찾아보세요.</p>
       </div>
       <nav aria-label="바로 가기">
         <RouterLink :to="{ name: 'mates' }">동행 모집</RouterLink>

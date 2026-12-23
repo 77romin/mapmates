@@ -80,7 +80,7 @@ function write() {
   <div class="home">
     <section class="hero" aria-labelledby="hero-title">
       <HomeTour @browse="browse" />
-      <h1 id="hero-title">혼자 떠나도,<br />한 끼는 <span>함께.<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true">
+      <h1 id="hero-title">혼자 떠나도,<br />원하는 순간 <span>함께.<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true">
         <path d="M5 14 Q84 -3 193 10" fill="none" stroke="#ff805b" stroke-width="7" stroke-linecap="round" />
       </svg></span></h1>
       <p>여행 중 원하는 시간만 골라 동행을 찾아보세요.</p>
