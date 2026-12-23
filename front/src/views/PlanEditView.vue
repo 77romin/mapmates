@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { placeNames, rankPlaces, uniquePlaces } from '@/utils/placeSearch'
 import PlanCountry from '@/components/PlanCountry.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
 import GeoMap from '@/components/map/GeoMap.vue'
@@ -126,38 +127,80 @@ const keyword = ref('')
 const results = ref([])
 const searching = ref(false)
 const searchError = ref('')
-let searchId = 0
-async function search() {
-  const id = ++searchId
-  results.value = []
+const preview = ref(null)
+const suggestions = ref([])
+let timer
+let pending
+function clearResults() {
+  clearTimeout(timer)
+  pending?.abort()
+  pending = null
+  searching.value = false
   searchError.value = ''
+  results.value = []
+  suggestions.value = []
+  preview.value = null
+}
+onBeforeUnmount(clearResults)
+watch(keyword, value => {
+  clearResults()
+  if (value.trim().length >= 2 && !draftPin.value) timer = setTimeout(() => search(), 500)
+}, { flush: 'sync' })
+
+async function search(selectedName) {
+  clearResults()
   const query = keyword.value.trim()
   if (!query) {
     searchError.value = '찾을 장소 이름을 적어 주세요'
     return
   }
+  cancelPin()
   searching.value = true
+  const request = new AbortController()
+  pending = request
+  const { signal } = request
   const abroad = form.kind === 'ABROAD'
   const region = abroad ? { countryCode: form.countryCode } : { areaCode: form.areaCode }
   try {
-    const res = await attractionApi.search({ keyword: query, size: 20, ...region }).catch(e => {
-      if (!abroad) throw e
-      return { items: [] }
-    })
-    if (id !== searchId) return
-    const places = abroad && !res.items.length
-      ? await attractionApi.overseas(query, region.countryCode, AbortSignal.timeout(7000))
-      : res.items
-    if (id !== searchId) return
-    results.value = places
-    if (!places.length) searchError.value = abroad
-      ? '영문이나 현지 이름으로 다시 찾거나 지도에 핀을 찍어 주세요.'
-      : '다른 이름으로 찾거나 지도에 핀을 찍어 주세요.'
+    const local = attractionApi.search({ keyword: query, size: 20, ...region }, signal)
+    const names = selectedName ? [selectedName] : abroad
+      ? placeNames(query, region.countryCode, AbortSignal.any([signal, AbortSignal.timeout(3500)])) : []
+    const [db, lookup] = await Promise.allSettled([local, names])
+    if (signal.aborted) return
+    const items = db.value?.items || []
+    results.value = uniquePlaces(items)
+    const aliases = lookup.value || []
+    suggestions.value = aliases.filter(([ko]) => ko !== query)
+    if (abroad && !results.value.length) {
+      const alias = aliases[0]
+      const find = q => attractionApi.overseas(q, region.countryCode, AbortSignal.any([signal, AbortSignal.timeout(7000)]))
+      let places = await find(alias?.[1] || query)
+      if (signal.aborted) return
+      if (!places.length && alias && alias[1] !== query) places = await find(query)
+      if (signal.aborted) return
+      results.value = uniquePlaces(rankPlaces(places, alias || [query, query]))
+    }
+    if (!results.value.length) {
+      if (db.status === 'rejected' || lookup.status === 'rejected') throw new Error()
+      searchError.value = abroad ? '검색 결과가 없어요. 영문이나 현지 이름으로 검색하거나 지도에 핀을 찍어 주세요.'
+        : '다른 이름으로 찾거나 지도에 핀을 찍어 주세요.'
+    }
   } catch {
-    if (id === searchId) searchError.value = '장소 검색에 연결하지 못했어요. 지도에서 직접 핀을 찍을 수 있어요.'
+    if (!signal.aborted) searchError.value = '검색에 연결하지 못했어요. 지도에서 직접 핀을 찍을 수 있어요.'
   } finally {
-    if (id === searchId) searching.value = false
+    if (!signal.aborted) searching.value = false
   }
+}
+function complete(name) {
+  keyword.value = name[0]
+  search(name)
+}
+const mapBox = ref(null)
+function showPlace(place) {
+  cancelPin()
+  preview.value = place
+  geo.value?.moveTo(place.lat, place.lng, 16)
+  if (window.matchMedia('(max-width: 767px)').matches) mapBox.value?.scrollIntoView({ block: 'center' })
 }
 const geo = ref(null)
 const picking = ref(false)
@@ -168,12 +211,10 @@ function cancelPin() {
   draftPin.value = null
   pinName.value = ''
 }
-watch(day, cancelPin)
+watch(day, () => { cancelPin(); clearResults() })
 watch([() => form.kind, () => form.areaCode, () => form.countryCode], () => {
-  ++searchId
-  searching.value = false
-  results.value = []
-  searchError.value = keyword.value = ''
+  clearResults()
+  keyword.value = ''
   cancelPin()
 })
 watch([country, () => form.timeZone, () => form.kind], () => {
@@ -198,7 +239,7 @@ function add(a) {
   if (!a.attractionNo) it.pin = { title: a.title, lat: a.lat, lng: a.lng }
   if (form.kind === 'ABROAD' && !form.cityId && a.cityId && country.value?.zones.length === 1) form.cityId = a.cityId
   cancelPin()
-  results.value = []
+  clearResults()
   keyword.value = ''
   items.value.push(it)
   activeKey.value = it.key
@@ -400,27 +441,32 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
         </div>
 
         <!-- 장소 검색 -->
-        <form class="search" role="search" @submit.prevent="search">
+        <form class="search" role="search" @submit.prevent="search()" @keydown.esc="clearResults">
           <label class="visually-hidden" for="pl-keyword">장소 찾기</label>
           <div class="input-group">
-            <input id="pl-keyword" v-model="keyword" class="form-control" :placeholder="form.kind === 'KR' ? '장소 이름으로 찾기' : '장소 검색 · 영문 또는 현지 이름 추천'" />
+            <input id="pl-keyword" type="search" autocomplete="off" v-model="keyword" class="form-control" :placeholder="form.kind === 'KR' ? '장소 이름으로 찾기' : '장소 이름 검색 · 한글, 영문, 현지어'" />
             <button type="submit" class="btn mm-btn-quiet" :disabled="searching"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">찾기</span></button>
           </div>
-          <small v-if="form.kind === 'ABROAD'" class="text-secondary">해외 검색 · Photon © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
+          <small v-if="form.kind === 'ABROAD'" class="text-secondary">해외 검색어는 Wikidata·Photon에 전송될 수 있어요. © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
+          <div v-if="suggestions.length" class="suggestions">
+            <button v-for="name in suggestions" :key="name[0]" type="button" @click="complete(name)">{{ name[0] }}</button>
+          </div>
           <p v-if="searching" role="status" class="small mt-2 mb-0">장소를 찾고 있어요…</p>
           <p v-if="searchError" class="small text-secondary mt-2 mb-0" role="status">{{ searchError }}</p>
         </form>
         <ul v-if="results.length" class="results list-unstyled m-0" aria-label="찾은 장소">
-          <li v-for="(a, i) in results" :key="a.attractionNo || i" class="mm-item pick" @click="add(a)">
-            <img v-if="a.imageUrl" :src="a.imageUrl" alt="" class="mm-thumb small-thumb" loading="lazy" />
-            <span v-else class="mm-thumb small-thumb"><i class="bi bi-image" aria-hidden="true"></i></span>
-            <div class="min-w-0 flex-grow-1">
-              <div class="mm-item-title text-truncate">{{ a.title }}</div>
-              <div class="mm-item-meta text-truncate">{{ a.address }}</div>
-            </div>
-            <button type="button" class="mm-add" :aria-label="`${a.title} 담기`" @click.stop="add(a)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          <li v-for="(a, i) in results" :key="i">
+            <button type="button" class="pick" :aria-pressed="preview === a" @click="showPlace(a)">
+              <img v-if="a.imageUrl" :src="a.imageUrl" alt="" class="mm-thumb small-thumb" loading="lazy" />
+              <i v-else class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+              <span class="min-w-0 flex-grow-1">
+                <strong class="d-block text-truncate">{{ a.title }}</strong>
+                <small class="d-block text-truncate">{{ [a.original, a.address].filter(Boolean).join(' · ') }}</small>
+              </span>
+              <span class="locate">지도 보기</span>
+            </button>
           </li>
-          <li class="text-end p-2"><button type="button" class="btn btn-link btn-sm text-secondary" @click="results = []">검색 결과 닫기</button></li>
+          <li class="text-end p-2"><button type="button" class="btn btn-link btn-sm text-secondary" @click="clearResults">검색 결과 닫기</button></li>
         </ul>
 
         <!-- 그날의 일정 -->
@@ -494,12 +540,20 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
       </div>
     </section>
 
-    <div class="mm-map">
-      <GeoMap ref="geo" :picking="picking" :draft-pin="draftPin" @pick="draftPin = $event" :points="mapPoints" :line="dayItems.every(located)" :active-id="activeKey" @select="focus" />
+    <div ref="mapBox" class="mm-map">
+      <GeoMap ref="geo" :picking="picking" :draft-pin="preview || draftPin" @pick="draftPin = $event" :points="mapPoints" :line="dayItems.every(located)" :active-id="activeKey" @select="focus" />
       <button type="button" class="pin-toggle" :aria-pressed="picking" :disabled="!day || saving"
-        @click="picking ? cancelPin() : picking = true">
+        @click="picking ? cancelPin() : (clearResults(), picking = true)">
         <i class="bi bi-geo-alt-fill"></i> {{ picking ? '핀 지정 취소' : '지도에 핀 찍기' }}
       </button>
+      <div v-if="preview" class="pin-panel preview" @keydown.esc="preview = null">
+        <div class="min-w-0 flex-grow-1">
+          <strong class="d-block text-truncate">{{ preview.title }}</strong>
+          <small class="d-block text-truncate">{{ preview.address || [preview.lat, preview.lng].join(', ') }}</small>
+        </div>
+        <button class="btn btn-coral text-nowrap" :disabled="saving || !day" @click="add(preview)">일정에 담기</button>
+        <button class="btn-close" aria-label="미리보기 닫기" @click="preview = null"></button>
+      </div>
       <div v-if="picking" class="pin-panel" @keydown.esc="cancelPin">
         <strong v-if="!draftPin" role="status">지도에서 원하는 위치를 눌러 주세요</strong>
         <form v-else @submit.prevent="pinName.trim() && add({ ...draftPin, title: pinName.trim(), manual: true })">
@@ -520,7 +574,21 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
 .info { padding: var(--mm-sp-4); border-bottom: 1px solid var(--mm-line); }
 .day-tabs button.on { background: var(--mm-ink); border-color: var(--mm-ink); color: #fff; }
 .day-date { font-size: var(--mm-fs-sm); }
-.results .pick { cursor: pointer; }
+.results .pick, .pin-panel.preview { display: flex; align-items: center; gap: 12px; text-align: left; }
+.results .pick { width: 100%; padding: 12px; border: none; color: var(--mm-ink); background: white; border-radius: 12px; }
+.pick i { background: #edf2f7; border-radius: 13px; padding: 10px 13px; }
+.pick small, .preview small { color: #566479; font-size: 13px; }
+.pick .locate { flex: none; font-size: 12px; font-weight: 650; }
+.results .pick:hover, .results .pick[aria-pressed=true] { background: #fff0e9; }
+.pick[aria-pressed=true] i { color: white; background: var(--mm-coral-dark); }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.search .suggestions button { background: #edf2f7; color: var(--mm-ink); font-size: 14px; min-height: 34px; border: none; padding-inline: 12px; }
+.pin-panel.preview { width: min(440px, 94%); padding: 14px; }
+.preview .btn-close { flex: none; }
+@media(max-width:767px) {
+  .pin-panel.preview { left: 8px; transform: none; width: calc(100% - 60px); padding: 9px; gap: 6px; }
+  .preview .btn-coral { padding: 8px; font-size: 13px; }
+}
 .results { border-top: 1px solid var(--mm-line); border-bottom: 1px solid var(--mm-line); max-height: 320px; overflow-y: auto; }
 .small-thumb { width: 56px; height: 56px; }
 .mm-num.muted { background: var(--mm-muted); }
