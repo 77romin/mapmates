@@ -2,7 +2,7 @@
 
 AI 여행 동행 매칭 서비스의 REST API 서버. Java 21, Spring Boot 4, MyBatis, MySQL 8.
 
-설계 문서(기능 정의서, ERD, API 명세서)는 팀 Notion 에 있다. 이 저장소는 API 명세서 v0.4.1, ERD v5.1 을 따른다.
+설계 문서(기능 정의서, ERD, API 명세서)는 팀 Notion 에 있다. 이 저장소는 API 명세서 v0.4.3, ERD v5.1 을 따른다.
 
 ## 로컬 실행
 
@@ -11,6 +11,7 @@ AI 여행 동행 매칭 서비스의 REST API 서버. Java 21, Spring Boot 4, My
    ```
    mysql -u ssafy -p -e "CREATE DATABASE mapmates3 DEFAULT CHARACTER SET utf8mb4"
    mysql -u ssafy -p mapmates3 < sql/migration/V001__init_schema.sql
+   mysql -u ssafy -p mapmates3 < sql/migration/V002__mate_post_close_reason.sql
    ```
 
 2. 서버를 띄운다. (http://localhost:8080)
@@ -53,6 +54,8 @@ com.ssafy.mapmates
 - 목록은 `PageResponse` (items, page, size, total) 로 답한다. size 는 기본 20, 상한 50.
 
 ## 구현된 API
+
+아래 표는 회원, 평가·여권, 차단, 관리자 API 만 적은 것이다. 일정(B), 모집글(C), 동행 요청(D), 매칭(E), 신고(G1, G2, H1, H2), 배치(H3~H5), 비밀번호(A13~A15)까지 전체 목록은 Notion API 명세서에 있고, 코드는 `controller` 패키지에 영역별로 나뉘어 있다.
 
 | ID | 메서드 | 경로 | 하는 일 |
 |---|---|---|---|
