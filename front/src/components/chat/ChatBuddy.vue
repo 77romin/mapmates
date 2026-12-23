@@ -15,6 +15,8 @@ import { formatMinutes, formatRange } from '@/utils/format'
  * 누르면 대화창이 열리고, 문장으로 적은 조건을 E1 으로 바꿔 E2 로 찾은 모집글을 보여 준다.
  * 모집글을 누르면 팝업(S21)에서 지도·일정·댓글을 보고 바로 동행을 요청한다.
  * 여행지나 날짜가 빠지면 되묻고, 다음 답을 앞 문장에 이어 붙여 다시 뽑는다.
+ * 한 번 찾은 뒤 "날짜만 다음 주로"처럼 일부만 말하면, 그 말에서 뽑힌 칸만 앞 조건에 덮어써 다시 찾는다.
+ * 여행지와 날짜를 다 말하면 새 검색으로 본다.
  */
 const auth = useAuthStore()
 const route = useRoute()
@@ -29,6 +31,7 @@ const field = ref(null)
 const launcher = ref(null)
 let seq = 0
 let pending = '' // 조건이 모자라 되물은 문장. 다음 답을 여기에 이어 붙인다
+let last = null // 마지막으로 찾아본 조건. 일부만 바꾸는 다음 말은 여기에 덮어쓴다
 let myInterests = null
 
 const EXAMPLES = [
@@ -71,6 +74,37 @@ function understood(c) {
   return parts.join(' · ')
 }
 
+function complete(c) {
+  return c.destinations.length > 0 && c.availableWindows.length > 0
+}
+
+/** 이번 말에서 뽑힌 칸(fieldSources)만 앞 조건에 덮어쓴다. 바뀐 칸이 없으면 null */
+function applyChange(prev, res) {
+  const fields = new Set((res.fieldSources || []).map((f) => f.field))
+  const c = res.criteria
+  const next = structuredClone(prev)
+  let changed = false
+  const take = (field, fn) => {
+    if (fields.has(field)) {
+      fn()
+      changed = true
+    }
+  }
+  take('destinations', () => (next.destinations = c.destinations))
+  take('dates', () => (next.availableWindows = c.availableWindows))
+  take('declaredPurpose', () => (next.declaredPurpose = c.declaredPurpose))
+  take('budget', () => {
+    next.hardConstraints.maxBudgetKrw = c.hardConstraints.maxBudgetKrw
+    next.softPreferences.preferredBudget = c.softPreferences.preferredBudget
+  })
+  for (const f of fields) {
+    const [group, key] = f.split('.')
+    if (group === 'hard' && key in c.hardConstraints) take(f, () => (next.hardConstraints[key] = c.hardConstraints[key]))
+    if (group === 'soft' && key in c.softPreferences) take(f, () => (next.softPreferences[key] = c.softPreferences[key]))
+  }
+  return changed && complete(next) ? next : null
+}
+
 async function interests() {
   if (myInterests) return myInterests
   try {
@@ -92,7 +126,17 @@ async function send(text = input.value) {
   log.value?.scrollTo({ top: log.value.scrollHeight })
   try {
     const res = await matchAiApi.criteria(query)
-    const c = res.criteria
+    let c = res.criteria
+    if (!pending && last && !complete(c)) {
+      // 여행지·날짜를 다 말하지 않았으면 앞에서 찾은 조건을 바꾸는 말로 본다
+      const next = applyChange(last, res)
+      if (!next) {
+        const ask = (res.questions || []).find((q) => !/^(어디로|언제) 가시나요/.test(q))
+        say({ text: ask || '무엇을 바꿀지 잘 모르겠어요. 예) 날짜는 다음 주 토요일로, 부산 말고 강릉으로' })
+        return
+      }
+      c = next
+    }
     const missing = []
     if (!c.destinations.length) missing.push('어디로 가는지')
     if (!c.availableWindows.length) missing.push('언제 가는지')
@@ -102,6 +146,7 @@ async function send(text = input.value) {
       return
     }
     pending = ''
+    last = c
     const mine = c.softPreferences.preferredInterests.length ? c.softPreferences.preferredInterests : await interests()
     const run = await matchApi.run({
       runId: res.runId,
