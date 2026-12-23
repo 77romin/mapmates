@@ -2,13 +2,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ConfirmModal from '@/components/ConfirmModal.vue'
-import MemberChip from '@/components/MemberChip.vue'
+import CompanionCard from '@/components/mate/CompanionCard.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ReviewModal from '@/components/ReviewModal.vue'
 import { companionApi, memberApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
-import { applicationStatusLabel } from '@/utils/codes'
-import { formatDate, formatRange, zoneCity } from '@/utils/format'
 import SentApplications from '@/components/mate/SentApplications.vue'
 
 /** 동행 관리 (S07): 받은 요청(D4, D5), 보낸 요청(D2, D3), 확정 동행(D6~D8). */
@@ -42,17 +40,20 @@ const pageCount = computed(() => Math.max(1, Math.ceil(current.value.total / SIZ
 
 async function load(key = tab.value) {
   const list = lists[key]
+  if (!list) return
+  const request = list.request = (list.request || 0) + 1
   list.loading = true
   list.error = ''
   try {
     const params = { page: list.page, size: SIZE, ...(list.status ? { status: list.status } : {}) }
     const res = key === 'received' ? await companionApi.received(params) : await companionApi.list(params)
+    if (request !== list.request) return
     list.items = res.items
     list.total = res.total
   } catch (e) {
-    list.error = e.message
+    if (request === list.request) list.error = e.message
   } finally {
-    list.loading = false
+    if (request === list.request) list.loading = false
   }
 }
 onMounted(() => {
@@ -140,26 +141,30 @@ function askBlock(c) {
 
 const myDone = (c) => (c.role === 'HOST' ? c.hostDone : c.mateDone)
 const otherDone = (c) => (c.role === 'HOST' ? c.mateDone : c.hostDone)
-const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED' ? 'badge-ok' : status === 'PENDING' ? 'badge-soft' : 'badge-ink')
 </script>
 
 <template>
-  <div class="mm-page narrow">
-    <h1 class="mm-title mb-4">동행 관리</h1>
+  <div class="companions">
+    <header class="heading">
+      <h1>동행 관리</h1>
+      <RouterLink :to="{ name: 'mates' }"><i class="bi bi-compass" aria-hidden="true"></i> 동행 둘러보기</RouterLink>
+    </header>
 
-    <div class="mm-seg mb-3" role="tablist" aria-label="동행 관리 구분">
-      <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key" :class="{ on: tab === t.key }" @click="tab = t.key">
+    <div class="tabs" role="group" aria-label="동행 관리 구분">
+      <button v-for="t in TABS" :key="t.key" type="button" :aria-pressed="tab === t.key" :class="{ on: tab === t.key }" @click="tab = t.key">
+        <i class="bi" :class="{ received: 'bi-inbox', sent: 'bi-send', companions: 'bi-people' }[t.key]" aria-hidden="true"></i>
         {{ t.label }}
       </button>
     </div>
 
     <SentApplications v-if="tab === 'sent'" />
     <template v-else>
-    <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="상태로 거르기">
+    <div class="request-filters" role="group" aria-label="상태로 거르기">
       <button v-for="f in FILTERS[tab]" :key="f.value" type="button" class="btn btn-sm rounded-pill"
         :class="current.status === f.value ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="current.status === f.value" @click="setFilter(f.value)">
         {{ f.label }}
       </button>
+      <span aria-live="polite" v-if="!current.loading && !current.error">총 {{ current.total }}건</span>
     </div>
 
     <div v-if="current.loading && !current.items.length" aria-busy="true" aria-label="목록을 불러오는 중">
@@ -181,63 +186,20 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
     </div>
 
     <!-- 받은 요청 -->
-    <ul v-else-if="tab === 'received'" class="list-unstyled m-0">
-      <li v-for="a in current.items" :key="a.applicationId" class="mm-card p-4 mb-3">
-        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <MemberChip :member="a.counterpart" link />
-          <span class="badge rounded-pill flex-shrink-0" :class="statusClass(a.status)">{{ applicationStatusLabel(a.status) }}</span>
-        </div>
-        <div class="post-title">{{ a.postTitle }}</div>
-        <ul v-if="a.items?.length" class="schedule">
-          <li v-for="it in a.items" :key="it.planItemId">
-            <i class="bi bi-geo-alt" aria-hidden="true"></i>
-            <div class="min-w-0">
-              <div class="place">{{ it.placeName }}</div>
-              <div class="when">{{ formatRange(it.startAt, it.endAt) }} <span v-if="it.timeZone">· {{ zoneCity(it.timeZone) }} 시각</span></div>
-            </div>
-          </li>
-        </ul>
-        <blockquote v-if="a.message" class="note">
-          <div class="note-label">{{ a.counterpart.nickname }}님이 남긴 말</div>
-          <div class="note-text">{{ a.message }}</div>
-        </blockquote>
-        <div class="meta">
-          <span>고른 일정 {{ a.planItemIds.length }}개</span>
-          <span>{{ formatDate(a.createdAt) }} 요청</span>
-          <span v-if="a.match && a.match.scoreFinal != null" class="text-coral fw-bold">취향 일치 {{ Math.round(a.match.scoreFinal * 100) }}점</span>
-          <span v-else-if="a.match">적합도 정보 부족</span>
-        </div>
-        <div v-if="a.status === 'PENDING'" class="actions">
+    <ul v-else-if="tab === 'received'" class="request-list list-unstyled">
+      <CompanionCard v-for="a in current.items" :key="a.applicationId" :entry="a">
+        <template v-if="a.status === 'PENDING'" #actions>
           <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="busyId === a.applicationId" @click="askReject(a)">거절</button>
           <button type="button" class="btn btn-coral btn-sm" :disabled="busyId === a.applicationId" @click="accept(a)">수락</button>
-        </div>
-      </li>
+        </template>
+      </CompanionCard>
     </ul>
 
     <!-- 확정 동행 -->
-    <ul v-else class="list-unstyled m-0">
-      <li v-for="c in current.items" :key="c.applicationId" class="mm-card p-4 mb-3">
-        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <MemberChip :member="c.counterpart" link />
-          <div class="d-flex flex-wrap justify-content-end gap-1 flex-shrink-0">
-            <span class="badge rounded-pill badge-ink">{{ c.role === 'HOST' ? '내가 모집' : '내가 요청' }}</span>
-            <span class="badge rounded-pill" :class="statusClass(c.status)">{{ applicationStatusLabel(c.status) }}</span>
-          </div>
-        </div>
-        <div class="post-title">{{ c.postTitle }}</div>
-
-        <ul class="schedule">
-          <li v-for="it in c.items" :key="it.planItemId">
-            <i class="bi bi-geo-alt" aria-hidden="true"></i>
-            <div class="min-w-0">
-              <div class="place">{{ it.placeName }}</div>
-              <div class="when">{{ formatRange(it.startAt, it.endAt) }} <span v-if="it.timeZone">· {{ zoneCity(it.timeZone) }} 시각</span></div>
-            </div>
-          </li>
-        </ul>
-
+    <ul v-else class="request-list list-unstyled">
+      <CompanionCard v-for="c in current.items" :key="c.applicationId" :entry="c">
         <p v-if="c.blocked" class="state-line"><i class="bi bi-slash-circle" aria-hidden="true"></i> 차단한 사이예요. 오픈채팅 주소는 보이지 않아요.</p>
-        <p v-else-if="c.openChatUrl" class="state-line">
+        <p v-else-if="c.openChatUrl" class="state-line chat">
           <i class="bi bi-chat-dots" aria-hidden="true"></i>
           <a :href="c.openChatUrl" target="_blank" rel="noopener noreferrer">오픈채팅으로 이야기하기</a>
         </p>
@@ -254,7 +216,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
           <div v-if="c.receivedReview.comment">{{ c.receivedReview.comment }}</div>
         </blockquote>
 
-        <div class="actions">
+        <template #actions>
           <button v-if="!c.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary" @click="reportTarget = { member: c.counterpart, applicationId: c.applicationId, canBlock: !c.blocked }">신고</button>
           <button v-if="!c.counterpart.withdrawn && !c.blocked" type="button" class="btn btn-link btn-sm text-secondary me-auto" :disabled="busyId === c.applicationId" @click="askBlock(c)">차단</button>
           <template v-if="c.status === 'ACCEPTED'">
@@ -262,8 +224,8 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
             <button v-if="c.canComplete && !myDone(c)" type="button" class="btn btn-coral btn-sm" :disabled="busyId === c.applicationId" @click="complete(c)">동행 완료</button>
           </template>
           <button v-if="c.canReview" type="button" class="btn btn-coral btn-sm" @click="reviewTarget = c">평가하기</button>
-        </div>
-      </li>
+        </template>
+      </CompanionCard>
     </ul>
 
     <nav v-if="pageCount > 1" class="d-flex align-items-center justify-content-center gap-3 mt-4" aria-label="쪽 이동">
@@ -282,20 +244,43 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
 </template>
 
 <style scoped>
-.narrow { max-width: 720px; }
-.post-title { font-weight: 600; color: var(--mm-text); margin-bottom: var(--mm-sp-2); }
-.meta { display: flex; flex-wrap: wrap; gap: var(--mm-sp-1) var(--mm-sp-4); font-size: var(--mm-fs-sm); color: var(--mm-muted); }
-.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--mm-sp-2); margin-top: var(--mm-sp-4); }
-.actions .btn-link { text-decoration: none; padding-inline: var(--mm-sp-1); }
-.actions .btn-link:hover { color: var(--mm-ink) !important; text-decoration: underline; }
-.schedule { list-style: none; padding: 0; margin: var(--mm-sp-3) 0; display: grid; gap: var(--mm-sp-2); }
-.schedule li { display: flex; gap: var(--mm-sp-2); background: var(--mm-surface); border-radius: var(--mm-r-sm); padding: var(--mm-sp-2) var(--mm-sp-3); }
-.schedule i { color: var(--mm-route); }
-.place { font-weight: 600; color: var(--mm-ink); }
-.when { font-size: var(--mm-fs-sm); color: var(--mm-muted); }
-.state-line { display: flex; align-items: baseline; gap: var(--mm-sp-2); font-size: var(--mm-fs-sm); color: var(--mm-muted); margin: var(--mm-sp-2) 0 0; }
-.note { margin: var(--mm-sp-3) 0; padding: var(--mm-sp-3); border-left: 3px solid var(--mm-line); background: var(--mm-surface); border-radius: var(--mm-r-sm); font-size: var(--mm-fs-sm); }
-.note-label { color: var(--mm-muted); margin-bottom: var(--mm-sp-1); }
-.note-text { white-space: pre-line; overflow-wrap: anywhere; }
-.review { margin: var(--mm-sp-3) 0 0; padding: var(--mm-sp-3); border-left: 3px solid var(--mm-route); background: var(--mm-route-tint); border-radius: var(--mm-r-sm); font-size: var(--mm-fs-sm); }
+.companions { width: min(1200px, 92%); margin: 36px auto 80px; color: var(--mm-ink); letter-spacing: -.025em; }
+.heading, .tabs, .companions :deep(.request-filters) { display: flex; align-items: center; }
+.heading { justify-content: space-between; margin-bottom: 22px; }
+h1 { font-size: clamp(28px, 3vw, 40px); font-weight: 800; letter-spacing: -.045em; margin: 0; }
+.heading a { text-decoration: none; background: var(--mm-ink); color: white; padding: 12px 20px; font-weight: 650; border-radius: 14px; }
+.heading a:hover { background: var(--mm-coral-dark); }
+.tabs { gap: 32px; border-bottom: 1px solid var(--mm-line); }
+.tabs button { padding: 12px 3px 15px; font-weight: 650; font-size: 18px; color: var(--mm-muted); background: none; border: 0; border-bottom: 3px solid transparent; }
+.tabs i { margin-right: 5px; }
+.tabs .on { color: var(--mm-ink); font-weight: 750; border-color: var(--mm-coral); }
+.tabs .on i, .tabs button:hover { color: var(--mm-coral-dark); }
+.companions :deep(.request-filters) { gap: 8px; margin: 22px 0; }
+.companions :deep(.request-filters button) { padding: 9px 18px; border: none; font-size: 15px; font-weight: 650; }
+.companions :deep(.request-filters .mm-btn-quiet) { background: var(--mm-surface); }
+.companions :deep(.request-filters .mm-btn-quiet:hover) { background: var(--mm-route-tint); }
+.companions :deep(.request-filters span) { margin-left: auto; font-size: 15px; color: var(--mm-muted); }
+.companions :deep(.request-list) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.companions :deep(.request-list > li:only-child) { grid-column: 1 / -1; }
+.state-line { display: flex; align-items: baseline; gap: 8px; font-size: 15px; color: var(--mm-muted); margin: 14px 0 0; }
+.chat { color: #096f72; background: var(--mm-route-tint); padding: 12px 16px; border-radius: 12px; font-weight: 650; }
+.chat a { color: inherit; text-decoration: none; }
+.chat a:hover { text-decoration: underline; }
+.review { margin: 16px 0 0; padding: 15px; border-radius: 14px; background: var(--mm-surface); }
+@media (max-width: 940px) {
+  .companions :deep(.request-list) { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 600px) {
+  .companions { margin-top: 22px; }
+  .heading { margin-bottom: 14px; }
+  .heading a { padding: 10px 12px; font-size: 14px; }
+  .tabs { justify-content: space-between; gap: 4px; }
+  .tabs button { font-size: 15px; padding: 12px 0; }
+  .tabs i { margin-right: 2px; }
+  .companions :deep(.request-filters) { margin: 16px 0; gap: 6px; }
+  .companions :deep(.request-filters button) { font-size: 14px; padding: 9px 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tabs button, .heading a { transition: background-color .18s, color .18s, border-color .18s; }
+}
 </style>
