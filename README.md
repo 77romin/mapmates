@@ -38,7 +38,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="allfiles/docs/screens/v3/04_plan.jpg" alt="일정 만들기: 장소별 시각과 비용을 적는 목록과 경로가 그려진 지도" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/11_plan_flow.gif" alt="일정 만들기 흐름: 장소를 이름으로 찾아 지도에서 미리 본 뒤 일정에 담으면 순서대로 경로가 이어진다" /></td>
 <td width="50%"><img src="allfiles/docs/screens/v3/02_mate_detail.jpg" alt="모집글 상세: 여행 경로 지도와 함께할 수 있는 일정, 동행 요청 상태" /></td>
 </tr>
 <tr>
@@ -59,11 +59,11 @@
 <table>
 <tr>
 <td width="50%"><img src="allfiles/docs/screens/v3/03_match.jpg" alt="동행 찾기 결과: 순위와 함께하는 시간, 예상 비용, 맞는 항목 목록" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/05_companions.jpg" alt="동행 관리: 받은 요청 카드와 수락·거절 버튼" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/12_request_flow.gif" alt="동행 요청과 수락 흐름: 모집글에서 같이 갈 일정을 골라 요청을 보내면, 모집자가 받은 요청에서 수락해 확정 동행이 된다" /></td>
 </tr>
 <tr>
 <td align="center">추천 결과와 근거</td>
-<td align="center">받은 요청</td>
+<td align="center">동행 요청과 수락</td>
 </tr>
 </table>
 
@@ -95,7 +95,7 @@
 <table>
 <tr>
 <td width="50%"><img src="allfiles/docs/screens/v3/06_passport.jpg" alt="여행 여권: 등급, 평점, 마일리지, 탐험 기록, 여행 스탬프, 마일리지 내역" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/09_stamp.jpg" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히는 화면" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/13_stamp_flow.gif" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히는 연출" /></td>
 </tr>
 <tr>
 <td align="center">여행 여권</td>
