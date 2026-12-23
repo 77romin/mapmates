@@ -54,7 +54,7 @@ async function logout() {
       <div id="mmNav" class="panel" :class="{ open }">
         <ul class="links list-unstyled">
           <li v-for="m in menus" :key="m.to">
-            <RouterLink class="destination" :class="{ selected: current === m.to }" :to="m.to" @click="open = false">
+            <RouterLink class="destination" :data-tour="m.to === '/mates/map' ? 'map' : undefined" :class="{ selected: current === m.to }" :to="m.to" @click="open = false">
               <i :class="['bi', m.icon]" aria-hidden="true"></i>
               <span>{{ m.label }}
                 <svg v-if="current === m.to" viewBox="0 0 60 8" preserveAspectRatio="none" aria-hidden="true">

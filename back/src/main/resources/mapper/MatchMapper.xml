@@ -3,7 +3,7 @@
 <mapper namespace="com.ssafy.mapmates.dao.MatchDao">
 
     <select id="findCandidatePosts" resultType="com.ssafy.mapmates.dto.match.CandidatePostRow">
-        SELECT p.id AS post_id, p.plan_id, p.member_id AS host_id, p.title, p.status, p.deadline_at_utc, p.purpose,
+        SELECT p.id AS post_id, p.plan_id, p.member_id AS host_id, p.title, p.category, p.status, p.deadline_at_utc, p.purpose,
                p.preferred_gender, p.max_budget_krw, p.soft_preferences,
                m.account_status AS host_account_status, m.nickname AS host_nickname,
                m.profile_image_key AS host_profile_image_key, m.grade AS host_grade, m.pace AS host_pace,

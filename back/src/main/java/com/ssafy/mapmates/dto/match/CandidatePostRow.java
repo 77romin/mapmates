@@ -11,6 +11,7 @@ public class CandidatePostRow {
     private int planId;
     private int hostId;
     private String title;
+    private String category;
     private String status;
     private LocalDateTime deadlineAtUtc;
     private String purpose;

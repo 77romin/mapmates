@@ -10,6 +10,7 @@ import { imageUrl } from '@/api/http'
 import { applicationApi, mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { hasSeen, markSeen } from '@/utils/tutorial'
 import { COUNTRIES, applicationStatusLabel } from '@/utils/codes'
 import { formatRange, zoneCity } from '@/utils/format'
 import { CURRENCY_BY_COUNTRY, categoryLabel, formatDay, formatMoney, formatUtc, postStatusLabel, purposeLabel } from '@/utils/trip'
@@ -38,6 +39,12 @@ const sending = ref(false)
 const sendError = ref('')
 const needsProfile = ref(false)
 const coverBroken = ref(false)
+const tipKey = 'mm_partial_tip_v1'
+const showTip = ref(!hasSeen(tipKey))
+function dismissTip() {
+  showTip.value = false
+  markSeen(tipKey)
+}
 
 async function load() {
   loading.value = true
@@ -96,6 +103,8 @@ const canApply = computed(() => post.value?.status === 'OPEN' && !mine.value && 
 
 function toggle(it) {
   if (!it.isOpen || !canApply.value) return
+  // 선택 중에는 지도와 목록 위치가 밀리지 않도록 다음 방문부터 숨긴다.
+  if (!props.compact && showTip.value && openCount.value > 1) markSeen(tipKey)
   const i = picked.value.indexOf(it.planItemId)
   if (i >= 0) picked.value.splice(i, 1)
   else picked.value.push(it.planItemId)
@@ -204,6 +213,11 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
       <p v-if="post.content" class="content pre-line">{{ post.content }}</p>
 
       <h3 class="sub route-title">여행 경로 <span class="text-secondary fw-normal">{{ zoneCity(post.timeZone) }} 현지 시각</span></h3>
+      <div v-if="!compact && canApply && openCount > 1 && showTip" class="tip">
+        <i class="bi bi-signpost-split" aria-hidden="true"></i>
+        <div><strong>한 일정만 함께해도 돼요</strong>지도 핀이나 아래 목록에서 원하는 일정을 골라 보세요. 다시 누르면 선택이 풀려요.</div>
+        <button type="button" aria-label="부분 동행 안내 닫기" @click="dismissTip"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
       <div class="map"><GeoMap :points="mapPoints" line @select="(id) => toggle(post.route.find((x) => x.planItemId === id))" /></div>
       <div class="legend"><span><i class="dot main"></i>함께할 수 있어요</span><span><i class="dot muted"></i>혼자 가요</span><span><i class="dot pick"></i>내가 고른 일정</span></div>
 
@@ -346,6 +360,10 @@ h1 { font-size: clamp(30px, 3vw, 42px); letter-spacing: -.045em; font-weight: 80
 .host button:hover, .choose, .count { color: var(--mm-coral-dark); }
 .choose { display: block; margin: -10px 0 12px; }
 .post:not(.compact) .content { font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; }
+.tip { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 16px; background: var(--mm-coral-tint); border-radius: 16px; font-size: 15px; word-break: keep-all; }
+.tip > i { color: var(--mm-coral-dark); font-size: 21px; }
+.tip strong { display: block; font-size: 17px; margin-bottom: 3px; }
+.tip button { margin: -6px -6px 0 auto; padding: 8px; background: transparent; border: 0; color: inherit; }
 .post:not(.compact) .route-title, #post-comments :deep(.sub) { font-size: 25px; font-weight: 750; letter-spacing: -.04em; }
 .post:not(.compact) .route-title span { font-size: 14px; }
 .post:not(.compact) .map { height: 320px; margin-top: 16px; border: none; border-radius: 18px; }
