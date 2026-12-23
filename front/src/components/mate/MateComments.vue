@@ -171,7 +171,8 @@ const loginLink = () => ({ name: 'login', query: { next: route.fullPath } })
             <AvatarImage :url="c.author.withdrawn ? '' : c.author.profileImageUrl" :name="c.author.nickname" :off="c.author.withdrawn" :size="32" />
             <div class="min-w-0 flex-grow-1">
               <div class="meta">
-                <strong>{{ c.author.nickname }}</strong>
+                <RouterLink v-if="c.author.memberId && !c.author.withdrawn" :to="`/members/${c.author.memberId}`" class="author-link">{{ c.author.nickname }}</RouterLink>
+                <strong v-else>{{ c.author.nickname }}</strong>
                 <span v-if="c.isAuthor" class="badge rounded-pill badge-soft">모집자</span>
                 <span class="text-secondary">{{ formatUtc(c.createdAt) }}</span>
               </div>
@@ -194,7 +195,8 @@ const loginLink = () => ({ name: 'login', query: { next: route.fullPath } })
                 <AvatarImage :url="r.author.withdrawn ? '' : r.author.profileImageUrl" :name="r.author.nickname" :off="r.author.withdrawn" :size="28" />
                 <div class="min-w-0 flex-grow-1">
                   <div class="meta">
-                    <strong>{{ r.author.nickname }}</strong>
+                    <RouterLink v-if="r.author.memberId && !r.author.withdrawn" :to="`/members/${r.author.memberId}`" class="author-link">{{ r.author.nickname }}</RouterLink>
+                <strong v-else>{{ r.author.nickname }}</strong>
                     <span v-if="r.isAuthor" class="badge rounded-pill badge-soft">모집자</span>
                     <span class="text-secondary">{{ formatUtc(r.createdAt) }}</span>
                   </div>
@@ -237,7 +239,9 @@ const loginLink = () => ({ name: 'login', query: { next: route.fullPath } })
 .thread:last-child { border-bottom: 0; }
 .comment { display: flex; gap: var(--mm-sp-3); align-items: flex-start; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mm-sp-2); font-size: var(--mm-fs-sm); }
-.meta strong { color: var(--mm-ink); }
+.meta strong, .author-link { color: var(--mm-ink); font-weight: 700; }
+.author-link { text-decoration: none; }
+.author-link:hover, .author-link:focus-visible { text-decoration: underline; }
 .body { color: var(--mm-text); font-size: var(--mm-fs-sm); }
 .gone .body { font-style: italic; }
 .actions { display: flex; gap: var(--mm-sp-3); }
