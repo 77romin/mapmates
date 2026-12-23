@@ -255,6 +255,7 @@ async function submitWithdraw() {
             </div>
           </div>
           <p class="small text-secondary">성별과 출생연도는 상대가 조건을 걸었을 때 맞는지 확인하는 데만 쓰고, 다른 회원에게 그대로 보여 주지 않아요.</p>
+          <p class="small text-secondary">추천 점수는 여행 성향과 찾을 때 넣은 조건, 일정으로 계산해요. 평점·등급·마일리지는 점수에 넣지 않아요.</p>
           <p v-if="travel.error" class="text-danger small" role="alert">{{ travel.error }}</p>
           <button type="submit" class="btn btn-coral" :disabled="travel.sending">여행 성향 저장</button>
         </form>
@@ -311,6 +312,7 @@ async function submitWithdraw() {
           <div><dt>등급</dt><dd>{{ gradeLabel(me.grade) }}</dd></div>
           <div><dt>받은 평가</dt><dd>{{ me.reviewCount }}건</dd></div>
           <div><dt>마일리지</dt><dd>{{ me.totalMileage.toLocaleString() }}</dd></div>
+          <div><dt>여행 기록</dt><dd><RouterLink to="/passport/map">내 여행 지도 보기</RouterLink></dd></div>
         </dl>
         <form novalidate @submit.prevent="saveInfo">
           <div class="mb-3">

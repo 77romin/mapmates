@@ -1,21 +1,26 @@
 <script setup>
 import { ref } from 'vue'
 import BaseModal from '@/components/BaseModal.vue'
-import { reportApi } from '@/api'
+import { memberApi, reportApi } from '@/api'
 import { useToastStore } from '@/stores/toast'
 import { REPORT_REASONS } from '@/utils/codes'
 
-/** 회원·댓글 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지, commentId 를 주면 어느 댓글인지 함께 남긴다. */
+/**
+ * 회원·댓글 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지, commentId 를 주면 어느 댓글인지 함께 남긴다.
+ * canBlock 이면 "함께 차단" 을 고를 수 있고(S12), 차단까지 되면 blocked 를 알린다.
+ */
 const props = defineProps({
   member: { type: Object, required: true },
   applicationId: { type: Number, default: null },
   commentId: { type: Number, default: null },
+  canBlock: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'blocked'])
 const toast = useToastStore()
 
 const reason = ref('')
 const detail = ref('')
+const alsoBlock = ref(false)
 const error = ref('')
 const sending = ref(false)
 
@@ -35,11 +40,29 @@ async function submit() {
       reason: reason.value,
       detail: detail.value,
     })
-    toast.ok('신고를 접수했어요. 운영자가 확인할게요')
-    emit('close')
   } catch (e) {
     error.value = e.message
+    sending.value = false
+    return
+  }
+  // 신고는 이미 접수됐다. 차단이 실패해도 신고를 다시 보내게 하지 않는다
+  try {
+    if (props.canBlock && alsoBlock.value) {
+      await memberApi.block(props.member.memberId)
+      toast.ok('신고를 접수하고 차단했어요. 운영자가 확인할게요')
+      emit('blocked')
+    } else {
+      toast.ok('신고를 접수했어요. 운영자가 확인할게요')
+    }
+  } catch (e) {
+    if (e.code === 'ALREADY_BLOCKED') {
+      toast.ok('신고를 접수했어요. 이미 차단한 회원이에요')
+      emit('blocked')
+    } else {
+      toast.error(`신고는 접수했지만 차단하지 못했어요. ${e.message}`)
+    }
   } finally {
+    emit('close')
     sending.value = false
   }
 }
@@ -59,6 +82,11 @@ async function submit() {
         <label class="form-label" for="report-detail">자세한 내용 <span class="text-secondary">(선택)</span></label>
         <textarea id="report-detail" v-model="detail" class="form-control" rows="4" maxlength="1000" placeholder="언제, 어떤 일이 있었는지 적어 주세요"></textarea>
         <div class="form-text text-end">{{ detail.length }} / 1000</div>
+      </div>
+      <div v-if="canBlock" class="form-check mb-3">
+        <input id="report-block" v-model="alsoBlock" class="form-check-input" type="checkbox" />
+        <label class="form-check-label" for="report-block">이 여행자를 함께 차단하기</label>
+        <div class="form-text">서로의 추천과 모집글에서 보이지 않게 돼요. 내 정보에서 풀 수 있어요.</div>
       </div>
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
       <div class="d-flex justify-content-end gap-2">

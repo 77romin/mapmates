@@ -74,7 +74,14 @@ function goPage(page) {
 // 한 번에 하나만 처리한다. 누른 버튼만 잠근다.
 const busyId = ref(null)
 const confirm = ref(null) // { title, message, confirmLabel, run }
-const reportTarget = ref(null) // { member, applicationId }
+const reportTarget = ref(null) // { member, applicationId, canBlock }
+
+/** 평가 창의 신고 링크: 평가 창을 닫고 같은 동행의 신고 창을 연다 */
+function reportFromReview() {
+  const c = reviewTarget.value
+  reviewTarget.value = null
+  reportTarget.value = { member: c.counterpart, applicationId: c.applicationId, canBlock: !c.blocked }
+}
 const reviewTarget = ref(null) // 평가할 동행
 
 function reviewed(res) {
@@ -198,6 +205,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
           <span>고른 일정 {{ a.planItemIds.length }}개</span>
           <span>{{ formatDate(a.createdAt) }} 요청</span>
           <span v-if="a.match && a.match.scoreFinal != null" class="text-coral fw-bold">취향 일치 {{ Math.round(a.match.scoreFinal * 100) }}점</span>
+          <span v-else-if="a.match">적합도 정보 부족</span>
         </div>
         <div v-if="a.status === 'PENDING'" class="actions">
           <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="busyId === a.applicationId" @click="askReject(a)">거절</button>
@@ -247,7 +255,7 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
         </blockquote>
 
         <div class="actions">
-          <button v-if="!c.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary" @click="reportTarget = { member: c.counterpart, applicationId: c.applicationId }">신고</button>
+          <button v-if="!c.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary" @click="reportTarget = { member: c.counterpart, applicationId: c.applicationId, canBlock: !c.blocked }">신고</button>
           <button v-if="!c.counterpart.withdrawn && !c.blocked" type="button" class="btn btn-link btn-sm text-secondary me-auto" :disabled="busyId === c.applicationId" @click="askBlock(c)">차단</button>
           <template v-if="c.status === 'ACCEPTED'">
             <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="busyId === c.applicationId" @click="askCancel(c)">동행 취소</button>
@@ -267,8 +275,9 @@ const statusClass = (status) => (status === 'ACCEPTED' || status === 'COMPLETED'
 
     <ConfirmModal v-if="confirm" :title="confirm.title" :message="confirm.message" :confirm-label="confirm.confirmLabel" :busy="busyId !== null"
       @close="confirm = null" @confirm="confirm.run()" />
-    <ReviewModal v-if="reviewTarget" :companion="reviewTarget" @close="reviewTarget = null" @done="reviewed" />
-    <ReportModal v-if="reportTarget" :member="reportTarget.member" :application-id="reportTarget.applicationId" @close="reportTarget = null" />
+    <ReviewModal v-if="reviewTarget" :companion="reviewTarget" @close="reviewTarget = null" @done="reviewed" @report="reportFromReview" />
+    <ReportModal v-if="reportTarget" :member="reportTarget.member" :application-id="reportTarget.applicationId" :can-block="reportTarget.canBlock"
+      @close="reportTarget = null" @blocked="load('companions')" />
   </div>
 </template>
 

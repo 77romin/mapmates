@@ -129,7 +129,7 @@ async function block() {
       </div>
     </template>
 
-    <ReportModal v-if="reporting" :member="profile" @close="reporting = false" />
+    <ReportModal v-if="reporting" :member="profile" :can-block="!blocked" @close="reporting = false" @blocked="blocked = true" />
     <ConfirmModal v-if="blockAsk" :busy="blockBusy" title="회원 차단"
       :message="`${profile.nickname}님을 차단할까요?\n서로의 추천과 모집글에서 보이지 않게 돼요. 이미 확정된 동행은 그대로 남아요.`"
       confirm-label="차단하기" @close="blockAsk = false" @confirm="block" />

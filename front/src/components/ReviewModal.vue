@@ -5,7 +5,7 @@ import { companionApi } from '@/api'
 
 /** 동행 평가 (S08, F1). 다섯 항목을 1~5 로 고르고 한 줄 평을 남긴다. */
 const props = defineProps({ companion: { type: Object, required: true } })
-const emit = defineEmits(['close', 'done'])
+const emit = defineEmits(['close', 'done', 'report'])
 
 const ITEMS = [
   { key: 'promise', label: '약속을 잘 지켰나요?' },
@@ -38,7 +38,7 @@ async function submit() {
 <template>
   <BaseModal :title="`${companion.counterpart.nickname}님 평가`" @close="emit('close')">
     <form novalidate @submit.prevent="submit">
-      <p class="small text-secondary">두 사람이 모두 쓰거나 완료하고 7일이 지나면 서로에게 공개돼요. 쓴 뒤에는 고칠 수 없어요.</p>
+      <p class="small text-secondary">평가는 동행을 완료한 날부터 7일 동안 쓸 수 있어요. 두 사람이 모두 쓰거나 7일이 지나면 서로에게 공개돼요. 쓴 뒤에는 고칠 수 없어요.</p>
 
       <fieldset v-for="item in ITEMS" :key="item.key" class="rate">
         <legend>{{ item.label }}</legend>
@@ -56,7 +56,8 @@ async function submit() {
       <div class="form-text text-end mb-3">{{ form.comment.length }} / 300</div>
 
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
-      <div class="d-flex justify-content-end gap-2">
+      <div class="d-flex align-items-center justify-content-end gap-2">
+        <button v-if="!companion.counterpart.withdrawn" type="button" class="btn btn-link btn-sm text-secondary p-0 me-auto" @click="emit('report')">문제가 있었다면 신고하기</button>
         <button type="button" class="btn mm-btn-quiet" @click="emit('close')">닫기</button>
         <button type="submit" class="btn btn-coral" :disabled="sending">평가 남기기</button>
       </div>
