@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AuthLayout from '@/components/AuthLayout.vue'
+import EntryLayout from '@/components/EntryLayout.vue'
 import { passwordApi } from '@/api/account'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -17,13 +17,18 @@ const toast = useToastStore()
 
 const token = ref('')
 const form = reactive({ password: '', again: '', error: '', sending: false })
+const visible = reactive({ password: false, again: false })
 const invalid = ref(false)
 
 onMounted(() => {
   const m = /(?:^#|&)token=([^&]+)/.exec(window.location.hash)
-  token.value = m ? decodeURIComponent(m[1]) : ''
+  try {
+    token.value = m ? decodeURIComponent(m[1]) : ''
+  } catch {
+    invalid.value = true
+  }
   if (!token.value) invalid.value = true
-  else history.replaceState(history.state, '', window.location.pathname)
+  if (m) history.replaceState(history.state, '', window.location.pathname)
 })
 
 async function submit() {
@@ -46,27 +51,36 @@ async function submit() {
 </script>
 
 <template>
-  <AuthLayout>
-    <h1 class="mm-title mb-2">새 비밀번호 정하기</h1>
+  <EntryLayout :recovery-title="invalid ? '링크를 사용할 수 없어요' : '새 비밀번호 설정'">
 
     <template v-if="invalid">
-      <p class="text-secondary my-4" role="alert">링크가 만료됐거나 이미 쓴 링크예요. 비밀번호 찾기에서 링크를 다시 받아 주세요.</p>
-      <RouterLink to="/password/find" class="btn btn-coral">링크 다시 받기</RouterLink>
+      <p class="intro" role="alert">링크가 만료됐거나 이미 쓴 링크예요. 비밀번호 찾기에서 링크를 다시 받아 주세요.</p>
+      <RouterLink to="/password/find" class="btn btn-coral w-100">링크 다시 받기</RouterLink>
     </template>
 
     <form v-else novalidate @submit.prevent="submit">
-      <p class="text-secondary small mb-4">새로 쓸 비밀번호를 넣어 주세요.</p>
+      <p class="intro">새 비밀번호를 설정한 뒤 다시 로그인해 주세요.</p>
       <div class="mb-3">
         <label class="form-label" for="reset-password">새 비밀번호</label>
-        <input id="reset-password" v-model="form.password" type="password" class="form-control" autocomplete="new-password" aria-describedby="reset-password-msg" />
+        <div class="secret">
+          <input id="reset-password" v-model="form.password" :type="visible.password ? 'text' : 'password'" placeholder="새 비밀번호를 입력해 주세요" class="form-control" autocomplete="new-password" aria-describedby="reset-password-msg" />
+          <button type="button" aria-label="새 비밀번호 표시" :aria-pressed="visible.password" @click="visible.password = !visible.password">
+            <i class="bi" :class="visible.password ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+          </button>
+        </div>
         <div id="reset-password-msg" class="form-text">{{ PASSWORD_HINT }}</div>
       </div>
       <div class="mb-3">
         <label class="form-label" for="reset-again">새 비밀번호 확인</label>
-        <input id="reset-again" v-model="form.again" type="password" class="form-control" autocomplete="new-password" />
+        <div class="secret">
+          <input id="reset-again" v-model="form.again" :type="visible.again ? 'text' : 'password'" placeholder="한 번 더 입력해 주세요" class="form-control" autocomplete="new-password" />
+          <button type="button" aria-label="확인란 비밀번호 표시" :aria-pressed="visible.again" @click="visible.again = !visible.again">
+            <i class="bi" :class="visible.again ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
       <p v-if="form.error" class="text-danger small" role="alert">{{ form.error }}</p>
-      <button type="submit" class="btn btn-coral w-100" :disabled="form.sending">비밀번호 바꾸기</button>
+      <button type="submit" class="btn btn-coral w-100" :disabled="form.sending">{{ form.sending ? '변경 중…' : '비밀번호 변경하기' }}</button>
     </form>
-  </AuthLayout>
+  </EntryLayout>
 </template>

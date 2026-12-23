@@ -1,5 +1,5 @@
 <script setup>
-defineProps({ join: Boolean })
+defineProps({ join: Boolean, recoveryTitle: String })
 </script>
 
 <template>
@@ -11,8 +11,12 @@ defineProps({ join: Boolean })
       <span><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> 부산 광안리</span>
     </aside>
     <div class="fields">
-      <h1>{{ join ? '회원가입' : '로그인' }}</h1>
-      <p class="switch">
+      <template v-if="recoveryTitle">
+        <RouterLink class="back" to="/login"><i class="bi bi-arrow-left" aria-hidden="true"></i> 로그인으로 돌아가기</RouterLink>
+        <h1>{{ recoveryTitle }}</h1>
+      </template>
+      <h1 v-else>{{ join ? '회원가입' : '로그인' }}</h1>
+      <p v-if="!recoveryTitle" class="switch">
         {{ join ? '이미 계정이 있나요?' : '아직 회원이 아닌가요?' }}
         <RouterLink :to="join ? '/login' : '/join'">{{ join ? '로그인' : '회원가입' }}</RouterLink>
       </p>
@@ -30,6 +34,9 @@ defineProps({ join: Boolean })
 .scene i { color: #ff947c; }
 .fields { width: min(414px,85%); margin: 20px auto; padding-left: 12px; }
 h1 { font-weight: 800; font-size: 36px; letter-spacing: -.045em; margin: 0 0 9px; }
+.back { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 28px; color: #526178; text-decoration: none; font-weight: 600; font-size: 14px; }
+.back:hover { color: var(--mm-coral-dark); }
+.fields :deep(.intro) { color: #526178; font-size: 16px; line-height: 1.65; margin: 12px 0 28px; word-break: keep-all; }
 .switch { font-size: 15px; color: var(--mm-muted); margin-bottom: 30px; }
 .switch a { margin-left: 5px; color: var(--mm-coral-dark); text-decoration: none; font-weight: 700; }
 .switch a:hover { text-decoration: underline; }
