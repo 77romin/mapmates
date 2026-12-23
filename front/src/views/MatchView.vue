@@ -347,7 +347,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
 
       <ol v-else class="list-unstyled m-0">
         <li v-for="r in result.results" :key="r.resultId" class="mm-card mb-3 overflow-hidden">
-          <div class="cover"><PostCover :url="r.coverImageUrl" /></div>
+          <div class="cover"><PostCover :url="r.coverImageUrl" :category="r.category" /></div>
           <div class="p-4">
             <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
               <MemberChip :member="r.host" link />
