@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import ChatBuddy from '@/components/chat/ChatBuddy.vue'
 import { setSessionExpiredHandler } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -37,6 +38,8 @@ setSessionExpiredHandler((code) => {
     <RouterView />
   </main>
   <SiteFooter v-if="showFooter" />
+  <!-- 캐리어 챗봇은 홈 화면에서만 돌아다닌다 -->
+  <ChatBuddy v-if="route.name === 'home'" />
   <ToastHost />
 </template>
 
