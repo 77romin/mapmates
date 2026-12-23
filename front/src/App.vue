@@ -1,6 +1,8 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import { setSessionExpiredHandler } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +11,11 @@ import { useToastStore } from '@/stores/toast'
 const auth = useAuthStore()
 const toast = useToastStore()
 const router = useRouter()
+const route = useRoute()
+// 화면을 꽉 채우는 지도·일정 편집, 로그인·가입 화면에는 푸터를 붙이지 않는다
+const NO_FOOTER = new Set(['mates-map', 'plan-new', 'plan-edit', 'travel-map', 'login', 'join', 'password-find',
+  'password-reset', 'oauth-callback', 'signup-complete'])
+const showFooter = computed(() => route.name && !NO_FOOTER.has(route.name))
 
 // 토큰이 만료됐거나 계정 상태가 바뀌어 401 이 오면 로그인 화면으로 보낸다
 setSessionExpiredHandler((code) => {
@@ -29,6 +36,7 @@ setSessionExpiredHandler((code) => {
   <main class="mm-main">
     <RouterView />
   </main>
+  <SiteFooter v-if="showFooter" />
   <ToastHost />
 </template>
 
