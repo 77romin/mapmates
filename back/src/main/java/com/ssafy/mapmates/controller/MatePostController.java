@@ -48,13 +48,14 @@ public class MatePostController {
             @RequestParam(required = false) String purpose, @RequestParam(required = false) Integer maxBudgetKrw,
             @RequestParam(required = false) String category, @RequestParam(required = false) String status,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) BigDecimal swLat, @RequestParam(required = false) BigDecimal swLng,
             @RequestParam(required = false) BigDecimal neLat, @RequestParam(required = false) BigDecimal neLng,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         LocalDate from = date != null ? date : startDate;
         LocalDate to = date != null ? date : endDate;
         MatePostSearch q = new MatePostSearch(countryCode, cityId, areaCode, siGunGuCode, from, to, partialAvailable,
-                gender, excludeClosingSoon, purpose, maxBudgetKrw, category, status, sort, swLat, swLng, neLat, neLng, null);
+                gender, excludeClosingSoon, purpose, maxBudgetKrw, category, status, sort, swLat, swLng, neLat, neLng, keyword, null);
         return matePostService.search(q, user == null ? null : user.id(), page, size);
     }
 

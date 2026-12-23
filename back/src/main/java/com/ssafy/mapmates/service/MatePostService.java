@@ -53,6 +53,7 @@ import tools.jackson.databind.ObjectMapper;
 public class MatePostService {
     static final String OPEN = "OPEN";
     static final String CLOSED = "CLOSED";
+    private static final int MAX_KEYWORD = 50;
     static final String DEFAULT_COVER_IMAGE = "/images/post/default.png";
     private static final Set<String> STATUSES = Set.of(OPEN, CLOSED, "ENDED");
     private static final Set<String> SORTS = Set.of("NEW", "DEADLINE", "START_DATE");
@@ -320,12 +321,15 @@ public class MatePostService {
         if (q.startDate() != null && q.endDate() != null && q.endDate().isBefore(q.startDate())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "끝 날짜는 시작 날짜와 같거나 뒤여야 해요");
         }
+        if (q.keyword() != null && q.keyword().length() > MAX_KEYWORD) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "검색어는 " + MAX_KEYWORD + "자까지 쓸 수 있어요");
+        }
         boolean anyBound = q.swLat() != null || q.swLng() != null || q.neLat() != null || q.neLng() != null;
         boolean allBound = q.swLat() != null && q.swLng() != null && q.neLat() != null && q.neLng() != null;
         if (anyBound && !allBound) throw new ApiException(ErrorCode.INVALID_REQUEST, "지도 범위는 네 값을 모두 보내 주세요");
         return new MatePostSearch(upper(q.countryCode()), q.cityId(), q.areaCode(), q.siGunGuCode(), q.startDate(),
                 q.endDate(), q.partialAvailable(), upper(q.gender()), q.excludeClosingSoon(), upper(q.purpose()),
-                q.maxBudgetKrw(), upper(q.category()), status, sort, q.swLat(), q.swLng(), q.neLat(), q.neLng(), viewerId);
+                q.maxBudgetKrw(), upper(q.category()), status, sort, q.swLat(), q.swLng(), q.neLat(), q.neLng(), keyword(q.keyword()), viewerId);
     }
 
     private Map<Integer, List<PostItemRow>> publicItems(List<Integer> postIds) {
@@ -379,6 +383,11 @@ public class MatePostService {
 
     private static String image(String url) {
         return url == null || url.isBlank() ? null : url;
+    }
+
+    /** 띄어쓰기를 지운 검색어. 남는 글자가 없으면 조건을 걸지 않는다. */
+    private static String keyword(String s) {
+        return s == null ? null : blankToNull(s.replaceAll("\\s", ""));
     }
 
     private static String upper(String s) {

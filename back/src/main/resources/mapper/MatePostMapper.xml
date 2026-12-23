@@ -37,6 +37,16 @@
             <if test="q.gender != null">AND (p.preferred_gender IS NULL OR p.preferred_gender = #{q.gender})</if>
             <if test="q.purpose != null">AND p.purpose = #{q.purpose}</if>
             <if test="q.category != null">AND p.category = #{q.category}</if>
+            <!-- LOCATE 를 써서 %, _ 도 글자 그대로 찾는다. 비공개 일정의 장소는 찾지 않는다 -->
+            <if test="q.keyword != null">
+                AND (LOCATE(#{q.keyword}, REPLACE(p.title, ' ', '')) &gt; 0
+                     OR LOCATE(#{q.keyword}, REPLACE(p.content, ' ', '')) &gt; 0
+                     OR LOCATE(#{q.keyword}, REPLACE(COALESCE(c.name_ko, s.sido_name), ' ', '')) &gt; 0
+                     OR EXISTS (
+                         SELECT 1 FROM plan_items ki JOIN attractions ka ON ka.no = ki.attraction_no
+                         WHERE ki.plan_id = pl.id AND ki.is_public = 1
+                           AND LOCATE(#{q.keyword}, REPLACE(ka.title, ' ', '')) &gt; 0))
+            </if>
             <if test="q.excludeClosingSoon">
                 AND (p.deadline_at_utc IS NULL
                      OR NOT (p.deadline_at_utc &gt; UTC_TIMESTAMP() AND p.deadline_at_utc &lt;= UTC_TIMESTAMP() + INTERVAL 24 HOUR))

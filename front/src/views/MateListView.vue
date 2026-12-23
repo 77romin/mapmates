@@ -17,13 +17,13 @@ const router = useRouter()
 
 const SIZE = 12
 const empty = () => ({
-  countryCode: '', areaCode: '', startDate: '', endDate: '', purpose: '', maxBudgetKrw: '', category: '',
+  keyword: '', countryCode: '', areaCode: '', startDate: '', endDate: '', purpose: '', maxBudgetKrw: '', category: '',
   gender: '', partialAvailable: false, excludeClosingSoon: false, closed: false, sort: 'NEW',
 })
 // 홈의 지역 카드(C13)에서 오면 나라·지역이 걸려 있다. 해외 도시는 필터 칸이 없어 이름 칩으로 보여 준다
 const q = route.query
 const f = reactive({
-  ...empty(), category: q.category || '', sort: q.sort || 'NEW',
+  ...empty(), keyword: q.keyword || '', category: q.category || '', sort: q.sort || 'NEW',
   countryCode: q.countryCode || (q.areaCode ? 'KR' : ''), areaCode: q.areaCode ? Number(q.areaCode) : '',
 })
 const city = ref(q.cityId ? { id: Number(q.cityId), name: q.place || '고른 도시' } : null)
@@ -35,7 +35,7 @@ const showMore = ref(false)
 
 function params() {
   const p = { page: page.value, size: SIZE, sort: f.sort, status: f.closed ? 'CLOSED' : 'OPEN' }
-  for (const k of ['countryCode', 'startDate', 'endDate', 'purpose', 'category', 'gender']) if (f[k]) p[k] = f[k]
+  for (const k of ['keyword', 'countryCode', 'startDate', 'endDate', 'purpose', 'category', 'gender']) if (f[k]) p[k] = f[k]
   if (f.countryCode === 'KR' && f.areaCode) p.areaCode = f.areaCode
   if (city.value) p.cityId = city.value.id
   if (f.maxBudgetKrw !== '') p.maxBudgetKrw = Number(f.maxBudgetKrw)
@@ -47,7 +47,7 @@ function params() {
 const categories = [{ code: '', label: '전체' }, ...CATEGORIES]
 const icons = { '': 'grid', SEA: 'water', HIKING: 'tree', FOOD: 'cup-hot', PHOTO: 'camera', HISTORY: 'bank', CITY: 'buildings', REST: 'sun' }
 const extraCount = computed(() => [f.purpose, f.maxBudgetKrw !== '', f.gender, f.partialAvailable, f.excludeClosingSoon, f.closed].filter(Boolean).length)
-const filtered = computed(() => city.value || f.countryCode || f.startDate || f.endDate || f.category || extraCount.value)
+const filtered = computed(() => f.keyword || city.value || f.countryCode || f.startDate || f.endDate || f.category || extraCount.value)
 
 let requestId = 0
 async function load() {
@@ -108,6 +108,10 @@ function write() {
     </header>
 
     <form @submit.prevent="apply">
+      <label class="keyword">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input id="ml-keyword" v-model.trim="f.keyword" type="search" maxlength="50" enterkeyhint="search" aria-label="키워드 검색" placeholder="제목, 장소, 도시로 검색 (예: 타임스 스퀘어)" />
+      </label>
       <div class="search-bar">
         <div class="places">
           <label class="field">
@@ -219,6 +223,9 @@ h1 { margin: 0 auto 0 0; font-size: clamp(26px, 3vw, 40px); font-weight: 800; le
 .map-link i, .write i, .find i, .more i { margin-right: 5px; }
 .write { padding: 12px 20px; font-weight: 700; border-radius: var(--mm-r-md); }
 form { border: 1px solid var(--mm-line); border-radius: var(--mm-r-lg); box-shadow: 0 5px 22px #1f2a440d; }
+.keyword { display: flex; align-items: center; gap: 10px; padding: 14px 28px; border-bottom: 1px solid var(--mm-line); }
+.keyword i { color: var(--mm-coral-dark); }
+.keyword input { flex: 1; min-width: 0; border: 0; background: none; color: var(--mm-ink); font-size: 15px; font-weight: 550; }
 .search-bar { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto auto; align-items: center; gap: 12px; padding: 16px; }
 .places { gap: 8px; }
 .places .field { flex: 1; }
@@ -264,6 +271,7 @@ form { border: 1px solid var(--mm-line); border-radius: var(--mm-r-lg); box-shad
   .search-bar { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 10px; }
   .places { padding-bottom: 10px; border-bottom: 1px solid var(--mm-line); }
   .field { padding: 0 6px; }
+  .keyword { padding: 12px 18px; }
   .search-bar > .field { border: none; }
   .search-bar button:not(.city) { grid-column: span 1; }
   .search-bar button { font-size: 14px; padding: 12px 6px; }
