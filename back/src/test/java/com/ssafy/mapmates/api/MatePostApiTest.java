@@ -196,6 +196,23 @@ class MatePostApiTest {
     // ---- C1 목록 · C2 상세 ----
 
     @Test
+    void 키워드는_제목_본문_공개_장소를_띄어쓰기_없이_찾는다() {
+        User host = join(true);
+        PlanIds plan = plan(host);
+        // 시장은 비공개로 둔다
+        call(HttpMethod.POST, "/api/mates", host, post(plan, List.of(plan.item1()), List.of(plan.item1())));
+        String base = "/api/mates?areaCode=" + areaCode + "&keyword=";
+
+        for (String hit : List.of("박물관같이", "천천히 봐", "박 물 관", "테스트")) {
+            assertThat(call(HttpMethod.GET, base + hit, null, null).body()).as(hit).containsEntry("total", 1);
+        }
+        for (String miss : List.of("시장", "_", "없는말")) {
+            assertThat(call(HttpMethod.GET, base + miss, null, null).body()).as(miss).containsEntry("total", 0);
+        }
+        assertThat(call(HttpMethod.GET, base + "가".repeat(51), null, null).status()).isEqualTo(400);
+    }
+
+    @Test
     void 목록은_조건에_맞는_모집중_글만_카드로_준다() {
         User host = join(true);
         int postId = createPost(host, plan(host));

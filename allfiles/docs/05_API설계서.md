@@ -68,7 +68,7 @@
 
 | Method | URL | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
-| GET | `/mates` | 모집글 목록 | - | `[MatePost]` (로그인 시 `matchRate`, `myStatus` 포함, 일치도순 정렬) |
+| GET | `/mates` | 모집글 목록 | `?keyword=` (제목·본문·도시·공개 일정의 장소, 띄어쓰기 무시, 50자) | `[MatePost]` (로그인 시 `matchRate`, `myStatus` 포함, 일치도순 정렬) |
 | GET | `/mates/{id}` | 모집글 상세 | - | `{ post, items, members, applications? }` (applications는 모집자에게만) |
 | POST | `/mates` | 모집글 작성 | `planId, title, content?, capacity, tags?` | MatePost |
 | DELETE | `/mates/{id}` | 모집글 삭제(작성자) | - | `{ message }` |
