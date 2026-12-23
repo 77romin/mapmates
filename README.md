@@ -18,7 +18,7 @@
 ![Leaflet](https://img.shields.io/badge/Leaflet-199900?logo=leaflet&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 
-<img src="allfiles/docs/screens/v3/01_home.jpg" alt="홈: 모집 중인 동행 카드와 분류, 지역별 모집 수" width="820" />
+<img src="allfiles/docs/screens/v3/01_home.jpg" alt="홈: 모집 중인 동행 카드와 분류" width="820" />
 
 </div>
 
@@ -95,7 +95,7 @@
 <table>
 <tr>
 <td width="50%"><img src="allfiles/docs/screens/v3/06_passport.jpg" alt="여행 여권: 등급, 평점, 마일리지, 탐험 기록, 여행 스탬프, 마일리지 내역" /></td>
-<td width="50%"><img src="allfiles/docs/screens/v3/13_stamp_flow.gif" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히는 연출" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/13_stamp_flow.gif" alt="새 스탬프가 생기면 여권이 펼쳐지며 도장이 찍히고, 도장을 누르면 그날의 동행이 열린다" /></td>
 </tr>
 <tr>
 <td align="center">여행 여권</td>
@@ -170,7 +170,7 @@
 
 ## 구조
 
-<img src="allfiles/docs/architecture.png" alt="시스템 구조: 브라우저의 Vue 화면이 HTTPS로 Caddy에 닿고, Caddy가 /api 요청을 Spring Boot로 넘기며, Spring Boot가 MySQL과 외부 서비스(SSAFY GMS, 구글·카카오 로그인, SMTP)를 쓴다. 서버 한 대에서 Docker Compose로 돌고 GitHub Actions가 배포한다" width="860" />
+<img src="allfiles/docs/architecture.png" alt="시스템 구조: 브라우저의 Vue 화면이 HTTPS로 Caddy에 닿고, Caddy가 /api 요청을 Spring Boot로 넘기며, Spring Boot가 MySQL과 외부 서비스(SSAFY GMS, 구글·카카오 로그인, SMTP)를 쓴다. 브라우저는 OpenStreetMap에서 지도를 받는다. 서버 한 대에서 Docker Compose로 돈다" width="860" />
 
 사용자의 요청은 파란 선을 따라 Caddy → Spring Boot → MySQL로 갑니다. Caddy는 HTTPS 인증서와 빌드된 화면 파일을 맡고 `/api`만 서버로 넘깁니다. 지도 타일과 해외 장소 검색은 브라우저가 직접 부릅니다. `main`에 병합하면 GitHub Actions가 서버에 접속해 컨테이너를 다시 올립니다.
 
