@@ -161,6 +161,7 @@ GitHub에서는 세 저장소를 [77romin/mapmates](https://github.com/77romin/m
 | API 설계서 | [docs/05_API설계서.md](docs/05_API설계서.md) |
 | Class Diagram | [docs/06_클래스_다이어그램.md](docs/06_클래스_다이어그램.md) |
 | 화면 정의서 | [docs/07_화면정의서.md](docs/07_화면정의서.md) · 와이어프레임 [docs/wireframes](docs/wireframes) |
+| 와이어프레임 · 사용자 플로우 | [docs/11_와이어프레임_사용자플로우.md](docs/11_와이어프레임_사용자플로우.md) |
 | 알고리즘 적용 기획서 | [docs/08_알고리즘_적용_기획서.md](docs/08_알고리즘_적용_기획서.md) |
 | AI 고찰 보고서 (RAG, Spring AI) | [docs/09_AI_고찰보고서.md](docs/09_AI_고찰보고서.md) |
 | 기획 (페르소나, 벤치마킹, AI 활용 방안) | [docs/10_기획_벤치마킹_AI활용.md](docs/10_기획_벤치마킹_AI활용.md) |
