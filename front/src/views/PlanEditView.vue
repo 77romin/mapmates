@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import PlanCountry from '@/components/PlanCountry.vue'
+import MoneyInput from '@/components/MoneyInput.vue'
 import GeoMap from '@/components/map/GeoMap.vue'
 import { attractionApi, planApi } from '@/api/plan'
 import { useToastStore } from '@/stores/toast'
@@ -444,7 +445,7 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
                   <div class="col-6"><label class="visually-hidden" :for="`en-${it.key}`">끝 시각</label>
                     <input :id="`en-${it.key}`" v-model="it.end" type="time" class="form-control form-control-sm" :disabled="it.locked" @input="touchEnd(it)" /></div>
                   <div class="col-6"><label class="visually-hidden" :for="`co-${it.key}`">예상 비용</label>
-                    <input :id="`co-${it.key}`" v-model="it.cost" type="number" min="0" class="form-control form-control-sm" :placeholder="`비용 (${currency})`" :disabled="it.locked" /></div>
+                    <MoneyInput :id="`co-${it.key}`" v-model="it.cost" class="form-control form-control-sm" :placeholder="`비용 (${currency})`" :disabled="it.locked" /></div>
                   <div class="col-6"><label class="visually-hidden" :for="`ac-${it.key}`">활동</label>
                     <select :id="`ac-${it.key}`" v-model="it.activityType" class="form-select form-select-sm" :disabled="it.locked">
                       <option value="">활동 (선택)</option>

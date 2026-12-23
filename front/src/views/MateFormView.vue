@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GeoMap from '@/components/map/GeoMap.vue'
+import MoneyInput from '@/components/MoneyInput.vue'
 import { mateApi } from '@/api/mate'
 import { planApi } from '@/api/plan'
 import { useToastStore } from '@/stores/toast'
@@ -199,7 +200,7 @@ async function submit() {
             </div>
             <div class="col-sm-6">
               <label class="form-label" for="mf-budget">동행의 최대 예산 (원)</label>
-              <input id="mf-budget" v-model="form.maxBudgetKrw" type="number" min="0" step="10000" class="form-control" />
+              <MoneyInput id="mf-budget" v-model="form.maxBudgetKrw" class="form-control" placeholder="예: 100,000" />
             </div>
             <div class="col-sm-6">
               <label class="form-label" for="mf-deadline">모집 마감 ({{ zoneCity(plan.timeZone) }} 시각)</label>

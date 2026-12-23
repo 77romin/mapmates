@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MateCard from '@/components/mate/MateCard.vue'
+import MoneyInput from '@/components/MoneyInput.vue'
 import { mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
 import { GENDERS } from '@/utils/codes'
@@ -150,7 +151,7 @@ function write() {
         </div>
         <div class="col-6 col-md-4">
           <label class="form-label small" for="ml-budget">내 예산 (원)</label>
-          <input id="ml-budget" v-model="f.maxBudgetKrw" type="number" min="0" step="1" class="form-control form-control-sm" placeholder="예: 100000" />
+          <MoneyInput id="ml-budget" v-model="f.maxBudgetKrw" class="form-control form-control-sm" placeholder="예: 100,000" />
         </div>
         <div class="col-6 col-md-4">
           <label class="form-label small" for="ml-gender">바라는 동행 성별</label>
