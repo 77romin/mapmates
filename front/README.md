@@ -23,7 +23,7 @@ npm run dev        # http://localhost:5173
 
 | 경로 | 화면 | API |
 |---|---|---|
-| `/` | 홈 | |
+| `/` | 홈. 화면 아래의 캐리어 챗봇(`components/chat`)은 홈과 대부분의 화면에 함께 나온다 | E1, E2, E4 |
 | `/plans`, `/plans/new`, `/plans/:planId` | 내 일정 목록, 일정 만들기·고치기 | B |
 | `/mates`, `/mates/map` | 동행 모집 목록, 지도로 보기 | C |
 | `/mates/:postId` | 모집글 상세, 댓글, 동행 요청 | C, D1 |
