@@ -73,6 +73,11 @@ const days = computed(() => {
   }
   return Object.entries(by).sort(([a], [b]) => a.localeCompare(b))
 })
+/** "1:1" 은 글 전체가 한 명만 받는 것처럼 읽혀서, 일정마다의 정원으로 적는다 (D45) */
+const capacityLabel = computed(() => {
+  const most = Math.max(1, ...(post.value?.route || []).map((it) => it.maxMates || 1))
+  return most > 1 ? `일정마다 최대 ${most}명` : '일정마다 1명'
+})
 const openCount = computed(() => post.value?.route.filter(it => it.isOpen).length || 0)
 const mapPoints = computed(() =>
   (post.value?.route || []).map((it, i) => ({
@@ -187,7 +192,7 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
         <h1>{{ post.title }}</h1>
         <div class="facts">
           <span v-if="days.length"><i class="bi bi-calendar4" aria-hidden="true"></i>{{ formatDay(days[0][0]) }}<template v-if="days.length > 1"> – {{ formatDay(days.at(-1)[0]) }}</template></span>
-          <span><i class="bi bi-people" aria-hidden="true"></i>{{ post.capacity === 1 ? '1:1 동행' : `모집 인원 ${post.capacity}명` }}</span>
+          <span><i class="bi bi-people" aria-hidden="true"></i>{{ capacityLabel }}</span>
           <span v-if="post.deadlineAt"><i class="bi bi-clock" aria-hidden="true"></i>{{ formatUtc(post.deadlineAt) }} 마감</span>
         </div>
         <div class="host">
@@ -204,7 +209,7 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
         <span v-if="post.cityName" class="badge rounded-pill badge-ink"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ post.cityName }}</span>
         <span v-if="post.category" class="badge rounded-pill badge-ink">{{ categoryLabel(post.category) }}</span>
         <span v-if="post.purpose" class="badge rounded-pill badge-ink">{{ purposeLabel(post.purpose) }}</span>
-        <span class="badge rounded-pill badge-ink">{{ post.capacity === 1 ? '1:1' : `${post.capacity}명` }}</span>
+        <span class="badge rounded-pill badge-ink">{{ capacityLabel }}</span>
         <span v-if="post.deadlineAt" class="badge rounded-pill badge-ink">{{ formatUtc(post.deadlineAt) }} 마감</span>
       </div>
       <h2 class="post-title">{{ post.title }}</h2>
@@ -232,7 +237,8 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
                 <span class="name">{{ it.name }}</span>
                 <span class="when">{{ formatRange(it.startAt, it.endAt) }}<template v-if="it.costKnown"> · {{ formatMoney(it.cost, currency) }}</template></span>
               </span>
-              <span v-if="!it.isOpen" class="tag">혼자 가요</span>
+              <span v-if="!it.isOpen" class="tag">{{ it.mateCount ? '마감' : '혼자 가요' }}</span>
+              <span v-else-if="it.maxMates > 1" class="tag">{{ it.mateCount }}/{{ it.maxMates }}명</span>
             </label>
           </li>
         </ul>

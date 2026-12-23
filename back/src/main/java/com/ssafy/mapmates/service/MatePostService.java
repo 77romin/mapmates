@@ -92,7 +92,8 @@ public class MatePostService {
         List<RouteItem> route = rows.stream()
                 .map(r -> new RouteItem(r.getPlanItemId(), r.getDayNo(), r.getSeq(), r.getPlaceName(), image(r.getImageUrl()),
                         r.getLatitude(), r.getLongitude(), PlanService.toLocal(r.getStartAtUtc(), zone),
-                        PlanService.toLocal(r.getEndAtUtc(), zone), r.getCost(), r.isCostKnown(), r.isOpen()))
+                        PlanService.toLocal(r.getEndAtUtc(), zone), r.getCost(), r.isCostKnown(), r.isOpen(),
+                        r.getMaxMates(), r.getMateCount()))
                 .toList();
 
         MyApplication myApplication = viewerId == null || mine ? null : myApplication(postId, viewerId);
@@ -129,7 +130,8 @@ public class MatePostService {
             // 같은 일정으로 두 번 눌러 동시에 들어온 경우 (plan_id UNIQUE)
             throw new ApiException(ErrorCode.POST_ALREADY_EXISTS);
         }
-        matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, Set.of());
+        matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds);
+        applyMaxMates(plan.getId(), openIds, req.maxMates());
         return new MatePostIdResponse(post.getId(), OPEN);
     }
 
@@ -146,16 +148,23 @@ public class MatePostService {
 
         Set<Integer> publicIds = new LinkedHashSet<>(req.publicPlanItemIds());
         Set<Integer> openIds = new LinkedHashSet<>(req.openPlanItemIds());
-        Set<Integer> accepted = new HashSet<>(matePostDao.findItemIdsInAcceptedApplications(postId));
         Set<Integer> inUse = new HashSet<>(matePostDao.findItemIdsInActiveApplications(postId));
-        // 확정된 일정은 openPlanItemIds 에 있어도 다시 열지 않는다. 그래서 동행이 다 찬 글도 제목 등을 고칠 수 있다.
+        // 정원이 찬 일정은 openPlanItemIds 에 있어도 다시 열지 않는다. 그래서 동행이 다 찬 글도 제목 등을 고칠 수 있다.
         checkItems(plan, publicIds, openIds, inUse);
         if (!publicIds.containsAll(inUse)) throw new ApiException(ErrorCode.POST_ITEM_IN_USE);
+
+        // 이미 확정된 인원보다 적게는 줄일 수 없다
+        Map<Integer, Integer> max = req.maxMates() == null ? Map.of() : req.maxMates();
+        for (PostItemRow row : matePostDao.findPublicItems(List.of(postId))) {
+            Integer wanted = max.get(row.getPlanItemId());
+            if (wanted != null && wanted < row.getMateCount()) throw new ApiException(ErrorCode.POST_ITEM_IN_USE);
+        }
 
         MatePost post = toPost(req, plan, saved.getDeadlineAtUtc());
         post.setId(postId);
         if (matePostDao.update(post) == 0) throw new ApiException(ErrorCode.POST_CLOSED);
-        matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds, accepted);
+        matePostDao.updateItemVisibility(plan.getId(), publicIds, openIds);
+        applyMaxMates(plan.getId(), openIds, req.maxMates());
         matePostDao.expirePendingOnClosedItems(postId);
         matePostDao.closeIfNoOpenItems(postId);
         matePostDao.reopenIfOpenItems(postId);
@@ -310,6 +319,17 @@ public class MatePostService {
             post.setDeadlineAtUtc(deadline);
         }
         return post;
+    }
+
+    /** 함께할 일정의 최대 인원을 저장하고, 이미 찬 일정은 닫는다. 보내지 않은 일정은 저장된 값(기본 1명)을 둔다. */
+    private void applyMaxMates(int planId, Set<Integer> openIds, Map<Integer, Integer> maxMates) {
+        if (maxMates != null) {
+            openIds.forEach(id -> {
+                Integer max = maxMates.get(id);
+                if (max != null) matePostDao.updateMaxMates(planId, id, max);
+            });
+        }
+        matePostDao.closeFullItems(planId);
     }
 
     /** 목록 조건을 검사하고 기본값을 채운다. */

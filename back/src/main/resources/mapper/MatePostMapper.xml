@@ -110,7 +110,9 @@
 
     <select id="findPublicItems" resultType="com.ssafy.mapmates.dto.post.PostItemRow">
         SELECT p.id AS post_id, pi.id AS plan_item_id, pi.day_no, pi.seq, pi.start_at_utc, pi.end_at_utc, pi.cost,
-               pi.cost_known, pi.is_open AS open,
+               pi.cost_known, pi.is_open AS open, pi.max_mates,
+               (SELECT COUNT(*) FROM mate_application_items x JOIN mate_applications xa ON xa.id = x.application_id
+                WHERE x.plan_item_id = pi.id AND xa.status IN ('ACCEPTED', 'COMPLETED')) AS mate_count,
                a.title AS place_name, a.first_image1 AS image_url, a.latitude, a.longitude
         FROM mate_posts p
         JOIN plan_items pi ON pi.plan_id = p.plan_id AND pi.is_public = 1
@@ -148,13 +150,6 @@
         WHERE a.post_id = #{postId} AND a.status IN ('PENDING', 'ACCEPTED')
     </select>
 
-    <select id="findItemIdsInAcceptedApplications" resultType="int">
-        SELECT DISTINCT ai.plan_item_id
-        FROM mate_applications a
-        JOIN mate_application_items ai ON ai.application_id = a.id
-        WHERE a.post_id = #{postId} AND a.status = 'ACCEPTED'
-    </select>
-
     <select id="existsBlockBetween" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 FROM member_blocks
@@ -183,16 +178,27 @@
                 <foreach collection="publicIds" item="id" open="(" separator="," close=")">#{id}</foreach>
                 THEN 1 ELSE 0 END,
             is_open = CASE
-                <if test="!keepClosedIds.isEmpty()">
-                    WHEN id IN <foreach collection="keepClosedIds" item="id" open="(" separator="," close=")">#{id}</foreach> THEN 0
-                </if>
                 WHEN id IN <foreach collection="openIds" item="id" open="(" separator="," close=")">#{id}</foreach> THEN 1
                 ELSE 0 END
         WHERE plan_id = #{planId}
     </update>
 
+    <update id="updateMaxMates">
+        UPDATE plan_items SET max_mates = #{max} WHERE id = #{itemId} AND plan_id = #{planId}
+    </update>
+
+    <!-- 정원이 이미 찬 일정은 함께해요로 보내도 열지 않는다 -->
+    <update id="closeFullItems">
+        UPDATE plan_items pi
+        SET pi.is_open = 0
+        WHERE pi.plan_id = #{planId} AND pi.is_open = 1
+          AND pi.max_mates &lt;= (SELECT COUNT(*) FROM mate_application_items x
+                                JOIN mate_applications xa ON xa.id = x.application_id
+                                WHERE x.plan_item_id = pi.id AND xa.status IN ('ACCEPTED', 'COMPLETED'))
+    </update>
+
     <update id="clearItemVisibility">
-        UPDATE plan_items SET is_public = 0, is_open = 0 WHERE plan_id = #{planId}
+        UPDATE plan_items SET is_public = 0, is_open = 0, max_mates = 1 WHERE plan_id = #{planId}
     </update>
 
     <!-- 열린 일정 수에 맞춰 상태를 맞춘다. 한 UPDATE 에서 status 와 close_reason 을 함께 CASE 로 바꾸면

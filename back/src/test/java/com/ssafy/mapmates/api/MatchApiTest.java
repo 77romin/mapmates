@@ -259,6 +259,17 @@ class MatchApiTest {
     }
 
     @Test
+    void 확정_동행이_있어도_정원이_남은_일정은_추천한다() {
+        User me = traveler(3, "FEMALE", "FOOD");
+        int room = post(traveler(3, "FEMALE", "FOOD"), "한 명 더 받는 글");
+        jdbc.update("UPDATE plan_items SET max_mates = 2 WHERE id = ?", itemOf(room));
+        int accepted = insert("INSERT INTO mate_applications (post_id, member_id, status) VALUES (?, ?, 'ACCEPTED')", room, join().id());
+        jdbc.update("INSERT INTO mate_application_items (application_id, plan_item_id) VALUES (?, ?)", accepted, itemOf(room));
+
+        assertThat(search(me, criteria()).postIds()).containsExactly(room);
+    }
+
+    @Test
     void 내_확정_일정과_시간이_겹치는_글은_추천하지_않는다() {
         User me = traveler(3, "FEMALE", "FOOD");
         int mine = post(traveler(3, "FEMALE", "FOOD"), "이미 확정된 내 동행");

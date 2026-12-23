@@ -121,6 +121,13 @@
         WHERE ai.application_id = #{id}
     </select>
 
+    <select id="countOpenSelectedItems" resultType="int">
+        SELECT COUNT(*) FROM mate_application_items ai
+        JOIN plan_items pi ON pi.id = ai.plan_item_id
+        WHERE ai.application_id = #{id} AND pi.is_open = 1
+    </select>
+
+    <!-- 같은 일정에 함께하는 다른 동행(theirs = mine)은 겹침이 아니다 -->
     <select id="countScheduleConflicts" resultType="int">
         SELECT COUNT(*)
         FROM mate_application_items ai
@@ -131,6 +138,7 @@
         JOIN plan_items theirs ON theirs.id = oi.plan_item_id
         WHERE ai.application_id = #{id}
           AND (o.member_id IN (#{hostId}, #{applicantId}) OR op.member_id IN (#{hostId}, #{applicantId}))
+          AND theirs.id != mine.id
           AND theirs.start_at_utc &lt; mine.end_at_utc
           AND mine.start_at_utc &lt; theirs.end_at_utc
     </select>
@@ -158,11 +166,14 @@
         WHERE id = #{id} AND status = 'PENDING'
     </update>
 
-    <update id="closeSelectedItems">
+    <!-- 정원(max_mates)이 찬 일정만 닫는다. 지금 수락한 요청까지 센다. -->
+    <update id="closeFullSelectedItems">
         UPDATE plan_items pi
-        JOIN mate_application_items ai ON ai.plan_item_id = pi.id
         SET pi.is_open = 0
-        WHERE ai.application_id = #{id} AND pi.is_open = 1
+        WHERE pi.id IN (SELECT ai.plan_item_id FROM mate_application_items ai WHERE ai.application_id = #{id})
+          AND pi.max_mates &lt;= (SELECT COUNT(*) FROM mate_application_items x
+                                JOIN mate_applications xa ON xa.id = x.application_id
+                                WHERE x.plan_item_id = pi.id AND xa.status IN ('ACCEPTED', 'COMPLETED'))
     </update>
 
     <!-- 수락으로 닫힌 일정을 고른 다른 대기 요청은 더 수락될 수 없으니 만료한다 (D4). -->
@@ -173,6 +184,7 @@
           AND EXISTS (
               SELECT 1 FROM mate_application_items other
               JOIN mate_application_items mine ON mine.plan_item_id = other.plan_item_id
+              JOIN plan_items full_item ON full_item.id = mine.plan_item_id AND full_item.is_open = 0
               WHERE other.application_id = a.id AND mine.application_id = #{id}
           )
     </update>

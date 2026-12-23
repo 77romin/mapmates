@@ -101,15 +101,16 @@ public class CompanionService {
         checkPostConditions(state);
         // 만료 배치는 주기로 돌아서, 그 전에는 이미 시작한 일정이 담긴 요청이 대기로 남아 있을 수 있다
         if (companionDao.countStartedItems(applicationId) > 0) throw new ApiException(ErrorCode.PLAN_ITEM_STARTED);
-        // 정원은 일정마다 1명이다. 고른 일정이 모두 열려 있어야 한다 (D45).
+        // 고른 일정에 모두 자리가 있어야 한다. 일정 행을 잠근 뒤라 다른 수락이 그 사이에 채울 수 없다 (D45).
         int selected = companionDao.countSelectedItems(applicationId);
-        if (selected == 0 || companionDao.closeSelectedItems(applicationId) != selected) {
+        if (selected == 0 || companionDao.countOpenSelectedItems(applicationId) != selected) {
             throw new ApiException(ErrorCode.SLOT_FULL);
         }
         if (companionDao.countScheduleConflicts(applicationId, state.getHostId(), state.getApplicantId()) > 0) {
             throw new ApiException(ErrorCode.SCHEDULE_CONFLICT);
         }
-        // 같은 일정을 고른 다른 대기 요청은 더 수락될 수 없으니 만료한다. 취소(D7)로 일정이 다시 열리면 새로 요청한다.
+        companionDao.closeFullSelectedItems(applicationId);
+        // 정원이 찬 일정을 고른 다른 대기 요청은 더 수락될 수 없으니 만료한다. 취소(D7)로 다시 열리면 새로 요청한다.
         companionDao.expireOtherPendingOnSelectedItems(state.getPostId(), applicationId);
         companionDao.closePostIfFull(state.getPostId());
         return new ApplicationStatusResponse(applicationId, ApplicationStatus.ACCEPTED.name());

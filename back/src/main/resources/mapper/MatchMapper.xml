@@ -31,7 +31,7 @@
                COALESCE(a.area_code, pl.area_code) AS area_code,
                COALESCE(a.si_gun_gu_code, pl.si_gun_gu_code) AS si_gun_gu_code,
                pi.start_at_utc, pi.end_at_utc, COALESCE(pi.time_zone, pl.time_zone) AS time_zone,
-               pi.cost, pi.cost_known, pl.currency, pi.is_open AS open
+               pi.cost, pi.cost_known, pl.currency, pi.is_open AS open, pi.max_mates
         FROM plan_items pi
         JOIN mate_posts p ON p.plan_id = pi.plan_id
         JOIN plans pl ON pl.id = pi.plan_id

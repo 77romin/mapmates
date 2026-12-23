@@ -106,7 +106,7 @@ public final class DefaultHardConstraintFilter implements HardConstraintFilter {
                 reasons.add(RejectionReason.TIME_MISMATCH);
                 continue;
             }
-            // 정원은 일정 항목마다 1명이다 (D45)
+            // 정원이 찬 일정은 open 이 아니다 (D45)
             if (!item.open() || context.occupiedPlanItemIds().contains(item.planItemId())) {
                 reasons.add(RejectionReason.SLOT_FULL);
                 continue;
@@ -121,7 +121,7 @@ public final class DefaultHardConstraintFilter implements HardConstraintFilter {
                 reasons.add(RejectionReason.TIME_MISMATCH);
                 continue;
             }
-            if (occupied.stream().anyMatch(o -> o.overlaps(item.start(), item.end()))) {
+            if (occupied.stream().anyMatch(o -> o.planItemId() != item.planItemId() && o.overlaps(item.start(), item.end()))) {
                 reasons.add(RejectionReason.SCHEDULE_CONFLICT);
                 continue;
             }

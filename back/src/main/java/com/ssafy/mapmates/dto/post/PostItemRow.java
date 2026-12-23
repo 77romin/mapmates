@@ -17,6 +17,8 @@ public class PostItemRow {
     private int cost;
     private boolean costKnown;
     private boolean open;
+    private int maxMates;
+    private int mateCount; // 확정·완료한 동행 수
     private String placeName;
     private String imageUrl;
     private BigDecimal latitude;

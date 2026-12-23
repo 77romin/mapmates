@@ -32,7 +32,7 @@ public record MatePostDetailResponse(
 
     /** 공개 일정 하나. startAt, endAt 은 여행지 현지 시각이다. */
     public record RouteItem(int planItemId, int dayNo, int seq, String name, String imageUrl, BigDecimal lat,
-            BigDecimal lng, LocalDateTime startAt, LocalDateTime endAt, int cost, boolean costKnown, boolean isOpen) {
+            BigDecimal lng, LocalDateTime startAt, LocalDateTime endAt, int cost, boolean costKnown, boolean isOpen, int maxMates, int mateCount) {
     }
 
     /** 로그인한 회원이 이 모집글에 보낸 가장 최근 요청. 없으면 null. */

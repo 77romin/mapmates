@@ -22,6 +22,9 @@ const toast = useToastStore()
 const postId = computed(() => (route.params.postId ? Number(route.params.postId) : null))
 const plan = ref(null)
 const scope = reactive({}) // planItemId → OPEN | SOLO | HIDDEN
+const maxMates = reactive({}) // planItemId → 최대 인원 (함께해요 일정만)
+const mateCount = reactive({}) // planItemId → 이미 확정된 인원. 이보다 적게는 못 줄인다
+const MAX_MATES = 10
 const form = reactive({ title: '', category: '', purpose: '', content: '', preferredGender: '', maxBudgetKrw: '', openChatUrl: '', deadlineAt: '' })
 const loading = ref(true)
 const loadError = ref('')
@@ -60,6 +63,10 @@ async function load() {
         openChatUrl: post.hostView.openChatUrl || '', deadlineAt: (post.hostView.deadlineAtLocal || '').slice(0, 16),
       })
       for (const it of plan.value.items) scope[it.planItemId] = 'HIDDEN'
+      for (const r of post.route) {
+        maxMates[r.planItemId] = r.maxMates
+        mateCount[r.planItemId] = r.mateCount
+      }
       for (const r of post.route) scope[r.planItemId] = r.isOpen || lockedIds.value.has(r.planItemId) ? 'OPEN' : 'SOLO'
     } else {
       form.title = plan.value.title
@@ -112,6 +119,7 @@ async function submit() {
     openChatUrl: form.openChatUrl.trim() || null,
     publicPlanItemIds: publicIds.value,
     openPlanItemIds: openIds.value,
+    maxMates: Object.fromEntries(openIds.value.map((id) => [id, maxMates[id] || 1])),
   }
   try {
     const res = postId.value ? await mateApi.update(postId.value, body) : await mateApi.create(body)
@@ -170,7 +178,7 @@ async function submit() {
 
         <section class="mm-card p-4 mb-4">
           <h2 class="sub">일정별 공개 범위</h2>
-          <p class="small text-secondary">함께해요는 다른 사람이 골라 요청할 수 있는 일정이에요. 혼자 가요는 경로에만 보여요. 이미 시작한 일정은 올릴 수 없어요.</p>
+          <p class="small text-secondary">함께해요는 다른 사람이 골라 요청할 수 있는 일정이에요. 일정마다 최대 인원을 정할 수 있어요. 혼자 가요는 경로에만 보여요. 이미 시작한 일정은 올릴 수 없어요.</p>
           <div class="map mb-3"><GeoMap :points="mapPoints" line /></div>
           <div v-for="([d, list]) in days" :key="d" class="mb-3">
             <div class="day-label">{{ formatDay(d) }}</div>
@@ -179,6 +187,10 @@ async function submit() {
                 <div class="name text-truncate">{{ it.placeName }}</div>
                 <div class="when">{{ formatRange(it.startAt, it.endAt) }} · {{ zoneCity(plan.timeZone) }} 시각</div>
               </div>
+              <select v-if="scope[it.planItemId] === 'OPEN'" class="form-select form-select-sm w-auto" :aria-label="`${it.placeName} 최대 인원`"
+                :value="maxMates[it.planItemId] || 1" @change="maxMates[it.planItemId] = Number($event.target.value)">
+                <option v-for="n in MAX_MATES" :key="n" :value="n" :disabled="n < mateCount[it.planItemId]">최대 {{ n }}명</option>
+              </select>
               <div class="mm-seg scope" role="radiogroup" :aria-label="`${it.placeName} 공개 범위`">
                 <button v-for="s in SCOPES" :key="s.value" type="button" role="radio" :aria-checked="scope[it.planItemId] === s.value"
                   :class="{ on: scope[it.planItemId] === s.value }" :disabled="lockedIds.has(it.planItemId) || (past(it) && s.value !== 'HIDDEN')"
@@ -223,7 +235,7 @@ async function submit() {
             <li>홈과 동행 모집 목록</li>
             <li>다른 사람의 동행 찾기 추천 결과</li>
           </ul>
-          <p class="small">함께해요 {{ openIds.length }}개 · 공개 {{ publicIds.length }}개 · 모집 인원 1:1</p>
+          <p class="small">함께해요 {{ openIds.length }}개 · 공개 {{ publicIds.length }}개</p>
           <p v-if="error" class="text-danger small" role="alert">{{ error }} <RouterLink v-if="needsProfile" :to="{ name: 'mypage', query: { setup: '1' } }">여행 성향 입력하기</RouterLink></p>
           <button type="submit" class="btn btn-coral w-100" :disabled="saving">{{ saving ? '저장 중…' : postId ? '고친 내용 저장' : '모집글 올리기' }}</button>
         </div>

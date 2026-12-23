@@ -53,7 +53,9 @@ public interface CompanionDao {
     int rejectIfPending(@Param("id") int id);
 
     /** 고른 일정 가운데 아직 열려 있는 것을 닫는다. 바뀐 수가 고른 수보다 적으면 이미 찬 일정이 있다. */
-    int closeSelectedItems(@Param("id") int id);
+    int closeFullSelectedItems(@Param("id") int id);
+
+    int countOpenSelectedItems(@Param("id") int id);
 
     int expireOtherPendingOnSelectedItems(@Param("postId") int postId, @Param("id") int applicationId);
 

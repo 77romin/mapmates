@@ -471,6 +471,40 @@ class CompanionApiTest {
     }
 
     @Test
+    void 정원이_여럿인_일정은_동시에_수락해도_정원까지만_확정되고_취소하면_다시_열린다() throws Exception {
+        User host = join();
+        int postId = post(host);
+        int itemId = item(postId, utcNow().plusDays(10));
+        jdbc.update("UPDATE plan_items SET max_mates = 3 WHERE id = ?", itemId);
+        List<Integer> applicationIds = new ArrayList<>();
+        for (int i = 0; i < 6; i++) applicationIds.add(apply(postId, join(), itemId));
+
+        ExecutorService pool = Executors.newFixedThreadPool(applicationIds.size());
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<Res>> futures = new ArrayList<>();
+        for (int applicationId : applicationIds) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                return post("/api/mates/applications/" + applicationId + "/accept", host);
+            }));
+        }
+        go.countDown();
+        List<Res> results = new ArrayList<>();
+        for (Future<Res> future : futures) results.add(future.get(30, TimeUnit.SECONDS));
+        pool.shutdown();
+
+        assertThat(results).filteredOn(r -> r.status() == 200).hasSize(3);
+        assertThat(isOpen(itemId)).isFalse();
+        assertThat(postStatus(postId)).isEqualTo("CLOSED");
+        List<Integer> accepted = jdbc.queryForList("SELECT id FROM mate_applications WHERE post_id = ? AND status = 'ACCEPTED'",
+                Integer.class, postId);
+        assertThat(accepted).hasSize(3);
+        assertThat(post("/api/mates/companions/" + accepted.get(0) + "/cancel", host).status()).isEqualTo(200);
+        assertThat(isOpen(itemId)).isTrue();
+        assertThat(postStatus(postId)).isEqualTo("OPEN");
+    }
+
+    @Test
     void 수락과_취소는_모집글의_일정_행이_잠겨_있는_동안_기다린다() throws Exception {
         User host = join();
         User mate = join();
