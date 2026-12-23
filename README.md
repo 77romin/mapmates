@@ -18,11 +18,9 @@
 ![Leaflet](https://img.shields.io/badge/Leaflet-199900?logo=leaflet&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 
-<img src="allfiles/docs/userflow/user-flow-web.jpg" alt="웹 화면 사용자 플로우: 실제 화면 캡처를 버튼과 화살표로 이은 그림" />
+<img src="allfiles/docs/screens/v3/01_home.jpg" alt="홈: 모집 중인 동행 카드와 분류, 지역별 모집 수" width="820" />
 
 </div>
-
-실제 화면을 흐름대로 이은 그림입니다. 모바일 화면과 설명은 [사용자 플로우 문서](allfiles/docs/11_와이어프레임_사용자플로우.md)에 있습니다.
 
 ## 왜 만들었나
 
@@ -38,6 +36,17 @@
 
 ### 일정과 동행 모집
 
+<table>
+<tr>
+<td width="50%"><img src="allfiles/docs/screens/v3/04_plan.jpg" alt="일정 만들기: 장소별 시각과 비용을 적는 목록과 경로가 그려진 지도" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/02_mate_detail.jpg" alt="모집글 상세: 여행 경로 지도와 함께할 수 있는 일정, 동행 요청 상태" /></td>
+</tr>
+<tr>
+<td align="center">일정 만들기</td>
+<td align="center">모집글 상세</td>
+</tr>
+</table>
+
 | 기능 | 설명 |
 | --- | --- |
 | 일정 만들기 | 나라와 지역을 고르고 장소를 담아 일정을 만듭니다. 지도에 경로가 그려집니다. |
@@ -46,6 +55,17 @@
 | 모집글 보기 | 목록과 지도에서 봅니다. 지도에서는 지역별 모집 수를 확인합니다. 댓글로 물어볼 수 있습니다. |
 
 ### 동행 찾기 (매칭)
+
+<table>
+<tr>
+<td width="50%"><img src="allfiles/docs/screens/v3/03_match.jpg" alt="동행 찾기 결과: 순위와 함께하는 시간, 예상 비용, 맞는 항목 목록" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/05_companions.jpg" alt="동행 관리: 받은 요청 카드와 수락·거절 버튼" /></td>
+</tr>
+<tr>
+<td align="center">추천 결과와 근거</td>
+<td align="center">받은 요청</td>
+</tr>
+</table>
 
 | 기능 | 설명 |
 | --- | --- |
@@ -56,10 +76,12 @@
 
 ### 동행 이후
 
+<img src="allfiles/docs/screens/v3/06_passport.jpg" alt="여행 여권: 등급, 평점, 마일리지, 탐험 기록, 여행 스탬프, 마일리지 내역" width="820" />
+
 | 기능 | 설명 |
 | --- | --- |
 | 동행 확정·완료 | 수락되면 확정 동행이 됩니다. 일정이 끝나면 완료 처리합니다. |
-| 동행 평가 | 완료 후 7일 안에 한 번, 다섯 항목(약속, 매너, 소통, 참여, 다시 함께)으로 평가합니다. 평가는 정해진 시점에 한꺼번에 공개됩니다. |
+| 동행 평가 | 완료 후 7일 안에 한 번, 다섯 항목(약속, 매너, 소통, 참여, 다시 함께)으로 평가합니다. 두 사람이 모두 쓰면 바로 공개되고, 한쪽만 쓴 평가는 기한이 지난 뒤 공개됩니다. |
 | 여행 여권 | 등급, 평점, 마일리지, 스탬프를 한 화면에 모읍니다. |
 | 여행 지도 | 다녀온 나라와 국내 시도를 지도와 지구본에 표시하고 탐험률을 보여 줍니다. |
 
@@ -70,6 +92,12 @@
 | 신고·차단 | 회원, 댓글, 받은 평가를 신고합니다. 차단하면 서로의 모집글과 추천에서 빠지고, 주고받던 대기 요청은 만료됩니다. |
 | 관리자 | 신고 처리, 평가 숨김, 마일리지 정정, 계정 정지, 배치 실행 이력과 수동 실행. |
 | 계정 | 이메일 가입(인증번호 확인), 구글·카카오 로그인, 비밀번호 찾기·재설정, 프로필 사진. |
+
+## 화면 흐름
+
+<img src="allfiles/docs/userflow/user-flow-web.jpg" alt="웹 화면 사용자 플로우: 실제 화면 캡처를 버튼과 화살표로 이은 그림" />
+
+실제 화면을 흐름대로 이은 그림입니다. 모바일 화면과 설명은 [사용자 플로우 문서](allfiles/docs/11_와이어프레임_사용자플로우.md)에 있습니다.
 
 ## 매칭은 이렇게 계산합니다
 
@@ -136,7 +164,7 @@ flowchart LR
 | [`back/`](back) | Spring Boot REST API 서버. [back/README.md](back/README.md) |
 | [`front/`](front) | Vue 화면. [front/README.md](front/README.md) |
 | [`allfiles/deploy/`](allfiles/deploy) | 서버 배포 파일과 절차. [deploy/README.md](allfiles/deploy/README.md) |
-| [`allfiles/docs/`](allfiles/docs) | [사용자 플로우](allfiles/docs/11_와이어프레임_사용자플로우.md). 01~10번 문서와 `screens`, `wireframes`는 이전 버전의 산출물입니다. |
+| [`allfiles/docs/`](allfiles/docs) | [사용자 플로우](allfiles/docs/11_와이어프레임_사용자플로우.md). 화면 캡처는 [`screens/v3`](allfiles/docs/screens/v3). 01~10번 문서와 `screens`의 나머지 그림, `wireframes`는 이전 버전의 산출물입니다. |
 
 기능 정의서, ERD, API 명세서, 와이어프레임은 팀 Notion에서 관리합니다.
 
