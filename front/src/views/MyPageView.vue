@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PaceSlider from '@/components/PaceSlider.vue'
 import AvatarImage from '@/components/AvatarImage.vue'
 import BaseModal from '@/components/BaseModal.vue'
 import BlockList from '@/components/BlockList.vue'
@@ -8,7 +9,7 @@ import { memberApi } from '@/api'
 import { passwordApi } from '@/api/account'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { GENDERS, INTERESTS, PACES, gradeLabel, socialProviderLabel } from '@/utils/codes'
+import { GENDERS, INTERESTS, gradeLabel, socialProviderLabel } from '@/utils/codes'
 import { PASSWORD_HINT, checkNewPassword } from '@/utils/password'
 
 const auth = useAuthStore()
@@ -247,15 +248,11 @@ async function submitWithdraw() {
           <section v-show="panel === 'travel'" aria-labelledby="sec-travel">
             <h2 id="sec-travel" class="mm-title fs-5 mb-3">여행 성향</h2>
             <form novalidate @submit.prevent="saveTravel">
-              <div class="pace mb-4">
-                <label class="form-label" for="travel-pace">여행 속도 <span class="pace-now">{{ PACES[travel.pace - 1].label }}</span></label>
-                <input id="travel-pace" v-model.number="travel.pace" type="range" class="form-range" :aria-valuetext="PACES[travel.pace - 1].label" :style="{ '--progress': (travel.pace - 1) * 25 + '%' }" min="1" max="5" step="1" />
-                <div class="d-flex justify-content-between small text-secondary"><span>여유롭게</span><span>부지런히</span></div>
-              </div>
+              <PaceSlider v-model="travel.pace" class="mb-4" />
 
               <fieldset class="mb-4">
                 <legend class="form-label fs-6">관심사 <span class="text-secondary">(하나 이상)</span></legend>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="choices">
                   <button v-for="i in INTERESTS" :key="i.code" type="button" class="interest"
                     :aria-pressed="travel.interests.includes(i.code)" @click="toggleInterest(i.code)"><i :class="'bi bi-' + icons[i.code]" aria-hidden="true"></i>{{ i.label }}</button>
                 </div>
@@ -415,16 +412,13 @@ nav button[aria-pressed=true] { background: var(--mm-ink); color: white; }
 .settings, aside { min-width: 0; }
 .settings :deep(h2.mm-title) { font: 800 29px/1.3 var(--bs-body-font-family) !important; letter-spacing: -.04em; margin-bottom: 22px !important; }
 .settings :deep(section[aria-labelledby=sec-blocks]), .settings section[aria-labelledby=sec-leave] { border: 0; border-top: 1px solid var(--mm-line); background: none; box-shadow: none; border-radius: 0; padding: 24px 0 0 !important; margin-top: 28px; }
-.pace { padding: 21px 24px; border-radius: 18px; background: #f4f7fa; }
-.pace label { width: 100%; }
-.pace-now { float: right; }
-.form-range::-webkit-slider-runnable-track { background: linear-gradient(to right,var(--mm-coral) var(--progress),#dce3eb var(--progress)); }
-.interest { border: 1px solid #dce3eb; background: white; border-radius: 30px; padding: 9px 16px; font-size: 15px; font-weight: 600; color: inherit; }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.interest { border: 1px solid #ccd6e0; background: white; border-radius: 12px; padding: 12px 4px; font-size: 15px; font-weight: 600; color: inherit; }
 .interest i { margin-right: 7px; }
 .interest:hover { border-color: var(--mm-ink); }
-.interest[aria-pressed=true] { background: var(--mm-ink); color: white; border-color: var(--mm-ink); }
-.interest[aria-pressed=true] i { color: #ffa48f; }
-.form-control, .form-select { min-height: 46px; border-radius: 12px; }
+.interest[aria-pressed=true] { background: #fff1eb; color: #a1321b; border-color: #dc5a3c; font-weight: 750; }
+.interest[aria-pressed=true] i { color: #be3b20; }
+.settings .form-control, .settings .form-select { border-color: #c5d0dd; min-height: 46px; border-radius: 12px; }
 .form-label { font-weight: 650; }
 .form-label .text-secondary { font-weight: 400; font-size: 13px; }
 form > p.small { margin-bottom: 5px; word-break: keep-all; }
@@ -439,13 +433,9 @@ form > p.small { margin-bottom: 5px; word-break: keep-all; }
   nav i { display: none; }
   .settings :deep(h2.mm-title) { font-size: 24px !important; margin-bottom: 15px !important; }
   .settings form > button { width: 100%; }
-  .interest { padding: 8px 11px; font-size: 14px; }
+  .interest { padding: 12px 0; font-size: 13px; }
 }
 .notice { background: var(--mm-coral-tint); color: var(--mm-coral-darker); border-radius: var(--mm-r-md); padding: var(--mm-sp-3) var(--mm-sp-4); font-size: var(--mm-fs-sm); display: flex; gap: var(--mm-sp-2); }
-.pace-now { margin-left: var(--mm-sp-2); font-weight: 700; color: var(--mm-coral-dark); }
-.form-range::-webkit-slider-thumb { background: var(--mm-coral-dark); }
-.form-range::-moz-range-thumb { background: var(--mm-coral-dark); }
-.form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 0.2rem rgba(255, 107, 74, 0.3); }
 .photo { display: flex; align-items: center; gap: var(--mm-sp-4); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mm-sp-3); margin-bottom: var(--mm-sp-5); }
 .facts dt { font-size: var(--mm-fs-xs); font-weight: 400; color: var(--mm-muted); }
