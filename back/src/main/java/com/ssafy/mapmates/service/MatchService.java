@@ -84,6 +84,7 @@ public class MatchService {
         List<OccupiedRow> occupied = matchDao.findOccupied(memberIds);
         Set<Integer> occupiedItemIds = new HashSet<>();
         occupied.forEach(o -> occupiedItemIds.add(o.getPlanItemId()));
+        items.stream().filter(i -> i.isOpen() && i.getMaxMates() > 1).forEach(i -> occupiedItemIds.remove(i.getPlanItemId()));
 
         List<MatchingCandidate> candidates = MatchSnapshotAssembler.candidates(posts, items, json);
         MatchingContext context = new MatchingContext(memberId, MatchSnapshotAssembler.profile(me), criteria, Instant.now(),

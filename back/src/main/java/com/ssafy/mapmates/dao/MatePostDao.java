@@ -42,9 +42,6 @@ public interface MatePostDao {
 
     List<Integer> findItemIdsInActiveApplications(@Param("postId") int postId);
 
-    /** 확정(ACCEPTED)된 요청이 고른 일정. 다시 열면 안 된다. */
-    List<Integer> findItemIdsInAcceptedApplications(@Param("postId") int postId);
-
     boolean existsBlockBetween(@Param("a") int a, @Param("b") int b);
 
     /** 넣은 뒤 post.id 에 새 ID 를 채운다. */
@@ -54,7 +51,11 @@ public interface MatePostDao {
 
     /** 일정의 공개·모집 표시를 한 번에 맞춘다. keepClosedIds 는 이미 확정돼 닫힌 일정이라 열지 않는다. */
     int updateItemVisibility(@Param("planId") int planId, @Param("publicIds") Collection<Integer> publicIds,
-            @Param("openIds") Collection<Integer> openIds, @Param("keepClosedIds") Collection<Integer> keepClosedIds);
+            @Param("openIds") Collection<Integer> openIds);
+
+    void updateMaxMates(@Param("planId") int planId, @Param("itemId") int itemId, @Param("max") int max);
+
+    void closeFullItems(@Param("planId") int planId);
 
     /** 모집글을 지울 때 일정 표시를 모두 끈다. */
     int clearItemVisibility(@Param("planId") int planId);

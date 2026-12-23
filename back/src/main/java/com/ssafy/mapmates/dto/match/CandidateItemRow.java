@@ -23,4 +23,5 @@ public class CandidateItemRow {
     private boolean costKnown;
     private String currency;
     private boolean open;
+    private int maxMates;
 }

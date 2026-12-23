@@ -70,7 +70,7 @@
 |---|---|---|---|---|
 | GET | `/mates` | 모집글 목록 | `?keyword=` (제목·본문·도시·공개 일정의 장소, 띄어쓰기 무시, 50자) | `[MatePost]` (로그인 시 `matchRate`, `myStatus` 포함, 일치도순 정렬) |
 | GET | `/mates/{id}` | 모집글 상세 | - | `{ post, items, members, applications? }` (applications는 모집자에게만) |
-| POST | `/mates` | 모집글 작성 | `planId, title, content?, capacity, tags?` | MatePost |
+| POST | `/mates` | 모집글 작성 | `planId, title, content?, category, publicPlanItemIds, openPlanItemIds, maxMates?` (일정별 최대 인원 1~10, 빼면 1) | `{ postId, status }` |
 | DELETE | `/mates/{id}` | 모집글 삭제(작성자) | - | `{ message }` |
 | POST | `/mates/{id}/apply` | 참여 신청 | `message?` | `{ message }` |
 | POST | `/mates/applications/{applicationId}/accept` | 신청 수락(모집자) | - | `{ message }` |
