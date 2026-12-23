@@ -1,6 +1,6 @@
 # 너랑 갈.지도 (MapMates) Frontend
 
-AI 여행 동행 매칭 서비스의 화면. Vue 3, Vite, Pinia, Vue Router, Bootstrap 5.
+AI 여행 동행 매칭 서비스의 화면. Vue 3, Vite, Pinia, Vue Router, Bootstrap 5, Leaflet(지도), d3-geo(여행 지도).
 
 ## 실행
 
@@ -23,9 +23,21 @@ npm run dev        # http://localhost:5173
 
 | 경로 | 화면 | API |
 |---|---|---|
+| `/` | 홈 | |
+| `/plans`, `/plans/new`, `/plans/:planId` | 내 일정 목록, 일정 만들기·고치기 | B |
+| `/mates`, `/mates/map` | 동행 모집 목록, 지도로 보기 | C |
+| `/mates/:postId` | 모집글 상세, 댓글, 동행 요청 | C, D1 |
+| `/mates/new`, `/mates/:postId/edit` | 모집글 쓰기·고치기 | C |
 | `/login`, `/join` | 로그인, 회원가입 | A1, A2, A12, A16, A18, A19 |
+| `/oauth/callback`, `/signup/complete` | 소셜 로그인 처리, 가입 마무리 | A9, A17 |
+| `/password/find`, `/password/reset` | 비밀번호 찾기, 재설정 (S15) | A14, A15 |
 | `/mypage` | 내 정보, 여행 성향, 탈퇴 | A4~A7 |
 | `/members/:memberId` | 여행자 공개 프로필, 신고, 차단 (S12) | A8, G1, G2 |
-| `/match` | 동행 찾기: 조건 입력과 추천 결과 (S02, S03) | E2 |
+| `/match` | 동행 찾기: 조건 입력과 추천 결과 (S02, S03) | E1~E4 |
 | `/companions` | 받은 요청, 확정 동행 (S07) | D4~D8, G1, G2 |
+| `/passport` | 여행 여권, 받은 평가, 마일리지 이력 | F2, F3 |
+| `/passport/map` | 여행 지도 (다녀온 나라·시도) | F4 |
 | `/admin/reports` | 관리자 신고 관리 (S13) | H1, H2 |
+| `/admin/reviews` | 관리자 평가 관리 | H6, H7 |
+| `/admin/mileage` | 관리자 마일리지 정정·이력 | H8, H9 |
+| `/admin/batch` | 관리자 배치 이력·수동 실행 (S24) | H3~H5 |
