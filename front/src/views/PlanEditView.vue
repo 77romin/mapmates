@@ -154,22 +154,48 @@ const touchEnd = (it) => (it.endRaw = null)
 // ---- 경로 (B6) ----
 const routeInfo = ref(null)
 const routeFailed = ref(false)
-let routeTimer = null
-watch(dayItems, (list) => {
-  clearTimeout(routeTimer)
+const located = it => it?.lat != null && it.lng != null
+const routeStops = computed(() => dayItems.value.filter(located).slice(0, 30))
+watch(routeStops, (pts, _, onCleanup) => {
   routeInfo.value = null
   routeFailed.value = false
-  const pts = list.filter((it) => it.lat != null && it.lng != null)
   if (pts.length < 2) return
-  routeTimer = setTimeout(async () => {
+  let current = true
+  const timer = setTimeout(async () => {
     try {
-      routeInfo.value = await planApi.route(pts.slice(0, 30).map((it) => ({ lat: it.lat, lng: it.lng })))
+      const res = await planApi.route(pts.map((it) => ({ lat: it.lat, lng: it.lng })))
+      if (current) routeInfo.value = res
     } catch {
-      routeFailed.value = true
+      if (current) routeFailed.value = true
     }
   }, 400)
-}, { deep: true, immediate: true })
-const segmentAfter = (i) => routeInfo.value?.segments.find((s) => s.fromIndex === i)
+  onCleanup(() => { current = false; clearTimeout(timer) })
+}, { immediate: true })
+
+// 직선 거리와 달리 실제 길찾기는 사용자가 선택한 구간만 외부 지도에서 연다.
+const provider = computed(() => form.kind === 'KR' ? '카카오맵' : 'Google 지도')
+const modes = [
+  { name: '도보', icon: 'bi-person-walking', kakao: 'walk', google: 'walking' },
+  { name: '차량', icon: 'bi-car-front', kakao: 'car', google: 'driving' },
+]
+function directions(from, to, mode) {
+  const coords = it => `${it.lat},${it.lng}`
+  if (form.kind === 'KR') {
+    const point = it => `${encodeURIComponent(it.placeName.replaceAll(',', ' '))},${coords(it)}`
+    return `https://map.kakao.com/link/by/${mode.kakao}/${point(from)}/${point(to)}`
+  }
+  const query = new URLSearchParams({ api: '1', origin: coords(from), destination: coords(to), travelmode: mode.google })
+  return 'https://www.google.com/maps/dir/?' + query
+}
+const legs = computed(() => dayItems.value.slice(0, -1).map((from, i) => {
+  const to = dayItems.value[i + 1]
+  if (!located(from) || !located(to)) return null
+  const index = routeStops.value.indexOf(from)
+  return {
+    distance: routeInfo.value?.segments.find(s => s.fromIndex === index)?.distanceM,
+    links: modes.map(mode => ({ ...mode, href: directions(from, to, mode) })),
+  }
+}))
 
 const mapPoints = computed(() =>
   dayItems.value.map((it, i) => ({ id: it.key, lat: it.lat, lng: it.lng, label: i + 1, title: it.placeName, tone: it.isPublic ? 'main' : 'muted' })))
@@ -252,11 +278,11 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
 </script>
 
 <template>
-  <div class="mm-split mm-split--float">
+  <div class="mm-split planner">
     <section class="mm-panel" aria-labelledby="plan-title">
       <div class="panel-head">
         <RouterLink :to="{ name: 'plans' }" class="back" aria-label="내 일정으로"><i class="bi bi-chevron-left" aria-hidden="true"></i></RouterLink>
-        <h1 id="plan-title" class="mm-title fs-5 mb-0 text-truncate">{{ planId ? form.title || '일정' : '새 일정 만들기' }}</h1>
+        <h1 id="plan-title" class="mb-0 text-truncate">{{ planId ? form.title || '일정' : '새 일정 만들기' }}</h1>
         <button type="button" class="btn btn-sm mm-btn-quiet ms-auto" :aria-expanded="showInfo" @click="showInfo = !showInfo">
           <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">여행 정보 {{ showInfo ? '접기' : '펼치기' }}</span>
         </button>
@@ -339,6 +365,7 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
           <strong>{{ day ? formatDay(day) : '날짜를 골라 주세요' }}</strong>
           <span v-if="dayItems.length" class="text-secondary small">{{ dayItems.length }}곳 · 머무는 시간 {{ formatMinutes(totalMinutes) }}</span>
         </div>
+        <p v-if="legs.some(Boolean)" class="route-note">점선은 직선 거리예요. 도보·차량 길찾기는 {{ provider }}에서 열려요.</p>
         <p v-if="!dayItems.length" class="mm-empty py-4"><i class="bi bi-signpost-split" aria-hidden="true"></i>이 날 갈 곳을 찾아 담아 보세요.</p>
         <ol v-else class="timeline list-unstyled m-0">
           <li v-for="(it, i) in dayItems" :id="`item-${it.key}`" :key="it.key" class="stop" :class="{ active: activeKey === it.key }" @focusin="activeKey = it.key">
@@ -374,12 +401,19 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
               </div>
             </div>
             <div v-if="i < dayItems.length - 1" class="leg">
-              <template v-if="segmentAfter(i)"><i class="bi bi-arrow-down" aria-hidden="true"></i> 직선 {{ formatDistance(segmentAfter(i).distanceM) }}</template>
+              <template v-if="legs[i]">
+                <span v-if="legs[i].distance != null">직선 {{ formatDistance(legs[i].distance) }}</span>
+                <a v-for="link in legs[i].links" :key="link.name" :href="link.href" target="_blank" rel="noopener noreferrer"
+                  :aria-label="`${it.placeName}에서 ${dayItems[i + 1].placeName}까지 ${link.name} 길찾기, ${provider} 새 창`">
+                  <i class="bi" :class="link.icon" aria-hidden="true"></i> {{ link.name }}
+                  <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </a>
+              </template>
+              <span v-else>좌표가 없어 길찾기를 제공할 수 없어요.</span>
             </div>
           </li>
         </ol>
-        <p v-if="routeFailed" class="small text-secondary px-4">경로를 불러오지 못해 장소 순서만 보여 줘요.</p>
-        <p v-else-if="routeInfo" class="small text-secondary px-4">이동 거리는 직선 거리예요. 실제 길은 더 길 수 있어요.</p>
+        <p v-if="routeFailed" class="small text-secondary px-4">직선 거리를 불러오지 못했어요. 도보·차량 길찾기는 이용할 수 있어요.</p>
 
         <div v-if="problems.length" class="warn" role="alert">
           <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -398,29 +432,59 @@ const totalMinutes = computed(() => dayItems.value.reduce((s, it) => s + Math.ma
     </section>
 
     <div class="mm-map">
-      <GeoMap :points="mapPoints" :line="!routeFailed" :active-id="activeKey" @select="focus" />
+      <GeoMap :points="mapPoints" :line="dayItems.every(located)" :active-id="activeKey" @select="focus" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.panel-head { display: flex; align-items: center; gap: var(--mm-sp-2); padding: var(--mm-sp-3) var(--mm-sp-4); border-bottom: 1px solid var(--mm-line); }
+.panel-head { display: flex; align-items: center; gap: var(--mm-sp-2); padding: 8px 4px 18px; border-bottom: 1px solid var(--mm-line); }
 .back { color: var(--mm-ink); font-size: var(--mm-fs-lg); line-height: 1; }
 .info { padding: var(--mm-sp-4); border-bottom: 1px solid var(--mm-line); }
-.day-tabs { display: flex; gap: var(--mm-sp-2); overflow-x: auto; padding: var(--mm-sp-3) var(--mm-sp-4); border-bottom: 1px solid var(--mm-line); }
-.day-tabs button { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--mm-line-strong); background: #fff; border-radius: var(--mm-r-sm); padding: var(--mm-sp-1) var(--mm-sp-3); }
 .day-tabs button.on { background: var(--mm-ink); border-color: var(--mm-ink); color: #fff; }
-.day-no { font-size: var(--mm-fs-xs); font-weight: 700; }
 .day-date { font-size: var(--mm-fs-sm); }
-.search { padding: var(--mm-sp-3) var(--mm-sp-4); }
 .results .pick { cursor: pointer; }
 .results { border-top: 1px solid var(--mm-line); border-bottom: 1px solid var(--mm-line); max-height: 320px; overflow-y: auto; }
 .small-thumb { width: 56px; height: 56px; }
-.day-head { display: flex; justify-content: space-between; align-items: baseline; padding: var(--mm-sp-3) var(--mm-sp-4) var(--mm-sp-2); color: var(--mm-ink); }
-.stop { padding: var(--mm-sp-3) var(--mm-sp-4); border-left: 3px solid transparent; }
-.stop.active { background: var(--mm-surface); border-left-color: var(--mm-coral); }
 .mm-num.muted { background: var(--mm-muted); }
-.leg { margin: var(--mm-sp-2) 0 0 12px; padding-left: var(--mm-sp-4); border-left: 2px dashed var(--mm-route); font-size: var(--mm-fs-xs); color: var(--mm-route); min-height: 16px; }
+.planner { width: min(1200px, 92%); margin: auto; padding: 20px 0; gap: 24px; color: var(--mm-ink); letter-spacing: -.025em; }
+.mm-panel { border: 0; width: 39%; min-width: 350px; }
+.mm-panel-body { scrollbar-width: thin; }
+#plan-title { font-family: inherit; font-size: 24px; font-weight: 800; letter-spacing: -.035em; }
+.mm-map { overflow: hidden; border-radius: 20px; }
+.day-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0; }
+.day-tabs button { flex: none; display: grid; text-align: left; padding: 9px 15px; border: none; border-radius: 13px; background: var(--mm-surface); }
+.day-no { font-size: 15px; font-weight: 700; }
+.search { padding: 0 4px 10px; }
+.search input, .search button { border-radius: 12px; min-height: 45px; }
+.search button { background: var(--mm-ink); color: white; padding-inline: 18px; }
+.day-head { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 4px; }
+.route-note { margin: 0 4px 14px; font-size: 13px; color: var(--mm-muted); word-break: keep-all; }
+.stop { border: 0; padding: 0 5px 0 0; }
+.stop > div:first-child { border-radius: 16px; background: var(--mm-surface); padding: 16px; }
+.stop .form-check-input:checked { background-color: var(--mm-route); border-color: var(--mm-route); }
+.stop.active > div:first-child { box-shadow: inset 0 0 0 2px var(--mm-coral); }
+.stop .mm-item-title { font-size: 18px; font-weight: 750; }
+.stop .mm-num:not(.muted) { background: var(--mm-ink); }
+.leg { margin: 4px 0 4px 28px; padding: 6px 0 6px 14px; border-left: 2px dashed var(--mm-route); font-size: 14px; color: #086e71; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 650; }
+.leg span { margin-right: auto; }
+.leg a { color: var(--mm-ink); text-decoration: none; border: 1px solid var(--mm-line-strong); padding: 8px 12px; border-radius: 20px; }
+.leg a:hover { background: var(--mm-route-tint); }
+.leg .bi-arrow-up-right { font-size: 11px; }
 .warn { display: flex; gap: var(--mm-sp-2); margin: var(--mm-sp-3) var(--mm-sp-4); padding: var(--mm-sp-3); border-radius: var(--mm-r-sm); background: var(--mm-danger-bg); color: var(--mm-danger); font-size: var(--mm-fs-sm); }
-.panel-foot { padding: var(--mm-sp-3) var(--mm-sp-4); border-top: 1px solid var(--mm-line); background: #fff; }
+.panel-foot { padding: 14px 0 0; border-top: 1px solid var(--mm-line); background: #fff; }
+.panel-foot button { padding-block: 12px; border-radius: 13px; font-weight: 650; }
+@media (max-width: 767px) {
+  .planner { gap: 14px; padding: 10px 0 24px; }
+  .mm-panel { width: 100%; min-width: 0; }
+  .mm-map { height: 33vh; min-height: 240px; }
+  .leg { margin-left: 14px; padding-left: 8px; font-size: 13px; gap: 4px; }
+  .leg a { padding: 9px 7px; }
+  .panel-foot button { font-size: 14px; }
+  .info input[type=date] { min-width: 0; font-size: 14px; padding-inline: 6px; }
+}
+@media (max-width: 374px) {
+  .info .col-6 { width: 100%; }
+  .stop input[type=time] { min-width: 0; padding-inline: 3px; }
+}
 </style>
