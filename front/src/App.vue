@@ -1,6 +1,8 @@
 <script setup>
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import ChatBuddy from '@/components/chat/ChatBuddy.vue'
 import { setSessionExpiredHandler } from '@/api/http'
@@ -11,6 +13,10 @@ const auth = useAuthStore()
 const toast = useToastStore()
 const router = useRouter()
 const route = useRoute()
+// 화면을 꽉 채우는 지도·일정 편집, 로그인·가입 화면에는 푸터를 붙이지 않는다
+const NO_FOOTER = new Set(['mates-map', 'plan-new', 'plan-edit', 'travel-map', 'login', 'join', 'password-find',
+  'password-reset', 'oauth-callback', 'signup-complete'])
+const showFooter = computed(() => route.name && !NO_FOOTER.has(route.name))
 
 // 토큰이 만료됐거나 계정 상태가 바뀌어 401 이 오면 로그인 화면으로 보낸다
 setSessionExpiredHandler((code) => {
@@ -31,6 +37,7 @@ setSessionExpiredHandler((code) => {
   <main class="mm-main">
     <RouterView />
   </main>
+  <SiteFooter v-if="showFooter" />
   <!-- 캐리어 챗봇은 홈 화면에서만 돌아다닌다 -->
   <ChatBuddy v-if="route.name === 'home'" />
   <ToastHost />

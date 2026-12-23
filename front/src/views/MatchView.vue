@@ -13,10 +13,12 @@ import { matchAiApi, matchResultApi } from '@/api/mate'
 import PostCover from '@/components/mate/PostCover.vue'
 import { todayLocal } from '@/utils/trip'
 import { matchApi, memberApi } from '@/api'
-import { COUNTRIES, GENDERS, INTERESTS, REASONS } from '@/utils/codes'
+import { GENDERS, INTERESTS, REASONS } from '@/utils/codes'
+import { useCountries } from '@/utils/countries'
 import { formatMinutes, formatRange, zoneCity, zonedMidnight } from '@/utils/format'
 
 /** 동행 찾기 (S02, S03): 조건을 확인하고 검색하면 취향이 가까운 모집글부터 보여 준다 (E2). */
+const countries = useCountries()
 const form = reactive({
   countryCode: 'KR',
   from: '',
@@ -87,7 +89,7 @@ async function extract() {
     extracted.value = res
     const c = res.criteria
     const country = c.destinations[0]?.countryCode
-    if (country && COUNTRIES.some((x) => x.code === country)) fillFromAi('countryCode', country)
+    if (country && countries.value.some((x) => x.code === country)) fillFromAi('countryCode', country)
     if (c.availableWindows.length) {
       fillFromAi('from', localDate(c.availableWindows[0].start, false))
       fillFromAi('to', localDate(c.availableWindows[c.availableWindows.length - 1].end, true))
@@ -198,7 +200,7 @@ async function search() {
     error.value = '종료일이 시작일보다 빨라요'
     return
   }
-  const country = COUNTRIES.find((c) => c.code === form.countryCode)
+  const country = countries.value.find((c) => c.code === form.countryCode)
   // 문장에서 뽑은 조건 가운데 폼에 없는 것(도시·목적·꼭 맞아야 할 관심사 등)은 그대로 쓴다. 나라를 바꿨으면 도시는 버린다
   const ex = extracted.value?.criteria
   const places = ex?.destinations.filter((d) => d.countryCode === country.code) || []
@@ -322,7 +324,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
         <div class="col-sm-4">
           <label class="form-label" for="match-country">여행지</label>
           <select id="match-country" v-model="form.countryCode" class="form-select">
-            <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.label }}</option>
+            <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.label }}</option>
           </select>
         </div>
         <div class="col-6 col-sm-4">
