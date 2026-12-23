@@ -193,7 +193,7 @@
 
 ## 구조
 
-<img src="allfiles/docs/architecture.png" alt="시스템 구조: 브라우저의 Vue 화면이 HTTPS로 Caddy에 닿고, Caddy가 /api 요청을 Spring Boot로 넘기며, Spring Boot가 MySQL과 외부 서비스(SSAFY GMS, 구글·카카오 로그인, SMTP)를 쓴다. 브라우저는 OpenStreetMap에서 지도를 받는다. 서버 한 대에서 Docker Compose로 돈다" width="860" />
+<img src="allfiles/docs/architecture.png" alt="시스템 구조: 브라우저의 Vue 화면이 HTTPS로 Caddy에 닿고, Caddy가 /api 요청을 Spring Boot로 넘기며, Spring Boot가 MySQL과 외부 서비스(SSAFY GMS, 구글·카카오 로그인, SMTP)를 쓴다. 브라우저는 OpenStreetMap에서 지도를 받는다. 서버 한 대에서 Docker Compose로 돈다. main에 병합하면 GitHub Actions가 SSH로 서버에 접속해 배포한다" width="860" />
 
 사용자의 요청은 파란 선을 따라 Caddy → Spring Boot → MySQL로 갑니다. Caddy는 HTTPS 인증서와 빌드된 화면 파일을 맡고 `/api`만 서버로 넘깁니다. 지도 타일과 해외 장소 검색은 브라우저가 직접 부릅니다. `main`에 병합하면 GitHub Actions가 서버에 접속해 컨테이너를 다시 올립니다.
 
