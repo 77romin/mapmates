@@ -326,6 +326,8 @@ const askDelete = () => ask('모집글 지우기', '모집글을 지울까요?\n
 .compact .content { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .sub { font-size: var(--mm-fs-md); font-weight: 700; color: var(--mm-ink); }
 .map { height: 280px; border-radius: var(--mm-r-md); overflow: hidden; border: 1px solid var(--mm-line); margin-top: var(--mm-sp-2); }
+/* 지도 위에서 초록 경로가 잘 안 보여 모집글에서는 버건디를 쓴다 (핀·점선·범례·번호) */
+.map, .legend, .sequence { --mm-route: #800020; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--mm-sp-3); font-size: var(--mm-fs-xs); color: var(--mm-muted); margin: var(--mm-sp-2) 0 var(--mm-sp-3); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: var(--mm-sp-1); border: 2px solid var(--mm-route); }
 .dot.muted { border-color: var(--mm-placeholder); }

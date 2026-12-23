@@ -25,7 +25,7 @@ let lastBounds = null
 let timer = null
 
 const points = computed(() =>
-  posts.value.map((p, i) => ({ id: p.postId, lat: p.lat, lng: p.lng, label: i + 1, title: p.title, tone: p.postId === activeId.value ? 'pick' : 'main' })),
+  posts.value.map((p) => ({ id: p.postId, lat: p.lat, lng: p.lng, label: (p.host?.nickname || '?').slice(0, 1), image: p.host?.withdrawn ? '' : p.host?.profileImageUrl || '', title: p.title, tone: p.postId === activeId.value ? 'pick' : 'main' })),
 )
 
 async function load() {
@@ -113,12 +113,11 @@ function period(dates) {
           <button v-if="category" type="button" class="btn mm-btn-quiet" @click="pickCategory('')">전체 분류 보기</button>
         </div>
         <ol v-else class="list-unstyled" :class="{ single: posts.length === 1 }">
-          <li v-for="(p, i) in posts" :id="`map-post-${p.postId}`" :key="p.postId">
+          <li v-for="p in posts" :id="`map-post-${p.postId}`" :key="p.postId">
             <RouterLink :to="{ name: 'mate-detail', params: { postId: p.postId } }" class="post"
               :class="{ selected: p.postId === activeId }" @mouseenter="activeId = p.postId" @focus="activeId = p.postId">
               <div class="photo">
                 <PostCover :url="p.coverImageUrl" :category="p.category" />
-                <span class="num">{{ i + 1 }}</span>
               </div>
               <div class="info">
                 <div class="place">
@@ -169,13 +168,7 @@ ol { overflow-y: auto; scrollbar-width: thin; margin: 0; }
 li + li { margin-top: 6px; }
 .photo { width: 32%; aspect-ratio: 1.08; position: relative; overflow: hidden; border-radius: 13px; flex: none; }
 .photo .post-cover { position: absolute; inset: 0; }
-.num, .canvas :deep(.mm-pin) {
-  display: grid; place-items: center; border-radius: 50%; width: 30px; height: 30px; font-size: 14px;
-  background: var(--mm-ink); color: white; border: 2px solid white; box-shadow: var(--mm-shadow-2); font-weight: 750;
-}
-.num { position: absolute; top: 7px; left: 7px; }
 .selected { background: var(--mm-coral-tint); }
-.selected .num, .canvas :deep(.mm-pin.on) { background: var(--mm-coral-dark); }
 .canvas :deep(.leaflet-control-zoom) { border: none; border-radius: 12px; overflow: hidden; box-shadow: var(--mm-shadow-2); margin: 16px; }
 .canvas :deep(.leaflet-control-zoom a) { width: 40px; height: 40px; line-height: 40px; color: var(--mm-ink); }
 .info { flex: 1; min-width: 0; }
@@ -187,7 +180,6 @@ h3 { font-size: 18px; line-height: 1.35; margin: 5px 0 8px; word-break: keep-all
 @media (min-width: 768px) {
   .single .post { display: block; padding: 0 0 16px; }
   .single .photo { width: 100%; aspect-ratio: 1.62; border-radius: 16px; }
-  .single .num { top: 14px; left: 14px; }
   .single .info { padding: 18px 14px 0; }
   .single h3 { font-size: 24px; }
 }
@@ -215,6 +207,6 @@ h3 { font-size: 18px; line-height: 1.35; margin: 5px 0 8px; word-break: keep-all
   .mm-empty { padding: 10px; overflow-y: auto; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .post, .filters button, .num { transition: background-color .18s, color .18s; }
+  .post, .filters button { transition: background-color .18s, color .18s; }
 }
 </style>
