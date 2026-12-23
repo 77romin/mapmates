@@ -4,11 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import MateCard from '@/components/mate/MateCard.vue'
 import { mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
-import { COUNTRIES, GENDERS } from '@/utils/codes'
+import { GENDERS } from '@/utils/codes'
+import { useCountries } from '@/utils/countries'
 import { CATEGORIES, PURPOSES, SIDOS } from '@/utils/trip'
 
 /** 동행 모집 목록·필터 (S01, C1). 카드를 누르면 모집글 상세(S04)로 간다. */
 const auth = useAuthStore()
+const countries = useCountries()
 const route = useRoute()
 const router = useRouter()
 
@@ -111,7 +113,7 @@ function write() {
             <span><i class="bi bi-geo-alt" aria-hidden="true"></i> 여행지</span>
             <select id="ml-country" v-model="f.countryCode" @change="f.areaCode = ''; city = null">
               <option value="">모든 나라</option>
-              <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.label }}</option>
+              <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.label }}</option>
             </select>
           </label>
           <label v-if="f.countryCode === 'KR'" class="field">
