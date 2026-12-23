@@ -41,19 +41,28 @@ function params() {
   return p
 }
 
+const categories = [{ code: '', label: '전체' }, ...CATEGORIES]
+const icons = { '': 'grid', SEA: 'water', HIKING: 'tree', FOOD: 'cup-hot', PHOTO: 'camera', HISTORY: 'bank', CITY: 'buildings', REST: 'sun' }
+const extraCount = computed(() => [f.purpose, f.maxBudgetKrw !== '', f.gender, f.partialAvailable, f.excludeClosingSoon, f.closed].filter(Boolean).length)
+const filtered = computed(() => city.value || f.countryCode || f.startDate || f.endDate || f.category || extraCount.value)
+
+let requestId = 0
 async function load() {
+  const id = ++requestId
   error.value = ''
   if (f.startDate && f.endDate && f.endDate < f.startDate) {
+    loading.value = false
     error.value = '끝 날짜는 시작 날짜와 같거나 뒤여야 해요'
     return
   }
   loading.value = true
   try {
-    res.value = await mateApi.search(params())
+    const result = await mateApi.search(params())
+    if (id === requestId) res.value = result
   } catch (e) {
-    error.value = e.message
+    if (id === requestId) error.value = e.message
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 onMounted(load)
@@ -88,87 +97,60 @@ function write() {
 </script>
 
 <template>
-  <div class="mm-page">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-      <h1 class="mm-title mb-0">동행 모집</h1>
-      <div class="d-flex gap-2">
-        <RouterLink :to="{ name: 'mates-map' }" class="btn mm-btn-quiet"><i class="bi bi-map me-1" aria-hidden="true"></i>지도로 찾기</RouterLink>
-        <button type="button" class="btn btn-coral" @click="write"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>모집글 쓰기</button>
-      </div>
-    </div>
+  <div class="directory">
+    <header class="heading">
+      <h1>동행 모집</h1>
+      <RouterLink :to="{ name: 'mates-map' }" class="map-link"><i class="bi bi-map" aria-hidden="true"></i> 지도로 찾기</RouterLink>
+      <button type="button" class="btn btn-coral write" @click="write"><i class="bi bi-plus-lg" aria-hidden="true"></i> 모집글 쓰기</button>
+    </header>
 
-    <p v-if="city" class="mb-3">
-      <span class="badge rounded-pill bg-ink fs-6 fw-normal">
-        <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ city.name }}
-        <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-white" :aria-label="`${city.name} 조건 빼기`" @click="clearCity"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-      </span>
-    </p>
-
-    <RouterLink v-if="auth.isLogin" :to="{ name: 'match' }" class="guide mb-4">
-      <i class="bi bi-stars" aria-hidden="true"></i>
-      <span><strong>취향이 맞는 동행을 찾고 있나요?</strong> 여행지와 기간을 알려 주면 잘 맞는 순서로 골라 드려요.</span>
-      <i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i>
-    </RouterLink>
-
-    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="분류">
-      <button type="button" class="btn btn-sm rounded-pill" :class="!f.category ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="!f.category" @click="pickCategory('')">전체</button>
-      <button v-for="c in CATEGORIES" :key="c.code" type="button" class="btn btn-sm rounded-pill"
-        :class="f.category === c.code ? 'bg-ink' : 'mm-btn-quiet'" :aria-pressed="f.category === c.code" @click="pickCategory(c.code)">{{ c.label }}</button>
-    </div>
-
-    <form class="mm-card p-3 mb-4" novalidate @submit.prevent="apply">
-      <div class="row g-2 align-items-end">
-        <div class="col-6 col-md-2">
-          <label class="form-label small" for="ml-country">나라</label>
-          <select id="ml-country" v-model="f.countryCode" class="form-select form-select-sm" @change="f.areaCode = ''">
-            <option value="">전체</option>
-            <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.label }}</option>
-          </select>
-        </div>
-        <div v-if="f.countryCode === 'KR'" class="col-6 col-md-2">
-          <label class="form-label small" for="ml-area">지역</label>
-          <select id="ml-area" v-model="f.areaCode" class="form-select form-select-sm">
-            <option value="">전체</option>
-            <option v-for="s in SIDOS" :key="s.code" :value="s.code">{{ s.label }}</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-2">
-          <label class="form-label small" for="ml-from">시작 날짜</label>
-          <input id="ml-from" v-model="f.startDate" type="date" class="form-control form-control-sm" />
-        </div>
-        <div class="col-6 col-md-2">
-          <label class="form-label small" for="ml-to">끝 날짜</label>
-          <input id="ml-to" v-model="f.endDate" type="date" class="form-control form-control-sm" :min="f.startDate" />
-        </div>
-        <div class="col-6 col-md-2">
-          <label class="form-label small" for="ml-sort">정렬</label>
-          <select id="ml-sort" v-model="f.sort" class="form-select form-select-sm" @change="apply">
-            <option value="NEW">새로 올라온</option>
-            <option value="START_DATE">곧 출발</option>
-            <option value="DEADLINE">마감 가까운</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-2 d-flex gap-2">
-          <button type="submit" class="btn btn-sm bg-ink flex-fill">찾기</button>
-          <button type="button" class="btn btn-sm mm-btn-quiet" :aria-expanded="showMore" @click="showMore = !showMore">
-            <i class="bi bi-sliders" aria-hidden="true"></i><span class="visually-hidden">조건 더 보기</span>
+    <form @submit.prevent="apply">
+      <div class="search-bar">
+        <div class="places">
+          <label class="field">
+            <span><i class="bi bi-geo-alt" aria-hidden="true"></i> 여행지</span>
+            <select id="ml-country" v-model="f.countryCode" @change="f.areaCode = ''; city = null">
+              <option value="">모든 나라</option>
+              <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.label }}</option>
+            </select>
+          </label>
+          <label v-if="f.countryCode === 'KR'" class="field">
+            <span>지역</span>
+            <select id="ml-area" v-model="f.areaCode">
+              <option value="">전국</option>
+              <option v-for="s in SIDOS" :key="s.code" :value="s.code">{{ s.label }}</option>
+            </select>
+          </label>
+          <button v-if="city" class="city" type="button" :aria-label="`${city.name} 조건 빼기`" @click="clearCity">
+            {{ city.name }} <i class="bi bi-x" aria-hidden="true"></i>
           </button>
         </div>
+        <label class="field">
+          <span><i class="bi bi-calendar4" aria-hidden="true"></i> 시작일</span>
+          <input id="ml-from" v-model="f.startDate" type="date" />
+        </label>
+        <label class="field">
+          <span><i class="bi bi-calendar4" aria-hidden="true"></i> 종료일</span>
+          <input id="ml-to" v-model="f.endDate" type="date" :min="f.startDate" />
+        </label>
+        <button type="button" class="more" :aria-expanded="showMore" aria-controls="extra" @click="showMore = !showMore">
+          <i class="bi bi-sliders" aria-hidden="true"></i> 상세 필터 <b v-if="extraCount">{{ extraCount }}</b>
+        </button>
+        <button type="submit" class="find"><i class="bi bi-search" aria-hidden="true"></i> 찾기</button>
       </div>
-
-      <div v-if="showMore" class="row g-2 mt-1 align-items-end">
-        <div class="col-6 col-md-3">
+      <div v-show="showMore" id="extra" class="row g-3 m-0 pb-3 px-2">
+        <div class="col-6 col-md-4">
           <label class="form-label small" for="ml-purpose">목적</label>
           <select id="ml-purpose" v-model="f.purpose" class="form-select form-select-sm">
             <option value="">전체</option>
             <option v-for="p in PURPOSES" :key="p.code" :value="p.code">{{ p.label }}</option>
           </select>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4">
           <label class="form-label small" for="ml-budget">내 예산 (원)</label>
-          <input id="ml-budget" v-model="f.maxBudgetKrw" type="number" min="0" step="10000" class="form-control form-control-sm" placeholder="예: 100000" />
+          <input id="ml-budget" v-model="f.maxBudgetKrw" type="number" min="0" step="1" class="form-control form-control-sm" placeholder="예: 100000" />
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4">
           <label class="form-label small" for="ml-gender">바라는 동행 성별</label>
           <select id="ml-gender" v-model="f.gender" class="form-select form-select-sm">
             <option value="">상관없음</option>
@@ -179,12 +161,27 @@ function write() {
           <label class="form-check m-0"><input v-model="f.partialAvailable" type="checkbox" class="form-check-input" /> 부분 동행 가능</label>
           <label class="form-check m-0"><input v-model="f.excludeClosingSoon" type="checkbox" class="form-check-input" /> 마감 임박 빼기</label>
           <label class="form-check m-0"><input v-model="f.closed" type="checkbox" class="form-check-input" /> 마감된 글 보기</label>
-          <button type="button" class="btn btn-link btn-sm p-0 ms-auto text-secondary" @click="reset">조건 지우기</button>
+          <button type="submit" class="apply ms-auto">조건 적용</button>
         </div>
       </div>
     </form>
 
-    <p v-if="!loading && !error" class="small text-secondary mb-3" aria-live="polite">모집글 {{ res.total }}개</p>
+    <div class="categories" role="group" aria-label="여행 분류">
+      <button v-for="c in categories" :key="c.code" type="button" :aria-pressed="f.category === c.code" @click="pickCategory(c.code)">
+        <i :class="['bi', 'bi-' + icons[c.code]]" aria-hidden="true"></i>{{ c.label }}
+      </button>
+    </div>
+
+    <div class="results">
+      <h2 aria-live="polite">모집글 <span v-if="!loading && !error">{{ res.total }}개</span></h2>
+      <button v-if="filtered" type="button" class="reset" @click="reset"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> 초기화</button>
+      <RouterLink v-if="auth.isLogin" :to="{ name: 'match' }" class="guide"><i class="bi bi-stars" aria-hidden="true"></i> 취향으로 찾기</RouterLink>
+      <select id="ml-sort" v-model="f.sort" aria-label="모집글 정렬" @change="apply">
+        <option value="NEW">최신순</option>
+        <option value="START_DATE">출발순</option>
+        <option value="DEADLINE">마감순</option>
+      </select>
+    </div>
 
     <div v-if="loading" class="grid" aria-busy="true" aria-label="모집글을 불러오는 중">
       <div v-for="n in 6" :key="n" class="mm-card overflow-hidden"><div class="mm-skel skel-cover"></div><div class="p-3"><div class="mm-skel mm-skel-line w-75"></div><div class="mm-skel mm-skel-line w-50"></div></div></div>
@@ -198,11 +195,11 @@ function write() {
       <p>조건에 맞는 모집글이 아직 없어요.<br />조건을 넓히거나, 첫 모집글을 올려 보세요.</p>
       <button type="button" class="btn mm-btn-quiet" @click="write">모집글 쓰기</button>
     </div>
-    <ul v-else class="grid list-unstyled m-0">
-      <li v-for="p in res.items" :key="p.postId"><MateCard :post="p" /></li>
+    <ul v-else class="grid list-unstyled m-0" :class="{ single: res.total === 1 }">
+      <li v-for="p in res.items" :key="p.postId"><MateCard :post="p" :featured="res.total === 1" /></li>
     </ul>
 
-    <nav v-if="pageCount > 1" class="d-flex align-items-center justify-content-center gap-3 mt-4" aria-label="쪽 이동">
+    <nav v-if="!loading && !error && pageCount > 1" class="d-flex align-items-center justify-content-center gap-3 mt-4" aria-label="쪽 이동">
       <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">이전</button>
       <span class="small text-secondary">{{ page }} / {{ pageCount }}</span>
       <button type="button" class="btn mm-btn-quiet btn-sm" :disabled="page >= pageCount" @click="goPage(page + 1)">다음</button>
@@ -211,10 +208,77 @@ function write() {
 </template>
 
 <style scoped>
-.guide { display: flex; align-items: center; gap: var(--mm-sp-3); padding: var(--mm-sp-3) var(--mm-sp-4); border-radius: var(--mm-r-md); background: var(--mm-coral-tint); color: var(--mm-coral-darker); text-decoration: none; font-size: var(--mm-fs-sm); }
-.guide:hover { background: var(--mm-line); }
-.grid { display: grid; gap: var(--mm-sp-4); }
-@media (min-width: 768px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 992px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.skel-cover { aspect-ratio: 16 / 10; }
+.directory { width: min(1200px, 92%); margin: 40px auto 80px; color: var(--mm-ink); letter-spacing: -.025em; }
+.heading, .results, .places, .categories { display: flex; align-items: center; }
+.heading { gap: 24px; margin-bottom: 26px; }
+h1 { margin: 0 auto 0 0; font-size: clamp(26px, 3vw, 40px); font-weight: 800; letter-spacing: -.045em; }
+.map-link, .guide { color: inherit; text-decoration: none; font-weight: 650; }
+.map-link i, .write i, .find i, .more i { margin-right: 5px; }
+.write { padding: 12px 20px; font-weight: 700; border-radius: var(--mm-r-md); }
+form { border: 1px solid var(--mm-line); border-radius: var(--mm-r-lg); box-shadow: 0 5px 22px #1f2a440d; }
+.search-bar { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto auto; align-items: center; gap: 12px; padding: 16px; }
+.places { gap: 8px; }
+.places .field { flex: 1; }
+.field { min-width: 0; padding: 0 12px; }
+.search-bar > .field { border-left: 1px solid var(--mm-line); padding-left: 24px; }
+.field span { display: block; font-size: 14px; font-weight: 700; }
+.field i { color: var(--mm-coral-dark); margin-right: 3px; }
+.field select, .field input, #ml-sort { background: white; color: var(--mm-muted); border: 0; font-weight: 550; font-size: 15px; padding: 0; }
+.field select, .field input { display: block; width: 100%; margin-top: 5px; height: 26px; min-width: 0; }
+.search-bar button { border-radius: var(--mm-r-md); font-weight: 650; border: 0; padding: 15px 22px; white-space: nowrap; }
+.more, .city { color: var(--mm-ink); background: var(--mm-surface); }
+.more[aria-expanded=true], .more:hover, .city:hover { background: var(--mm-route-tint); }
+.more b, .guide, .results span, .map-link:hover, .apply { color: var(--mm-coral-dark); }
+.find { background: var(--mm-ink); color: white; }
+.find:hover { background: var(--mm-coral-dark); }
+#extra { border-top: 1px solid var(--mm-line); }
+.apply, .reset, .categories button { border: none; background: none; font-weight: 650; }
+.categories { gap: clamp(20px, 3vw, 42px); margin-top: 24px; border-bottom: 1px solid var(--mm-line); overflow-x: auto; scrollbar-width: thin; }
+.categories button { padding: 10px 4px 16px; color: var(--mm-muted); white-space: nowrap; border-bottom: 3px solid transparent; }
+.categories i { margin-right: 8px; font-size: 19px; vertical-align: middle; }
+.categories button[aria-pressed=true] { color: var(--mm-ink); border-color: var(--mm-coral); }
+.categories button:hover, .categories button[aria-pressed=true] i { color: var(--mm-coral-dark); }
+.categories button:focus-visible { outline-offset: -3px; }
+.results { margin: 22px 0 18px; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+.results h2 { margin: 0; font-size: 19px; font-weight: 750; }
+.reset { padding: 0; color: var(--mm-muted); }
+#ml-sort { margin-left: auto; padding-block: 7px; }
+.grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 35px 23px; }
+.grid.single { grid-template-columns: minmax(0,1fr); }
+.skel-cover { aspect-ratio: 1.62; }
+@media (max-width: 1020px) {
+  .search-bar { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .places, .search-bar button:not(.city) { grid-column: span 2; }
+  .search-bar > .field { padding: 0 6px; }
+  .field input { font-size: 14px; }
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .directory { margin-top: 24px; }
+  .heading { gap: 12px; margin-bottom: 18px; font-size: 14px; }
+  .write { font-size: 14px; padding: 10px 12px; }
+  .write i, .map-link i { margin-right: 0; }
+  .search-bar { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 10px; }
+  .places { padding-bottom: 10px; border-bottom: 1px solid var(--mm-line); }
+  .field { padding: 0 6px; }
+  .search-bar > .field { border: none; }
+  .search-bar button:not(.city) { grid-column: span 1; }
+  .search-bar button { font-size: 14px; padding: 12px 6px; }
+  .categories { margin-top: 12px; gap: 0; scrollbar-width: thin; }
+  .categories button { flex: 1 0 40px; font-size: 14px; padding: 10px 3px; }
+  .categories i { display: block; margin: 0 0 3px; font-size: 21px; }
+  .results { margin: 12px 0; gap: 8px; }
+  .results h2 { font-size: 16px; }
+  .guide { order: 1; width: 100%; }
+  .grid { grid-template-columns: minmax(0,1fr); gap: 28px; }
+}
+@media (max-width: 380px) {
+  .heading { gap: 8px; }
+  h1 { font-size: 22px; }
+  .map-link i, .write i { display: none; }
+  .field input { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .categories button, .search-bar button { transition: color .2s, background-color .2s, border-color .2s; }
+}
 </style>
