@@ -169,7 +169,7 @@ public class CompanionService {
         boolean canComplete = status == ApplicationStatus.ACCEPTED && row.isScheduleEnded() && !myDone;
         boolean showChat = !row.isBlocked() && status != ApplicationStatus.NOT_COMPLETED;
         CompanionResponse.Review review = status == ApplicationStatus.COMPLETED && row.getReviewScore() != null
-                ? new CompanionResponse.Review(row.getReviewScore(), row.getReviewComment()) : null;
+                ? new CompanionResponse.Review(row.getReviewId(), row.getReviewScore(), row.getReviewComment()) : null;
 
         return new CompanionResponse(row.getApplicationId(), row.getPostId(), row.getPostTitle(), row.getStatus(),
                 host ? "HOST" : "MATE", counterpart(row), items(items),

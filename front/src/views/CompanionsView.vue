@@ -75,7 +75,7 @@ function goPage(page) {
 // 한 번에 하나만 처리한다. 누른 버튼만 잠근다.
 const busyId = ref(null)
 const confirm = ref(null) // { title, message, confirmLabel, run }
-const reportTarget = ref(null) // { member, applicationId, canBlock }
+const reportTarget = ref(null) // { member, applicationId, canBlock, reviewId }. reviewId 가 있으면 받은 평가 신고다
 
 /** 평가 창의 신고 링크: 평가 창을 닫고 같은 동행의 신고 창을 연다 */
 function reportFromReview() {
@@ -214,6 +214,8 @@ const otherDone = (c) => (c.role === 'HOST' ? c.mateDone : c.hostDone)
         <blockquote v-if="c.receivedReview" class="review">
           <div class="fw-bold">받은 평가 {{ c.receivedReview.score }}점</div>
           <div v-if="c.receivedReview.comment">{{ c.receivedReview.comment }}</div>
+          <button v-if="!c.counterpart.withdrawn && c.receivedReview.reviewId" type="button" class="btn btn-link btn-sm text-secondary px-0 py-2"
+            @click="reportTarget = { member: c.counterpart, applicationId: c.applicationId, canBlock: false, reviewId: c.receivedReview.reviewId }">이 평가 신고</button>
         </blockquote>
 
         <template #actions>
@@ -238,7 +240,7 @@ const otherDone = (c) => (c.role === 'HOST' ? c.mateDone : c.hostDone)
     <ConfirmModal v-if="confirm" :title="confirm.title" :message="confirm.message" :confirm-label="confirm.confirmLabel" :busy="busyId !== null"
       @close="confirm = null" @confirm="confirm.run()" />
     <ReviewModal v-if="reviewTarget" :companion="reviewTarget" @close="reviewTarget = null" @done="reviewed" @report="reportFromReview" />
-    <ReportModal v-if="reportTarget" :member="reportTarget.member" :application-id="reportTarget.applicationId" :can-block="reportTarget.canBlock"
+    <ReportModal v-if="reportTarget" :member="reportTarget.member" :application-id="reportTarget.applicationId" :can-block="reportTarget.canBlock" :review-id="reportTarget.reviewId"
       @close="reportTarget = null" @blocked="load('companions')" />
   </div>
 </template>

@@ -231,7 +231,38 @@ class P1ApiTest {
         assertThat((BigDecimal) member(host.id()).get("adjusted_score")).isEqualByComparingTo("68.33");
         @SuppressWarnings("unchecked")
         Map<String, Object> received = (Map<String, Object>) companionOf(mate, applicationId).get("receivedReview");
-        assertThat(received).containsEntry("score", 94).containsEntry("comment", "시장 맛집 덕분에 즐거웠어요");
+        assertThat(received).containsEntry("score", 94).containsEntry("comment", "시장 맛집 덕분에 즐거웠어요")
+                .containsEntry("reviewId", first.body().get("reviewId"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 받은_평가는_받은_사람만_공개된_뒤에_신고할_수_있다() {
+        User host = join();
+        User mate = join();
+        User stranger = join();
+        int applicationId = completed(host, mate, kyotoId, null);
+        int reviewId = (Integer) review(applicationId, host, scores(1, 1, 1, 1, 1)).body().get("reviewId");
+        Map<String, Object> body = Map.of("reportedId", host.id(), "targetType", "REVIEW", "reviewId", reviewId,
+                "applicationId", applicationId, "reason", "ABUSE", "detail", "사실과 달라요");
+
+        // 한쪽만 써서 아직 공개되지 않은 평가는 받은 사람에게도 보이지 않으니 신고할 수 없다
+        assertThat(call(HttpMethod.POST, "/api/reports", mate, body).code()).isEqualTo("REPORT_TARGET_NOT_FOUND");
+        review(applicationId, mate, scores(5, 5, 5, 5, 5));
+
+        // 남이 받은 평가는 번호를 알아도 신고할 수 없다
+        Map<String, Object> fromStranger = new HashMap<>(body);
+        fromStranger.remove("applicationId");
+        assertThat(call(HttpMethod.POST, "/api/reports", stranger, fromStranger).code()).isEqualTo("REPORT_TARGET_NOT_FOUND");
+
+        // 받은 사람은 동행 목록에서 받은 평가 번호로 신고한다
+        Map<String, Object> received = (Map<String, Object>) companionOf(mate, applicationId).get("receivedReview");
+        assertThat(received).containsEntry("reviewId", reviewId);
+        Res report = call(HttpMethod.POST, "/api/reports", mate, body);
+        assertThat(report.status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT target_type, review_id, application_id FROM reports WHERE id = ?", report.body().get("reportId")))
+                .containsEntry("target_type", "REVIEW").containsEntry("review_id", reviewId).containsEntry("application_id", applicationId);
+        assertThat(call(HttpMethod.POST, "/api/reports", mate, body).code()).isEqualTo("REPORT_DUPLICATED");
     }
 
     @Test

@@ -6,13 +6,15 @@ import { useToastStore } from '@/stores/toast'
 import { REPORT_REASONS } from '@/utils/codes'
 
 /**
- * 회원·댓글 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지, commentId 를 주면 어느 댓글인지 함께 남긴다.
+ * 회원·댓글·평가 신고 (G1). applicationId 를 주면 어느 동행에서 생긴 일인지, commentId 를 주면 어느 댓글인지,
+ * reviewId 를 주면 내가 받은 어느 평가인지 함께 남긴다.
  * canBlock 이면 "함께 차단" 을 고를 수 있고(S12), 차단까지 되면 blocked 를 알린다.
  */
 const props = defineProps({
   member: { type: Object, required: true },
   applicationId: { type: Number, default: null },
   commentId: { type: Number, default: null },
+  reviewId: { type: Number, default: null },
   canBlock: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'blocked'])
@@ -34,9 +36,10 @@ async function submit() {
   try {
     await reportApi.create({
       reportedId: props.member.memberId,
-      targetType: props.commentId ? 'COMMENT' : 'MEMBER',
+      targetType: props.commentId ? 'COMMENT' : props.reviewId ? 'REVIEW' : 'MEMBER',
       applicationId: props.applicationId,
       commentId: props.commentId,
+      reviewId: props.reviewId,
       reason: reason.value,
       detail: detail.value,
     })
@@ -69,10 +72,11 @@ async function submit() {
 </script>
 
 <template>
-  <BaseModal :title="commentId ? '댓글 신고' : `${member.nickname}님 신고`" @close="emit('close')">
+  <BaseModal :title="commentId ? '댓글 신고' : reviewId ? '받은 평가 신고' : `${member.nickname}님 신고`" @close="emit('close')">
     <form novalidate @submit.prevent="submit">
       <fieldset class="mb-3">
         <legend class="form-label fs-6">어떤 문제가 있었나요?</legend>
+        <p v-if="reviewId" class="form-text mt-0">{{ member.nickname }}님이 남긴 평가를 운영자가 확인해요. 부당한 평가로 판단되면 숨기고 평점에서 빼요.</p>
         <div v-for="r in REPORT_REASONS" :key="r.code" class="form-check">
           <input :id="`reason-${r.code}`" v-model="reason" class="form-check-input" type="radio" name="reason" :value="r.code" />
           <label class="form-check-label" :for="`reason-${r.code}`">{{ r.label }}</label>
@@ -80,7 +84,7 @@ async function submit() {
       </fieldset>
       <div class="mb-3">
         <label class="form-label" for="report-detail">자세한 내용 <span class="text-secondary">(선택)</span></label>
-        <textarea id="report-detail" v-model="detail" class="form-control" rows="4" maxlength="1000" placeholder="언제, 어떤 일이 있었는지 적어 주세요"></textarea>
+        <textarea id="report-detail" v-model="detail" class="form-control" rows="4" maxlength="1000" :placeholder="reviewId ? '평가의 어떤 점이 사실과 다른지 적어 주세요' : '언제, 어떤 일이 있었는지 적어 주세요'"></textarea>
         <div class="form-text text-end">{{ detail.length }} / 1000</div>
       </div>
       <div v-if="canBlock" class="form-check mb-3">

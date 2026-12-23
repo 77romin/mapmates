@@ -16,6 +16,13 @@
         )
     </select>
 
+    <select id="isReviewShownTo" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM reviews
+            WHERE id = #{reviewId} AND reviewee_id = #{memberId} AND status = 'VISIBLE' AND published_at_utc IS NOT NULL
+        )
+    </select>
+
     <select id="findReviewWriter" resultType="int">
         SELECT reviewer_id FROM reviews WHERE id = #{reviewId}
     </select>
