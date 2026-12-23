@@ -29,8 +29,11 @@ async function load() {
   error.value = ''
   notFound.value = false
   profile.value = null
+  blocked.value = false
+  const id = memberId.value
   try {
-    profile.value = await memberApi.publicProfile(memberId.value)
+    profile.value = await memberApi.publicProfile(id)
+    checkBlocked(id)
   } catch (e) {
     if (e.code === 'MEMBER_NOT_FOUND') notFound.value = true
     else error.value = e.message
@@ -38,12 +41,26 @@ async function load() {
     loading.value = false
   }
 }
+
+const blocked = ref(false)
+/**
+ * 이미 차단한 회원이면 차단 버튼과 신고 창의 "함께 차단"을 처음부터 막는다.
+ * 프로필 응답(A8)에는 차단 여부가 없어서 내 차단 목록(G4) 첫 쪽에서 찾는다. 실패하거나 그 뒤쪽에 있으면 전처럼 눌렀을 때 알려 준다.
+ */
+async function checkBlocked(id) {
+  if (!auth.member || auth.member.id === id) return
+  try {
+    const res = await memberApi.blocks({ page: 1, size: 50 })
+    if (memberId.value === id && res.items.some((m) => m.memberId === id)) blocked.value = true
+  } catch {
+    // 차단 여부를 몰라도 프로필은 그대로 보여 준다
+  }
+}
 watch(memberId, load, { immediate: true })
 
 const reporting = ref(false)
 const blockAsk = ref(false)
 const blockBusy = ref(false)
-const blocked = ref(false)
 
 async function block() {
   blockBusy.value = true
