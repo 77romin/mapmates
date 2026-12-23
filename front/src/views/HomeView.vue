@@ -90,7 +90,6 @@ function write() {
         </button>
         <RouterLink data-tour="match" to="/match">말로 찾기</RouterLink>
       </div>
-      <span class="location"><i class="bi bi-geo-alt" aria-hidden="true"></i> 부산 광안리</span>
     </section>
 
     <div class="heading">
@@ -163,7 +162,6 @@ function write() {
 .actions a, .heading a, .region, .all { color: inherit; text-decoration: none; font-weight: 650; }
 .actions a:hover, .heading a:hover, .write:hover, .all:hover { text-decoration: underline; }
 .browse { display: inline-flex; gap: 20px; padding: 14px 21px; border-radius: 13px; font-weight: 700; }
-.location { position: absolute; bottom: 23px; right: 30px; font-size: 14px; text-shadow: 0 1px 5px #000; }
 .heading, .toolbar { justify-content: space-between; gap: 12px; }
 .heading { margin: 36px 0 15px; }
 .heading h2 { font-size: clamp(21px, 2.5vw, 30px); font-weight: 750; letter-spacing: -.04em; margin: 0; scroll-margin-top: calc(var(--mm-nav-h) + 20px); }
@@ -199,7 +197,6 @@ select { color: var(--mm-muted); border: none; background: white; font-size: 15p
   .hero p { font-size: 14px; margin: 24px 0 14px; }
   .actions { gap: 17px; font-size: 14px; }
   .browse { padding: 12px 15px; gap: 9px; font-size: 14px; }
-  .location { display: none; }
   .heading { margin: 21px 0 8px; }
   .heading a, .write { font-size: 14px; }
   .filters { scrollbar-width: none; }
