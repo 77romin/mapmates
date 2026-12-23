@@ -22,6 +22,12 @@
 
 </div>
 
+## 시연 영상
+
+[![너랑 갈.지도 시연 영상 (YouTube)](https://img.youtube.com/vi/JxXsxX0VywY/maxresdefault.jpg)](https://youtu.be/JxXsxX0VywY)
+
+▶ [YouTube에서 보기](https://youtu.be/JxXsxX0VywY) (약 4분)
+
 ## 왜 만들었나
 
 동행을 구하는 글은 많지만, 내 일정과 여행 방식에 맞는 사람을 찾으려면 글을 하나씩 열어 봐야 합니다. 맞는 사람을 찾아도 상대가 믿을 만한지는 알기 어렵습니다.
