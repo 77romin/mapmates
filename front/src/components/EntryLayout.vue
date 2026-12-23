@@ -1,5 +1,10 @@
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+
 defineProps({ join: Boolean, recoveryTitle: String })
+
+// 재설정 링크는 로그인한 채로도 열 수 있다. 그때 /login 으로 보내면 홈으로 튕기므로 처음부터 홈으로 안내한다.
+const auth = useAuthStore()
 </script>
 
 <template>
@@ -12,7 +17,7 @@ defineProps({ join: Boolean, recoveryTitle: String })
     </aside>
     <div class="fields">
       <template v-if="recoveryTitle">
-        <RouterLink class="back" to="/login"><i class="bi bi-arrow-left" aria-hidden="true"></i> 로그인으로 돌아가기</RouterLink>
+        <RouterLink class="back" :to="auth.isLogin ? '/' : '/login'"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ auth.isLogin ? '홈으로 돌아가기' : '로그인으로 돌아가기' }}</RouterLink>
         <h1>{{ recoveryTitle }}</h1>
       </template>
       <h1 v-else>{{ join ? '회원가입' : '로그인' }}</h1>
