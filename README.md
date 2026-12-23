@@ -118,6 +118,29 @@
 | 관리자 | 신고 처리, 평가 숨김, 마일리지 정정, 계정 정지, 배치 실행 이력과 수동 실행. |
 | 계정 | 이메일 가입(인증번호 확인), 구글·카카오 로그인, 비밀번호 찾기·재설정, 프로필 사진. |
 
+### 관리자 화면
+
+관리자 계정으로 로그인하면 메뉴에 `관리자`가 생깁니다. 관리자 지정 방법은 [deploy/README.md](allfiles/deploy/README.md)에 있습니다.
+
+<table>
+<tr>
+<td width="50%"><img src="allfiles/docs/screens/v3/14_admin_reports.jpg" alt="관리자 신고 탭: 접수된 신고 목록에서 처리하거나 계정을 정지한다" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/15_admin_reviews.jpg" alt="관리자 평가 탭: 평가를 보고 숨기거나 다시 보이게 한다" /></td>
+</tr>
+<tr>
+<td align="center">신고 처리와 계정 정지</td>
+<td align="center">평가 관리</td>
+</tr>
+<tr>
+<td width="50%"><img src="allfiles/docs/screens/v3/16_admin_mileage.jpg" alt="관리자 마일리지 탭: 적립 이력을 조회하고 정정한다" /></td>
+<td width="50%"><img src="allfiles/docs/screens/v3/17_admin_batch.jpg" alt="관리자 배치 탭: 배치 목록과 실행 이력, 수동 실행" /></td>
+</tr>
+<tr>
+<td align="center">마일리지 조회와 정정</td>
+<td align="center">배치 이력과 수동 실행</td>
+</tr>
+</table>
+
 ## 화면 흐름
 
 어떤 화면에서 어떤 버튼을 누르면 어느 화면으로 가는지는 [사용자 플로우 문서](allfiles/docs/11_와이어프레임_사용자플로우.md)에 기능별로 웹·모바일 화면 캡처와 함께 정리했습니다.
