@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AuthLayout from '@/components/AuthLayout.vue'
+import EntryLayout from '@/components/EntryLayout.vue'
 import SocialButtons from '@/components/SocialButtons.vue'
 import { authApi, memberApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -183,16 +183,16 @@ async function submit() {
     sending.value = false
   }
 }
+const visible = ref({})
 </script>
 
 <template>
-  <AuthLayout>
-    <h1 class="mm-title mb-4">회원가입</h1>
+  <EntryLayout join>
     <form novalidate @submit.prevent="submit">
       <div class="mb-3">
         <label class="form-label" for="join-email">이메일</label>
         <div class="d-flex gap-2">
-          <input id="join-email" v-model="form.email" type="email" class="form-control" :class="{ 'is-invalid': errors.email }"
+          <input id="join-email" v-model="form.email" type="email" placeholder="name@example.com" class="form-control" :class="{ 'is-invalid': errors.email }"
             autocomplete="email" aria-describedby="join-email-msg" :readonly="verify.step === 'done'"
             @blur="verify.step !== 'done' && checkEmail()" @input="onEmailInput" />
           <button v-if="verify.step === 'done'" type="button" class="btn btn-light flex-shrink-0" @click="resetVerify">변경</button>
@@ -221,21 +221,31 @@ async function submit() {
       </div>
       <div class="mb-3">
         <label class="form-label" for="join-password">비밀번호</label>
-        <input id="join-password" v-model="form.password" type="password" class="form-control" :class="{ 'is-invalid': errors.password }"
+        <div class="secret">
+          <input id="join-password" v-model="form.password" :type="visible['join-password'] ? 'text' : 'password'" placeholder="비밀번호를 입력해 주세요" class="form-control" :class="{ 'is-invalid': errors.password }"
           autocomplete="new-password" aria-describedby="join-password-msg" @blur="form.password && validatePassword()" />
+          <button type="button" aria-label="비밀번호 표시" :aria-pressed="!!visible['join-password']" @click="visible['join-password'] = !visible['join-password']">
+            <i class="bi" :class="visible['join-password'] ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+          </button>
+        </div>
         <div id="join-password-msg" class="small mt-1" :class="errors.password ? 'text-danger' : 'text-secondary'">
           {{ errors.password || '8~20자, 영문·숫자·특수문자를 모두 넣어 주세요' }}
         </div>
       </div>
       <div class="mb-3">
         <label class="form-label" for="join-password-again">비밀번호 확인</label>
-        <input id="join-password-again" v-model="form.passwordAgain" type="password" class="form-control" :class="{ 'is-invalid': errors.passwordAgain }"
+        <div class="secret">
+          <input id="join-password-again" v-model="form.passwordAgain" :type="visible['join-password-again'] ? 'text' : 'password'" placeholder="비밀번호를 다시 입력해 주세요" class="form-control" :class="{ 'is-invalid': errors.passwordAgain }"
           autocomplete="new-password" aria-describedby="join-password-again-msg" @blur="form.passwordAgain && validatePasswordAgain()" />
+          <button type="button" aria-label="비밀번호 확인란 표시" :aria-pressed="!!visible['join-password-again']" @click="visible['join-password-again'] = !visible['join-password-again']">
+            <i class="bi" :class="visible['join-password-again'] ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+          </button>
+        </div>
         <div id="join-password-again-msg" class="small mt-1 text-danger">{{ errors.passwordAgain }}</div>
       </div>
       <div class="mb-4">
         <label class="form-label" for="join-nickname">닉네임</label>
-        <input id="join-nickname" v-model="form.nickname" type="text" class="form-control" :class="{ 'is-invalid': errors.nickname }"
+        <input id="join-nickname" placeholder="여행에서 사용할 닉네임" v-model="form.nickname" type="text" class="form-control" :class="{ 'is-invalid': errors.nickname }"
           maxlength="12" autocomplete="nickname" aria-describedby="join-nickname-msg" @blur="checkNickname" @input="checked.nickname = ''" />
         <div id="join-nickname-msg" class="small mt-1" :class="errors.nickname ? 'text-danger' : checked.nickname === 'ok' ? 'text-ok' : 'text-secondary'">
           {{ errors.nickname || (checked.nickname === 'ok' ? '쓸 수 있는 닉네임이에요' : '2~12자, 한글·영문·숫자') }}
@@ -258,15 +268,14 @@ async function submit() {
       </fieldset>
 
       <p v-if="errors.form" class="text-danger small" role="alert">{{ errors.form }}</p>
-      <button type="submit" class="btn btn-coral w-100" :disabled="sending">가입하기</button>
+      <button type="submit" class="btn btn-coral w-100" :disabled="sending">{{ sending ? '가입 중…' : '가입하기' }}</button>
     </form>
     <SocialButtons />
-    <p class="mt-4 mb-0 text-secondary small">이미 회원이라면 <RouterLink to="/login">로그인</RouterLink></p>
-  </AuthLayout>
+  </EntryLayout>
 </template>
 
 <style scoped>
 .text-ok { color: var(--mm-success-dark); }
-.agree { border: 1px solid var(--mm-line); border-radius: var(--mm-r-md); padding: var(--mm-sp-4); display: grid; gap: var(--mm-sp-2); }
+.agree { background: #f5f8fb; font-size: 14px; border-radius: var(--mm-r-md); padding: var(--mm-sp-4); display: grid; gap: var(--mm-sp-2); }
 .agree-all { padding-bottom: var(--mm-sp-2); border-bottom: 1px solid var(--mm-line); }
 </style>
