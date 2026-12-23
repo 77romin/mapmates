@@ -86,7 +86,7 @@ async function submit() {
       <div v-if="canBlock" class="form-check mb-3">
         <input id="report-block" v-model="alsoBlock" class="form-check-input" type="checkbox" />
         <label class="form-check-label" for="report-block">이 여행자를 함께 차단하기</label>
-        <div class="form-text">서로의 추천과 모집글에서 보이지 않게 돼요. 나의 정보에서 풀 수 있어요.</div>
+        <div class="form-text">서로의 추천과 모집글에서 보이지 않게 돼요. 내 정보에서 풀 수 있어요.</div>
       </div>
       <p v-if="error" class="text-danger small" role="alert">{{ error }}</p>
       <div class="d-flex justify-content-end gap-2">
