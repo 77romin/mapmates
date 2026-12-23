@@ -16,6 +16,16 @@ const toast = useToastStore()
 const route = useRoute()
 const router = useRouter()
 
+const panel = ref('travel')
+const sections = [
+  { key: 'travel', label: '여행 성향', icon: 'compass' },
+  { key: 'profile', label: '프로필 수정', icon: 'person' },
+  { key: 'account', label: '계정 관리', icon: 'shield-lock' },
+]
+const icons = {
+  PHOTOGRAPHY: 'camera', FOOD: 'egg-fried', NATURE: 'tree', CULTURE: 'bank', SHOPPING: 'bag',
+  ACTIVITY: 'bicycle', CAFE: 'cup-hot', NIGHTLIFE: 'moon-stars', RELAXATION: 'sun',
+}
 const me = ref(null)
 const loadError = ref('')
 
@@ -197,7 +207,7 @@ async function submitWithdraw() {
 
 <template>
   <div class="mm-page narrow">
-    <h1 class="mm-title mb-4">내 정보</h1>
+    <h1 class="visually-hidden">마이페이지</h1>
 
     <div v-if="loadError" class="mm-empty">
       <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
@@ -206,137 +216,157 @@ async function submitWithdraw() {
     </div>
 
     <template v-else-if="me">
-      <div v-if="route.query.setup || me.needsTravelProfile" class="notice mb-4" role="status">
-        <i class="bi bi-compass" aria-hidden="true"></i>
-        여행 성향을 저장하면 속도와 관심사가 맞는 동행을 추천받을 수 있어요.
-      </div>
-
-      <section class="mm-card p-4 mb-4" aria-labelledby="sec-travel">
-        <h2 id="sec-travel" class="mm-title fs-5 mb-3">여행 성향</h2>
-        <form novalidate @submit.prevent="saveTravel">
-          <div class="mb-4">
-            <label class="form-label" for="travel-pace">여행 속도 <span class="pace-now">{{ PACES[travel.pace - 1].label }}</span></label>
-            <input id="travel-pace" v-model.number="travel.pace" type="range" class="form-range" min="1" max="5" step="1" />
-            <div class="d-flex justify-content-between small text-secondary"><span>여유롭게</span><span>부지런히</span></div>
-          </div>
-
-          <fieldset class="mb-4">
-            <legend class="form-label fs-6">관심사 <span class="text-secondary">(하나 이상)</span></legend>
-            <div class="d-flex flex-wrap gap-2">
-              <button v-for="i in INTERESTS" :key="i.code" type="button" class="btn btn-sm rounded-pill"
-                :class="travel.interests.includes(i.code) ? 'bg-ink' : 'mm-btn-quiet'"
-                :aria-pressed="travel.interests.includes(i.code)" @click="toggleInterest(i.code)">{{ i.label }}</button>
-            </div>
-          </fieldset>
-
-          <div class="row g-3 mb-3">
-            <div class="col-sm-6">
-              <label class="form-label" for="travel-start">선호하는 시작 시간 <span class="text-secondary">(선택)</span></label>
-              <input id="travel-start" v-model="travel.preferredStartTime" type="time" class="form-control" />
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="travel-smoking">흡연 <span class="text-secondary">(선택)</span></label>
-              <select id="travel-smoking" v-model="travel.smoking" class="form-select">
-                <option value="">알리지 않음</option>
-                <option value="false">비흡연</option>
-                <option value="true">흡연</option>
-              </select>
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="travel-gender">성별 <span class="text-secondary">(선택)</span></label>
-              <select id="travel-gender" v-model="travel.gender" class="form-select">
-                <option value="">알리지 않음</option>
-                <option v-for="g in GENDERS" :key="g.code" :value="g.code">{{ g.label }}</option>
-              </select>
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="travel-birth">출생연도 <span class="text-secondary">(선택)</span></label>
-              <input id="travel-birth" v-model.number="travel.birthYear" type="number" class="form-control" min="1900" :max="thisYear" placeholder="예: 1998" />
+      <div :class="['layout', { setup: route.query.setup && panel === 'travel' }]">
+        <aside>
+          <div class="identity">
+            <div class="landscape"></div>
+            <div class="portrait"><AvatarImage :url="me.profileImageUrl" :name="me.nickname" :size="78" /></div>
+            <div class="name">{{ me.nickname }} <span>{{ gradeLabel(me.grade) }}</span></div>
+            <p v-if="me.aboutMe" class="bio">{{ me.aboutMe }}</p>
+            <dl class="summary">
+              <div><dt>받은 평가</dt><dd>{{ me.reviewCount }}<small>건</small></dd></div>
+              <div><dt>마일리지</dt><dd>{{ me.totalMileage.toLocaleString() }}<small>miles</small></dd></div>
+            </dl>
+            <div class="links">
+              <RouterLink to="/passport"><i class="bi bi-passport"></i> 여행 여권</RouterLink>
+              <RouterLink to="/passport/map"><i class="bi bi-globe2"></i> 내 여행지도</RouterLink>
             </div>
           </div>
-          <p class="small text-secondary">성별과 출생연도는 상대가 조건을 걸었을 때 맞는지 확인하는 데만 쓰고, 다른 회원에게 그대로 보여 주지 않아요.</p>
-          <p class="small text-secondary">추천 점수는 여행 성향과 찾을 때 넣은 조건, 일정으로 계산해요. 평점·등급·마일리지는 점수에 넣지 않아요.</p>
-          <p v-if="travel.error" class="text-danger small" role="alert">{{ travel.error }}</p>
-          <button type="submit" class="btn btn-coral" :disabled="travel.sending">여행 성향 저장</button>
-        </form>
-      </section>
-
-      <section class="mm-card p-4 mb-4" aria-labelledby="sec-password">
-        <h2 id="sec-password" class="mm-title fs-5 mb-2">비밀번호</h2>
-        <p v-if="!me.hasPassword" class="text-secondary small">
-          {{ me.socialProviders.map(socialProviderLabel).join(', ') || '소셜' }} 로그인으로 가입해서 아직 비밀번호가 없어요.
-          <template v-if="me.email">비밀번호를 정하면 이메일로도 로그인할 수 있어요.</template>
-        </p>
-        <form novalidate @submit.prevent="savePassword">
-          <input type="email" class="visually-hidden" :value="me.email || ''" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
-          <div v-if="me.hasPassword" class="mb-3">
-            <label class="form-label" for="pw-current">지금 비밀번호</label>
-            <input id="pw-current" v-model="pw.current" type="password" class="form-control" autocomplete="current-password" />
+          <nav aria-label="내 정보 설정">
+            <button v-for="item in sections" :key="item.key" type="button" :aria-pressed="panel === item.key" @click="panel = item.key">
+              <i :class="'bi bi-' + item.icon" aria-hidden="true"></i>{{ item.label }}<i class="bi bi-chevron-right"></i>
+            </button>
+          </nav>
+        </aside>
+        <div class="settings">
+          <div v-if="panel === 'travel' && (route.query.setup || me.needsTravelProfile)" class="notice mb-4" role="status">
+            <i class="bi bi-compass" aria-hidden="true"></i>
+            여행 성향을 저장하면 속도와 관심사가 맞는 동행을 추천받을 수 있어요.
           </div>
-          <div class="row g-3 mb-3">
-            <div class="col-sm-6">
-              <label class="form-label" for="pw-new">새 비밀번호</label>
-              <input id="pw-new" v-model="pw.password" type="password" class="form-control" autocomplete="new-password" aria-describedby="pw-new-msg" />
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="pw-again">새 비밀번호 확인</label>
-              <input id="pw-again" v-model="pw.again" type="password" class="form-control" autocomplete="new-password" />
-            </div>
-          </div>
-          <div id="pw-new-msg" class="form-text mb-3">{{ PASSWORD_HINT }}</div>
-          <p v-if="pw.error" class="text-danger small" role="alert">{{ pw.error }}</p>
-          <button type="submit" class="btn mm-btn-quiet" :disabled="pw.sending">{{ me.hasPassword ? '비밀번호 바꾸기' : '비밀번호 정하기' }}</button>
-        </form>
-      </section>
 
-      <section class="mm-card p-4 mb-4" aria-labelledby="sec-info">
-        <h2 id="sec-info" class="mm-title fs-5 mb-3">프로필</h2>
-        <div class="photo mb-4">
-          <AvatarImage :url="me.profileImageUrl" :name="me.nickname" :size="72" />
-          <div>
-            <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-sm mm-btn-quiet" :disabled="photo.sending" @click="photoInput.click()">
-                {{ hasPhoto() ? '사진 바꾸기' : '사진 올리기' }}
-              </button>
-              <button v-if="hasPhoto()" type="button" class="btn btn-sm btn-link text-secondary text-decoration-none" :disabled="photo.sending" @click="deletePhoto">사진 지우기</button>
-            </div>
-            <input ref="photoInput" type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-label="프로필 사진 파일" tabindex="-1" @change="uploadPhoto" />
-            <p class="small mt-2 mb-0" :class="photo.error ? 'text-danger' : 'text-secondary'" :role="photo.error ? 'alert' : null">
-              {{ photo.error || 'JPG·PNG, 5MB 이하' }}
+          <section v-show="panel === 'travel'" aria-labelledby="sec-travel">
+            <h2 id="sec-travel" class="mm-title fs-5 mb-3">여행 성향</h2>
+            <form novalidate @submit.prevent="saveTravel">
+              <div class="pace mb-4">
+                <label class="form-label" for="travel-pace">여행 속도 <span class="pace-now">{{ PACES[travel.pace - 1].label }}</span></label>
+                <input id="travel-pace" v-model.number="travel.pace" type="range" class="form-range" :aria-valuetext="PACES[travel.pace - 1].label" :style="{ '--progress': (travel.pace - 1) * 25 + '%' }" min="1" max="5" step="1" />
+                <div class="d-flex justify-content-between small text-secondary"><span>여유롭게</span><span>부지런히</span></div>
+              </div>
+
+              <fieldset class="mb-4">
+                <legend class="form-label fs-6">관심사 <span class="text-secondary">(하나 이상)</span></legend>
+                <div class="d-flex flex-wrap gap-2">
+                  <button v-for="i in INTERESTS" :key="i.code" type="button" class="interest"
+                    :aria-pressed="travel.interests.includes(i.code)" @click="toggleInterest(i.code)"><i :class="'bi bi-' + icons[i.code]" aria-hidden="true"></i>{{ i.label }}</button>
+                </div>
+              </fieldset>
+
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                  <label class="form-label" for="travel-start">여행 시작 시간 <span class="text-secondary">(선택)</span></label>
+                  <input id="travel-start" v-model="travel.preferredStartTime" type="time" class="form-control" />
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="travel-smoking">흡연 <span class="text-secondary">(선택)</span></label>
+                  <select id="travel-smoking" v-model="travel.smoking" class="form-select">
+                    <option value="">알리지 않음</option>
+                    <option value="false">비흡연</option>
+                    <option value="true">흡연</option>
+                  </select>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="travel-gender">성별 <span class="text-secondary">(선택)</span></label>
+                  <select id="travel-gender" v-model="travel.gender" class="form-select">
+                    <option value="">알리지 않음</option>
+                    <option v-for="g in GENDERS" :key="g.code" :value="g.code">{{ g.label }}</option>
+                  </select>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="travel-birth">출생연도 <span class="text-secondary">(선택)</span></label>
+                  <input id="travel-birth" v-model.number="travel.birthYear" type="number" class="form-control" min="1900" :max="thisYear" placeholder="예: 1998" />
+                </div>
+              </div>
+              <p class="small text-secondary">성별과 출생연도는 동행 조건을 확인할 때만 쓰고 다른 회원에게 공개하지 않아요.</p>
+              <p class="small text-secondary">추천에는 여행 성향과 검색 조건, 일정만 반영해요. 평점·등급·마일리지는 영향을 주지 않아요.</p>
+              <p v-if="travel.error" class="text-danger small" role="alert">{{ travel.error }}</p>
+              <button type="submit" class="btn btn-coral" :disabled="travel.sending">여행 성향 저장</button>
+            </form>
+          </section>
+
+          <section v-show="panel === 'account'" aria-labelledby="sec-password">
+            <h2 id="sec-password" class="mm-title fs-5 mb-2">비밀번호</h2>
+            <p v-if="!me.hasPassword" class="text-secondary small">
+              {{ me.socialProviders.map(socialProviderLabel).join(', ') || '소셜' }} 로그인으로 가입해서 아직 비밀번호가 없어요.
+              <template v-if="me.email">비밀번호를 정하면 이메일로도 로그인할 수 있어요.</template>
             </p>
-          </div>
+            <form novalidate @submit.prevent="savePassword">
+              <input type="email" class="visually-hidden" :value="me.email || ''" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
+              <div v-if="me.hasPassword" class="mb-3">
+                <label class="form-label" for="pw-current">지금 비밀번호</label>
+                <input id="pw-current" v-model="pw.current" type="password" class="form-control" autocomplete="current-password" />
+              </div>
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                  <label class="form-label" for="pw-new">새 비밀번호</label>
+                  <input id="pw-new" v-model="pw.password" type="password" class="form-control" autocomplete="new-password" aria-describedby="pw-new-msg" />
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="pw-again">새 비밀번호 확인</label>
+                  <input id="pw-again" v-model="pw.again" type="password" class="form-control" autocomplete="new-password" />
+                </div>
+              </div>
+              <div id="pw-new-msg" class="form-text mb-3">{{ PASSWORD_HINT }}</div>
+              <p v-if="pw.error" class="text-danger small" role="alert">{{ pw.error }}</p>
+              <button type="submit" class="btn btn-coral" :disabled="pw.sending">{{ me.hasPassword ? '비밀번호 바꾸기' : '비밀번호 정하기' }}</button>
+            </form>
+          </section>
+
+          <section v-show="panel === 'profile'" aria-labelledby="sec-info">
+            <h2 id="sec-info" class="mm-title fs-5 mb-3">프로필</h2>
+            <div class="photo mb-4">
+              <AvatarImage :url="me.profileImageUrl" :name="me.nickname" :size="72" />
+              <div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm mm-btn-quiet" :disabled="photo.sending" @click="photoInput.click()">
+                    {{ hasPhoto() ? '사진 바꾸기' : '사진 올리기' }}
+                  </button>
+                  <button v-if="hasPhoto()" type="button" class="btn btn-sm btn-link text-secondary text-decoration-none" :disabled="photo.sending" @click="deletePhoto">사진 지우기</button>
+                </div>
+                <input ref="photoInput" type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-label="프로필 사진 파일" tabindex="-1" @change="uploadPhoto" />
+                <p class="small mt-2 mb-0" :class="photo.error ? 'text-danger' : 'text-secondary'" :role="photo.error ? 'alert' : null">
+                  {{ photo.error || 'JPG·PNG, 5MB 이하' }}
+                </p>
+              </div>
+            </div>
+            <dl class="facts">
+              <div><dt>이메일</dt><dd>{{ me.email || '없음' }}</dd></div>
+              <div v-if="me.socialProviders.length"><dt>연결된 로그인</dt><dd>{{ me.socialProviders.map(socialProviderLabel).join(', ') }}</dd></div>
+            </dl>
+            <form novalidate @submit.prevent="saveInfo">
+              <div class="mb-3">
+                <label class="form-label" for="info-nickname">닉네임</label>
+                <input id="info-nickname" v-model="info.nickname" type="text" class="form-control" maxlength="12" />
+                <div class="form-text">2~12자, 한글·영문·숫자</div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="info-about">자기소개 <span class="text-secondary">(선택)</span></label>
+                <textarea id="info-about" v-model="info.aboutMe" class="form-control" rows="3" maxlength="300"></textarea>
+                <div class="form-text text-end">{{ info.aboutMe.length }} / 300</div>
+              </div>
+              <p v-if="info.error" class="text-danger small" role="alert">{{ info.error }}</p>
+              <button type="submit" class="btn btn-coral" :disabled="info.sending">프로필 저장</button>
+            </form>
+          </section>
+
+          <BlockList v-show="panel === 'account'" />
+
+          <section v-show="panel === 'account'" aria-labelledby="sec-leave">
+            <h2 id="sec-leave" class="mm-title fs-5 mb-2">회원 탈퇴</h2>
+            <p class="text-secondary small">탈퇴하면 이메일·닉네임·프로필이 지워지고 되돌릴 수 없어요. 확정된 동행이나 대기 중인 요청이 있으면 먼저 정리해야 해요.</p>
+            <button type="button" class="btn btn-outline-danger btn-sm" @click="openWithdraw">회원 탈퇴</button>
+          </section>
         </div>
-        <dl class="facts">
-          <div><dt>이메일</dt><dd>{{ me.email || '없음' }}</dd></div>
-          <div v-if="me.socialProviders.length"><dt>연결된 로그인</dt><dd>{{ me.socialProviders.map(socialProviderLabel).join(', ') }}</dd></div>
-          <div><dt>등급</dt><dd>{{ gradeLabel(me.grade) }}</dd></div>
-          <div><dt>받은 평가</dt><dd>{{ me.reviewCount }}건</dd></div>
-          <div><dt>마일리지</dt><dd>{{ me.totalMileage.toLocaleString() }}</dd></div>
-          <div><dt>여행 기록</dt><dd><RouterLink to="/passport/map">내 여행 지도 보기</RouterLink></dd></div>
-        </dl>
-        <form novalidate @submit.prevent="saveInfo">
-          <div class="mb-3">
-            <label class="form-label" for="info-nickname">닉네임</label>
-            <input id="info-nickname" v-model="info.nickname" type="text" class="form-control" maxlength="12" />
-            <div class="form-text">2~12자, 한글·영문·숫자</div>
-          </div>
-          <div class="mb-3">
-            <label class="form-label" for="info-about">자기소개 <span class="text-secondary">(선택)</span></label>
-            <textarea id="info-about" v-model="info.aboutMe" class="form-control" rows="3" maxlength="300"></textarea>
-            <div class="form-text text-end">{{ info.aboutMe.length }} / 300</div>
-          </div>
-          <p v-if="info.error" class="text-danger small" role="alert">{{ info.error }}</p>
-          <button type="submit" class="btn mm-btn-quiet" :disabled="info.sending">프로필 저장</button>
-        </form>
-      </section>
-
-      <BlockList />
-
-      <section class="mm-card p-4" aria-labelledby="sec-leave">
-        <h2 id="sec-leave" class="mm-title fs-5 mb-2">회원 탈퇴</h2>
-        <p class="text-secondary small">탈퇴하면 이메일·닉네임·프로필이 지워지고 되돌릴 수 없어요. 확정된 동행이나 대기 중인 요청이 있으면 먼저 정리해야 해요.</p>
-        <button type="button" class="btn btn-outline-danger btn-sm" @click="openWithdraw">회원 탈퇴</button>
-      </section>
+      </div>
     </template>
 
     <div v-else aria-busy="true" aria-label="내 정보를 불러오는 중">
@@ -360,7 +390,57 @@ async function submitWithdraw() {
 </template>
 
 <style scoped>
-.narrow { max-width: 680px; }
+.narrow { max-width: 1090px; color: var(--mm-ink); }
+.layout { display: grid; grid-template-columns: 32% 1fr; gap: clamp(32px, 5vw, 80px); align-items: start; }
+.identity { border: 1px solid var(--mm-line); border-radius: 24px; overflow: hidden; text-align: center; }
+.landscape { height: 130px; background: #16324b url('/gwangalli-dusk.webp') center 57% / cover; }
+.portrait { display: flex; width: fit-content; padding: 5px; background: white; border-radius: 50%; margin: -44px auto 10px; position: relative; }
+.name { font-size: 24px; font-weight: 800; letter-spacing: -.04em; overflow-wrap: anywhere; padding: 0 12px; }
+.name span { white-space: nowrap; vertical-align: middle; background: var(--mm-coral-tint); color: var(--mm-coral-darker); padding: 5px 9px; border-radius: 20px; font-size: 13px; }
+.bio { margin: 8px 20px 0; font-size: 14px; color: var(--mm-muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.summary, .links { display: grid; grid-template-columns: 1fr 1fr; }
+.summary { margin: 24px 0; }
+.summary div + div { border-left: 1px solid var(--mm-line); }
+.summary dt, .summary small { font-size: 13px; font-weight: 500; color: var(--mm-muted); }
+.summary dd { margin: 0; font-size: 21px; font-weight: 750; }
+.summary small { margin-left: 4px; }
+.links { background: #f4f7fa; }
+.links a { color: inherit; padding: 15px 0; text-decoration: none; font-size: 14px; font-weight: 650; }
+.links a:hover { color: var(--mm-coral-dark); }
+nav { display: grid; margin-top: 22px; gap: 4px; }
+nav button { display: flex; align-items: center; padding: 15px 20px; gap: 12px; background: transparent; color: inherit; font-weight: 650; border: 0; border-radius: 14px; }
+nav button:hover { background: var(--mm-surface); }
+nav button[aria-pressed=true] { background: var(--mm-ink); color: white; }
+.bi-chevron-right { font-size: 12px; margin-left: auto; }
+.settings, aside { min-width: 0; }
+.settings :deep(h2.mm-title) { font: 800 29px/1.3 var(--bs-body-font-family) !important; letter-spacing: -.04em; margin-bottom: 22px !important; }
+.settings :deep(section[aria-labelledby=sec-blocks]), .settings section[aria-labelledby=sec-leave] { border: 0; border-top: 1px solid var(--mm-line); background: none; box-shadow: none; border-radius: 0; padding: 24px 0 0 !important; margin-top: 28px; }
+.pace { padding: 21px 24px; border-radius: 18px; background: #f4f7fa; }
+.pace label { width: 100%; }
+.pace-now { float: right; }
+.form-range::-webkit-slider-runnable-track { background: linear-gradient(to right,var(--mm-coral) var(--progress),#dce3eb var(--progress)); }
+.interest { border: 1px solid #dce3eb; background: white; border-radius: 30px; padding: 9px 16px; font-size: 15px; font-weight: 600; color: inherit; }
+.interest i { margin-right: 7px; }
+.interest:hover { border-color: var(--mm-ink); }
+.interest[aria-pressed=true] { background: var(--mm-ink); color: white; border-color: var(--mm-ink); }
+.interest[aria-pressed=true] i { color: #ffa48f; }
+.form-control, .form-select { min-height: 46px; border-radius: 12px; }
+.form-label { font-weight: 650; }
+.form-label .text-secondary { font-weight: 400; font-size: 13px; }
+form > p.small { margin-bottom: 5px; word-break: keep-all; }
+.settings form > button { margin-top: 18px; padding: 12px 24px; border-radius: 28px; }
+@media(max-width: 820px) {
+  .layout { grid-template-columns: 100%; gap: 25px; }
+  .landscape { height: 90px; }
+  .setup .identity { display: none; }
+  .summary { margin: 14px 0; }
+  nav { display: flex; margin-top: 16px; }
+  nav button { flex: 1; justify-content: center; font-size: 14px; padding: 12px 0; }
+  nav i { display: none; }
+  .settings :deep(h2.mm-title) { font-size: 24px !important; margin-bottom: 15px !important; }
+  .settings form > button { width: 100%; }
+  .interest { padding: 8px 11px; font-size: 14px; }
+}
 .notice { background: var(--mm-coral-tint); color: var(--mm-coral-darker); border-radius: var(--mm-r-md); padding: var(--mm-sp-3) var(--mm-sp-4); font-size: var(--mm-fs-sm); display: flex; gap: var(--mm-sp-2); }
 .pace-now { margin-left: var(--mm-sp-2); font-weight: 700; color: var(--mm-coral-dark); }
 .form-range::-webkit-slider-thumb { background: var(--mm-coral-dark); }
