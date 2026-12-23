@@ -233,6 +233,14 @@ function reasons(r, direction) {
   return r.evidence.filter((e) => e.direction === direction && REASONS[e.reasonCode]).map((e) => REASONS[e.reasonCode])
 }
 const score = (r) => (r.scoreFinal == null ? null : Math.round(r.scoreFinal * 100))
+
+/** 점수가 없는 까닭 (S03-1). 한쪽 방향만 점수가 나와도 최종 점수는 없으므로, 어느 쪽 정보가 모자란지 알려 준다. */
+function noScoreText(r) {
+  const ask = '궁금한 점은 모집글 댓글로 물어보세요.'
+  if (r.scoreAb != null && r.scoreBa == null) return `모집자가 바라는 조건을 적게 남겨서 점수를 내지 못했어요. ${ask}`
+  if (r.scoreAb == null && r.scoreBa != null) return `내가 넣은 조건이 적어서 점수를 내지 못했어요. 예산이나 바라는 관심사를 넣으면 점수가 나와요. ${ask}`
+  return `서로 비교할 정보가 모자라 점수를 내지 못했어요. 예산이나 바라는 관심사를 넣어 보세요. ${ask}`
+}
 // 추천 모집글 팝업 (S21). 연 것을 클릭으로 기록한다 (E4). 기록이 실패해도 팝업은 연다.
 const opened = ref(null)
 function openPost(r) {
@@ -390,7 +398,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
             <button v-else type="button" class="btn btn-link btn-sm p-0 mb-2" :disabled="explaining.has(r.resultId)"
               @click="explain(result.runId, [r.resultId])">추천 이유 보기</button>
 
-            <div v-if="score(r) == null" class="small text-secondary">서로 비교할 정보가 모자라 점수를 내지 못했어요. 모집글에 비용이나 활동이 적혀 있지 않으면 그래요. 궁금한 점은 모집글 댓글로 물어보세요.</div>
+            <div v-if="score(r) == null" class="small text-secondary">{{ noScoreText(r) }}</div>
             <dl v-else class="reasons">
               <div v-if="reasons(r, 'A_TO_B').length">
                 <dt>내가 바라는 조건</dt>
