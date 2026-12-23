@@ -66,7 +66,10 @@ function bounds() {
   const r = (v) => Math.round(v * 1e6) / 1e6
   return { swLat: r(b.getSouth()), swLng: r(b.getWest()), neLat: r(b.getNorth()), neLng: r(b.getEast()) }
 }
-defineExpose({ bounds: () => (map ? bounds() : null) })
+defineExpose({
+  bounds: () => (map ? bounds() : null),
+  resetView: () => map?.setView(props.center, props.zoom, { animate: false }),
+})
 
 onBeforeUnmount(() => {
   map?.remove()
