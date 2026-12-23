@@ -8,6 +8,7 @@ const KEEP_MS = 10 * 60 * 1000
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import MemberChip from '@/components/MemberChip.vue'
+import MoneyInput from '@/components/MoneyInput.vue'
 import MatePostPopup from '@/components/mate/MatePostPopup.vue'
 import { matchAiApi, matchResultApi } from '@/api/mate'
 import PostCover from '@/components/mate/PostCover.vue'
@@ -349,7 +350,7 @@ const rejected = computed(() => (result.value ? result.value.candidateCount - re
       <div class="row g-3 mb-3">
         <div class="col-sm-6">
           <label class="form-label" for="match-budget">최대 예산 <span class="text-secondary">(선택, 원)</span></label>
-          <input id="match-budget" v-model="form.maxBudgetKrw" type="number" class="form-control" min="0" step="1000" placeholder="예: 100000" aria-describedby="match-budget-help" />
+          <MoneyInput id="match-budget" v-model="form.maxBudgetKrw" class="form-control" placeholder="예: 100,000" aria-describedby="match-budget-help" />
           <div id="match-budget-help" class="form-text">정하면 비용을 적지 않은 일정은 빠져요.</div>
         </div>
         <div class="col-sm-6">
