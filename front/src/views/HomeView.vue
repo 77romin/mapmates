@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MateCard from '@/components/mate/MateCard.vue'
+import HomeTour from '@/components/HomeTour.vue'
 import { mateApi } from '@/api/mate'
 import { useAuthStore } from '@/stores/auth'
 import { CATEGORIES } from '@/utils/trip'
@@ -78,22 +79,23 @@ function write() {
 <template>
   <div class="home">
     <section class="hero" aria-labelledby="hero-title">
+      <HomeTour @browse="browse" />
       <h1 id="hero-title">혼자 떠나도,<br />한 끼는 <span>함께.<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true">
         <path d="M5 14 Q84 -3 193 10" fill="none" stroke="#ff805b" stroke-width="7" stroke-linecap="round" />
       </svg></span></h1>
       <p>여행 중 원하는 시간만 골라 동행을 찾아보세요.</p>
       <div class="actions">
-        <button class="btn btn-coral browse" type="button" @click="browse">
+        <button data-tour="browse" class="btn btn-coral browse" type="button" @click="browse">
           동행 둘러보기 <i class="bi bi-arrow-right" aria-hidden="true"></i>
         </button>
-        <RouterLink to="/match">말로 찾기</RouterLink>
+        <RouterLink data-tour="match" to="/match">말로 찾기</RouterLink>
       </div>
       <span class="location"><i class="bi bi-geo-alt" aria-hidden="true"></i> 부산 광안리</span>
     </section>
 
     <div class="heading">
       <h2>지금 모집 중인 동행</h2>
-      <button type="button" class="write" @click="write">＋ 모집하기</button>
+      <button data-tour="write" type="button" class="write" @click="write">＋ 모집하기</button>
     </div>
     <div class="toolbar">
       <div class="filters" role="group" aria-label="여행 분류">
@@ -128,7 +130,7 @@ function write() {
     <aside class="regions" aria-labelledby="regions-title">
       <div class="heading">
         <h2 id="regions-title">어디로 떠나볼까요?</h2>
-        <RouterLink :to="{ name: 'mates-map' }">지도로 찾기 <i class="bi bi-chevron-right" aria-hidden="true"></i></RouterLink>
+        <RouterLink data-tour="map" :to="{ name: 'mates-map' }">지도로 찾기 <i class="bi bi-chevron-right" aria-hidden="true"></i></RouterLink>
       </div>
       <ol v-if="regions.length" class="list-unstyled">
         <li v-for="r in regions" :key="`${r.cityId}-${r.areaCode}`">

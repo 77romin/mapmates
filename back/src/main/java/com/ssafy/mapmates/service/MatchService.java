@@ -165,7 +165,7 @@ public class MatchService {
                 .toList();
         MemberSummaryResponse host = new MemberSummaryResponse(post.getHostId(), post.getHostNickname(),
                 MemberMapping.profileImageUrl(post.getHostProfileImageKey()), post.getHostGrade(), false);
-        return new MatchRunResponse.Result(resultId, r.rank(), r.postId(), post.getTitle(), cover, host,
+        return new MatchRunResponse.Result(resultId, r.rank(), r.postId(), post.getTitle(), post.getCategory(), cover, host,
                 r.rankingScore(), r.scoreAB(), r.scoreBA(), r.matchedPlanItemIds(), r.matchedMinutes(), r.estimatedCostKrw(),
                 hardPassText(criteria), evidence, matchedItems);
     }
