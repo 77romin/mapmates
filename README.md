@@ -2,9 +2,9 @@
 
 <img src="front/public/logo.webp" alt="너랑 갈.지도 로고" width="260" />
 
-# 너랑 갈.지도 · mapmates
+# 너랑 갈.지도 · withYouMap
 
-[MapMates 노션 템플릿 열기](https://yeeunma.notion.site/Map-Mates-4337fefe963180088fd8e130d392c42c?source=copy_link) · [자료별 안내](./NOTION.md)
+[너랑 갈.지도 노션 템플릿 열기](https://yeeunma.notion.site/Map-Mates-4337fefe963180088fd8e130d392c42c?source=copy_link) · [자료별 안내](./NOTION.md)
 
 **여행 일정으로 만나는 AI 동행 매칭**
 
