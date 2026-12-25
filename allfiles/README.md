@@ -6,6 +6,8 @@
 
 **여행 일정으로 만나는 AI 동행 매칭**
 
+**배포 사이트:** [withyoumap.letsgomin.com](https://withyoumap.letsgomin.com)
+
 여행 일정을 짜고, 그 일정에 맞는 동행을 추천받고, 함께 다녀온 뒤 서로를 평가하는 서비스
 
 ![Java](https://img.shields.io/badge/Java_21-007396?logo=openjdk&logoColor=white)
